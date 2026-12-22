@@ -1,4 +1,4 @@
-import { useEffect, useState, type MouseEvent } from "react";
+import { Fragment, useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import type { Profile, SessionSummary, SettingsResponse } from "../lib/types.ts";
 import { api } from "../lib/api.ts";
@@ -24,6 +24,54 @@ interface Props {
   refreshSessions: () => void;
   refreshSettings: () => void;
 }
+
+interface NavItem {
+  path: string;
+  label: string;
+  icon: ReactNode;
+}
+
+const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
+  {
+    label: "Intelligence & Context",
+    items: [
+      { path: "/memory", label: "Memory", icon: <Brain size={19} /> },
+      { path: "/knowledge", label: "Knowledge", icon: <BookOpen size={19} /> },
+      { path: "/skills", label: "Skills", icon: <Sparkles size={19} /> },
+    ],
+  },
+  {
+    label: "Agent Management",
+    items: [
+      { path: "/custom-agents", label: "Custom agents", icon: <UserRound size={19} /> },
+      { path: "/sub-agents", label: "Sub-agents", icon: <Bot size={19} /> },
+      { path: "/multi-agent", label: "Multi-agent", icon: <Users size={19} /> },
+    ],
+  },
+  {
+    label: "Orchestration & Automation",
+    items: [{ path: "/automations", label: "Automations", icon: <CalendarClock size={19} /> }],
+  },
+  {
+    label: "Creation Studio",
+    items: [
+      { path: "/artifacts", label: "Artifacts", icon: <Boxes size={19} /> },
+      { path: "/slides", label: "Slides", icon: <Presentation size={19} /> },
+      { path: "/designs", label: "Design", icon: <Palette size={19} /> },
+    ],
+  },
+  {
+    label: "Communication",
+    items: [{ path: "/channels", label: "Channels", icon: <MessagesSquare size={19} /> }],
+  },
+  {
+    label: "Integrations",
+    items: [
+      { path: "/connectors", label: "Connectors", icon: <Plug size={19} /> },
+      { path: "/mcp", label: "MCP", icon: <McpIcon size={22} /> },
+    ],
+  },
+];
 
 function timeAgo(ts: number): string {
   const seconds = Math.max(1, Math.round((Date.now() - ts) / 1000));
@@ -174,82 +222,10 @@ export function Sidebar({ sessions, settings, profiles, activeProfile, refreshPr
     navigate("/archive");
   };
 
-  const openMemory = () => {
+  const openPath = (path: string) => {
     setOpen(false);
     setChatMenu(null);
-    navigate("/memory");
-  };
-
-  const openKnowledge = () => {
-    setOpen(false);
-    setChatMenu(null);
-    navigate("/knowledge");
-  };
-
-  const openSkills = () => {
-    setOpen(false);
-    setChatMenu(null);
-    navigate("/skills");
-  };
-
-  const openSubAgents = () => {
-    setOpen(false);
-    setChatMenu(null);
-    navigate("/sub-agents");
-  };
-
-  const openCustomAgents = () => {
-    setOpen(false);
-    setChatMenu(null);
-    navigate("/custom-agents");
-  };
-
-  const openMultiAgent = () => {
-    setOpen(false);
-    setChatMenu(null);
-    navigate("/multi-agent");
-  };
-
-  const openAutomations = () => {
-    setOpen(false);
-    setChatMenu(null);
-    navigate("/automations");
-  };
-
-  const openArtifacts = () => {
-    setOpen(false);
-    setChatMenu(null);
-    navigate("/artifacts");
-  };
-
-  const openSlides = () => {
-    setOpen(false);
-    setChatMenu(null);
-    navigate("/slides");
-  };
-
-  const openDesigns = () => {
-    setOpen(false);
-    setChatMenu(null);
-    navigate("/designs");
-  };
-
-  const openChannels = () => {
-    setOpen(false);
-    setChatMenu(null);
-    navigate("/channels");
-  };
-
-  const openConnectors = () => {
-    setOpen(false);
-    setChatMenu(null);
-    navigate("/connectors");
-  };
-
-  const openMcp = () => {
-    setOpen(false);
-    setChatMenu(null);
-    navigate("/mcp");
+    navigate(path);
   };
 
   const renderSession = (session: SessionSummary) => {
@@ -333,110 +309,22 @@ export function Sidebar({ sessions, settings, profiles, activeProfile, refreshPr
         >
           <House size={19} />
         </button>
-        <button
-          className={`rail-btn${location.pathname === "/memory" ? " active" : ""}`}
-          data-label="Memory"
-          aria-label="Memory"
-          onClick={openMemory}
-        >
-          <Brain size={19} />
-        </button>
-        <button
-          className={`rail-btn${location.pathname === "/knowledge" ? " active" : ""}`}
-          data-label="Knowledge"
-          aria-label="Knowledge"
-          onClick={openKnowledge}
-        >
-          <BookOpen size={19} />
-        </button>
-        <button
-          className={`rail-btn${location.pathname === "/skills" ? " active" : ""}`}
-          data-label="Skills"
-          aria-label="Skills"
-          onClick={openSkills}
-        >
-          <Sparkles size={19} />
-        </button>
-        <button
-          className={`rail-btn${location.pathname === "/sub-agents" ? " active" : ""}`}
-          data-label="Sub-agents"
-          aria-label="Sub-agents"
-          onClick={openSubAgents}
-        >
-          <Bot size={19} />
-        </button>
-        <button
-          className={`rail-btn${location.pathname === "/custom-agents" ? " active" : ""}`}
-          data-label="Custom agents"
-          aria-label="Custom agents"
-          onClick={openCustomAgents}
-        >
-          <UserRound size={19} />
-        </button>
-        <button
-          className={`rail-btn${location.pathname === "/multi-agent" ? " active" : ""}`}
-          data-label="Multi-agent"
-          aria-label="Multi-agent"
-          onClick={openMultiAgent}
-        >
-          <Users size={19} />
-        </button>
-        <button
-          className={`rail-btn${location.pathname === "/automations" ? " active" : ""}`}
-          data-label="Automations"
-          aria-label="Automations"
-          onClick={openAutomations}
-        >
-          <CalendarClock size={19} />
-        </button>
-        <button
-          className={`rail-btn${location.pathname === "/artifacts" ? " active" : ""}`}
-          data-label="Artifacts"
-          aria-label="Artifacts"
-          onClick={openArtifacts}
-        >
-          <Boxes size={19} />
-        </button>
-        <button
-          className={`rail-btn${location.pathname === "/slides" ? " active" : ""}`}
-          data-label="Slides"
-          aria-label="Slides"
-          onClick={openSlides}
-        >
-          <Presentation size={19} />
-        </button>
-        <button
-          className={`rail-btn${location.pathname === "/designs" ? " active" : ""}`}
-          data-label="Design"
-          aria-label="Design"
-          onClick={openDesigns}
-        >
-          <Palette size={19} />
-        </button>
-        <button
-          className={`rail-btn${location.pathname === "/channels" ? " active" : ""}`}
-          data-label="Channels"
-          aria-label="Channels"
-          onClick={openChannels}
-        >
-          <MessagesSquare size={19} />
-        </button>
-        <button
-          className={`rail-btn${location.pathname === "/connectors" ? " active" : ""}`}
-          data-label="Connectors"
-          aria-label="Connectors"
-          onClick={openConnectors}
-        >
-          <Plug size={19} />
-        </button>
-        <button
-          className={`rail-btn${location.pathname === "/mcp" ? " active" : ""}`}
-          data-label="MCP"
-          aria-label="MCP servers"
-          onClick={openMcp}
-        >
-          <McpIcon size={22} />
-        </button>
+        {NAV_GROUPS.map((group, index) => (
+          <Fragment key={group.label}>
+            {index > 0 && <div className="rail-divider" aria-hidden="true" />}
+            {group.items.map((item) => (
+              <button
+                key={item.path}
+                className={`rail-btn${location.pathname === item.path ? " active" : ""}`}
+                data-label={item.label}
+                aria-label={item.label}
+                onClick={() => openPath(item.path)}
+              >
+                {item.icon}
+              </button>
+            ))}
+          </Fragment>
+        ))}
 
         <div className="rail-spacer" />
 
@@ -487,45 +375,22 @@ export function Sidebar({ sessions, settings, profiles, activeProfile, refreshPr
           <span className="kbd">⌘K</span>
         </button>
 
-        <button className={`sidebar-action${location.pathname === "/memory" ? " active" : ""}`} onClick={openMemory}>
-          <Brain size={19} /> Memory
-        </button>
-        <button className={`sidebar-action${location.pathname === "/knowledge" ? " active" : ""}`} onClick={openKnowledge}>
-          <BookOpen size={19} /> Knowledge
-        </button>
-        <button className={`sidebar-action${location.pathname === "/skills" ? " active" : ""}`} onClick={openSkills}>
-          <Sparkles size={19} /> Skills
-        </button>
-        <button className={`sidebar-action${location.pathname === "/sub-agents" ? " active" : ""}`} onClick={openSubAgents}>
-          <Bot size={19} /> Sub-agents
-        </button>
-        <button className={`sidebar-action${location.pathname === "/custom-agents" ? " active" : ""}`} onClick={openCustomAgents}>
-          <UserRound size={19} /> Custom agents
-        </button>
-        <button className={`sidebar-action${location.pathname === "/multi-agent" ? " active" : ""}`} onClick={openMultiAgent}>
-          <Users size={19} /> Multi-agent
-        </button>
-        <button className={`sidebar-action${location.pathname === "/automations" ? " active" : ""}`} onClick={openAutomations}>
-          <CalendarClock size={19} /> Automations
-        </button>
-        <button className={`sidebar-action${location.pathname === "/artifacts" ? " active" : ""}`} onClick={openArtifacts}>
-          <Boxes size={19} /> Artifacts
-        </button>
-        <button className={`sidebar-action${location.pathname === "/slides" ? " active" : ""}`} onClick={openSlides}>
-          <Presentation size={19} /> Slides
-        </button>
-        <button className={`sidebar-action${location.pathname === "/designs" ? " active" : ""}`} onClick={openDesigns}>
-          <Palette size={19} /> Design
-        </button>
-        <button className={`sidebar-action${location.pathname === "/channels" ? " active" : ""}`} onClick={openChannels}>
-          <MessagesSquare size={19} /> Channels
-        </button>
-        <button className={`sidebar-action${location.pathname === "/connectors" ? " active" : ""}`} onClick={openConnectors}>
-          <Plug size={19} /> Connectors
-        </button>
-        <button className={`sidebar-action${location.pathname === "/mcp" ? " active" : ""}`} onClick={openMcp}>
-          <McpIcon size={22} /> MCP
-        </button>
+        <nav className="sidebar-nav" aria-label="Workspace">
+          {NAV_GROUPS.map((group) => (
+            <div className="sidebar-nav-group" key={group.label}>
+              <div className="sidebar-nav-label">{group.label}</div>
+              {group.items.map((item) => (
+                <button
+                  key={item.path}
+                  className={`sidebar-action${location.pathname === item.path ? " active" : ""}`}
+                  onClick={() => openPath(item.path)}
+                >
+                  {item.icon} {item.label}
+                </button>
+              ))}
+            </div>
+          ))}
+        </nav>
 
         <div className="sidebar-section">
           <span>Tasks</span>

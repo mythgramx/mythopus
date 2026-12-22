@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { api, formatPrice, formatTokens } from "../lib/api.ts";
 import { McpIcon } from "../components/McpIcon.tsx";
@@ -723,6 +723,17 @@ type SettingsTab =
   | "data"
   | "about";
 
+const SETTINGS_NAV: { label: string; tabs: SettingsTab[] }[] = [
+  { label: "Models & behavior", tabs: ["models", "modes", "preferences", "instructions"] },
+  { label: "Context & memory", tabs: ["context", "memory"] },
+  { label: "Reliability", tabs: ["retries", "failover"] },
+  { label: "Search & discovery", tabs: ["search"] },
+  { label: "Integrations", tabs: ["connectors", "mcp", "acp", "acp-agents"] },
+  { label: "Voice & communication", tabs: ["voice"] },
+  { label: "Data & storage", tabs: ["storage", "backup", "data"] },
+  { label: "Information", tabs: ["about"] },
+];
+
 const SETTINGS_TABS: SettingsTab[] = [
   "models",
   "preferences",
@@ -1415,6 +1426,27 @@ export function SettingsPage({ onChanged }: Props) {
     setTimeout(() => setAcpCopied(null), 2000);
   };
 
+  const settingsNavItems: Record<SettingsTab, { icon: ReactNode; label: string; count?: number }> = {
+    models: { icon: <Layers size={17} />, label: "Models", count: providers.length },
+    modes: { icon: <Sparkles size={17} />, label: "Modes" },
+    preferences: { icon: <SlidersHorizontal size={17} />, label: "Preferences" },
+    instructions: { icon: <ScrollText size={17} />, label: "Custom instructions" },
+    context: { icon: <Gauge size={17} />, label: "Context" },
+    memory: { icon: <Brain size={17} />, label: "Memory" },
+    retries: { icon: <RotateCcw size={17} />, label: "Retries" },
+    failover: { icon: <Layers size={17} />, label: "Failover" },
+    search: { icon: <Search size={17} />, label: "Search" },
+    connectors: { icon: <Plug size={17} />, label: "Connectors", count: connectorData?.connectedCount },
+    mcp: { icon: <McpIcon size={19} />, label: "MCP", count: mcpData?.counts.connected },
+    acp: { icon: <Cable size={17} />, label: "ACP" },
+    "acp-agents": { icon: <Bot size={17} />, label: "ACP agents" },
+    voice: { icon: <Volume2 size={17} />, label: "Voice" },
+    storage: { icon: <HardDrive size={17} />, label: "Storage" },
+    backup: { icon: <ArchiveRestore size={17} />, label: "Backup" },
+    data: { icon: <Database size={17} />, label: "Data" },
+    about: { icon: <Info size={17} />, label: "About" },
+  };
+
   return (
     <div className="page">
       <header className="page-topbar">
@@ -1429,96 +1461,26 @@ export function SettingsPage({ onChanged }: Props) {
       </header>
 
       <div className="settings-layout">
-        <nav className="settings-nav">
-          <div className="settings-nav-label">Settings</div>
-          <button className={`settings-nav-item${tab === "models" ? " active" : ""}`} onClick={() => setTab("models")}>
-            <Layers size={17} />
-            <span>Models</span>
-            <span className="settings-nav-count">{providers.length}</span>
-          </button>
-          <button className={`settings-nav-item${tab === "preferences" ? " active" : ""}`} onClick={() => setTab("preferences")}>
-            <SlidersHorizontal size={17} />
-            <span>Preferences</span>
-          </button>
-          <button className={`settings-nav-item${tab === "context" ? " active" : ""}`} onClick={() => setTab("context")}>
-            <Gauge size={17} />
-            <span>Context</span>
-          </button>
-          <button className={`settings-nav-item${tab === "retries" ? " active" : ""}`} onClick={() => setTab("retries")}>
-            <RotateCcw size={17} />
-            <span>Retries</span>
-          </button>
-          <button
-            className={`settings-nav-item${tab === "failover" ? " active" : ""}`}
-            onClick={() => setTab("failover")}
-          >
-            <Layers size={17} />
-            <span>Failover</span>
-          </button>
-          <button className={`settings-nav-item${tab === "modes" ? " active" : ""}`} onClick={() => setTab("modes")}>
-            <Sparkles size={17} />
-            <span>Modes</span>
-          </button>
-          <button
-            className={`settings-nav-item${tab === "instructions" ? " active" : ""}`}
-            onClick={() => setTab("instructions")}
-          >
-            <ScrollText size={17} />
-            <span>Custom instructions</span>
-          </button>
-          <button className={`settings-nav-item${tab === "memory" ? " active" : ""}`} onClick={() => setTab("memory")}>
-            <Brain size={17} />
-            <span>Memory</span>
-          </button>
-          <button className={`settings-nav-item${tab === "search" ? " active" : ""}`} onClick={() => setTab("search")}>
-            <Search size={17} />
-            <span>Search</span>
-          </button>
-          <button className={`settings-nav-item${tab === "connectors" ? " active" : ""}`} onClick={() => setTab("connectors")}>
-            <Plug size={17} />
-            <span>Connectors</span>
-            {connectorData?.connectedCount ? (
-              <span className="settings-nav-count">{connectorData.connectedCount}</span>
-            ) : null}
-          </button>
-          <button className={`settings-nav-item${tab === "mcp" ? " active" : ""}`} onClick={() => setTab("mcp")}>
-            <McpIcon size={19} />
-            <span>MCP</span>
-            {mcpData?.counts.connected ? (
-              <span className="settings-nav-count">{mcpData.counts.connected}</span>
-            ) : null}
-          </button>
-          <button className={`settings-nav-item${tab === "acp" ? " active" : ""}`} onClick={() => setTab("acp")}>
-            <Cable size={17} />
-            <span>ACP</span>
-          </button>
-          <button
-            className={`settings-nav-item${tab === "acp-agents" ? " active" : ""}`}
-            onClick={() => setTab("acp-agents")}
-          >
-            <Bot size={17} />
-            <span>ACP agents</span>
-          </button>
-          <button className={`settings-nav-item${tab === "voice" ? " active" : ""}`} onClick={() => setTab("voice")}>
-            <Volume2 size={17} />
-            <span>Voice</span>
-          </button>
-          <button className={`settings-nav-item${tab === "storage" ? " active" : ""}`} onClick={() => setTab("storage")}>
-            <HardDrive size={17} />
-            <span>Storage</span>
-          </button>
-          <button className={`settings-nav-item${tab === "backup" ? " active" : ""}`} onClick={() => setTab("backup")}>
-            <ArchiveRestore size={17} />
-            <span>Backup</span>
-          </button>
-          <button className={`settings-nav-item${tab === "data" ? " active" : ""}`} onClick={() => setTab("data")}>
-            <Database size={17} />
-            <span>Data</span>
-          </button>
-          <button className={`settings-nav-item${tab === "about" ? " active" : ""}`} onClick={() => setTab("about")}>
-            <Info size={17} />
-            <span>About</span>
-          </button>
+        <nav className="settings-nav" aria-label="Settings sections">
+          {SETTINGS_NAV.map((group) => (
+            <div className="settings-nav-group" key={group.label}>
+              <div className="settings-nav-label">{group.label}</div>
+              {group.tabs.map((id) => {
+                const item = settingsNavItems[id];
+                return (
+                  <button
+                    key={id}
+                    className={`settings-nav-item${tab === id ? " active" : ""}`}
+                    onClick={() => setTab(id)}
+                  >
+                    {item.icon}
+                    <span>{item.label}</span>
+                    {item.count ? <span className="settings-nav-count">{item.count}</span> : null}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
           <div className="settings-nav-foot">
             <span>Mythopus</span>
             <span>{providers.length} providers</span>
