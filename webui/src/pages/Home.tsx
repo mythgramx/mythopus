@@ -13,6 +13,7 @@ import type {
   SettingsResponse,
   TaskMode,
 } from "../lib/types.ts";
+import { HomeShapes } from "../components/HomeShapes.tsx";
 import { PromptBox } from "../components/PromptBox.tsx";
 import { VersionBadge } from "../components/VersionBadge.tsx";
 
@@ -118,6 +119,8 @@ export function Home({ settings, sidebarOpen, onOpenSettings, refreshSessions, r
 
   return (
     <div className="home">
+      <HomeShapes />
+
       {!sidebarOpen && (
         <div className="home-brand">
           <span className="home-brand-name">Mythopus</span>
@@ -128,6 +131,7 @@ export function Home({ settings, sidebarOpen, onOpenSettings, refreshSessions, r
       <div className="home-inner">
         <div className="hero">
           <h1>What should Mythopus do?</h1>
+          <p className="hero-sub">Runs on your machine, with your files, your shell and your tools.</p>
         </div>
 
         {combos.length > 0 && (

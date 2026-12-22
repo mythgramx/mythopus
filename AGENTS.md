@@ -44,8 +44,9 @@ accepted only for migration compatibility; a datadir from any earlier release is
    Both run before a model call, never touch the system prompt or the latest user input, and must keep
    `eventsToConversation()` replay consistent. Do not add ad-hoc truncation elsewhere.
 9. **UI**: black, Vercel-like, premium. **No gradients** except the small Working status orb and its
-   text shine, the user-prompt truncation fade, and the composer abort button's pastel mesh pebble.
-   No emoji-heavy or "AI slop" markup.
+   text shine, the user-prompt truncation fade, the composer abort button's pastel mesh pebble, and the
+   home hero's floating shapes (flat translucent fills, inset highlights and a tinted lift shadow — still
+   no gradient). No emoji-heavy or "AI slop" markup.
 10. **Streaming**: real provider deltas pushed immediately (`stream: true`, SSE). Never simulate typing,
     never poll, never wait for a complete response before rendering.
 11. **Ports are fixed**: backend `1000`, UI `2000`. The Vite proxy exists so cloud/preview hosts work
@@ -435,6 +436,7 @@ browser ──HTTP/SSE/WS──► Vite :2000 ──proxy /api──► Express 
         │   ├── QueuedPrompts.tsx ← pending prompt list above the chat composer with remove actions
         │   ├── ModelPicker.tsx ← current provider's model list with search + switch
         │   ├── ProviderLogo.tsx ← provider favicon/initials logo and website link (shared by settings and composer)
+        │   ├── HomeShapes.tsx ← five CSS-only floating 3D shapes behind the home prompt box (aria-hidden, pointer-events none)
         │   ├── VersionBadge.tsx ← app version pill from `__MYTHOPUS_VERSION__` (Home brand + Settings rail foot)
         │   ├── ConnectorLogo.tsx ← connector logo with website favicon + initials fallbacks
         │   ├── McpLogo.tsx    ← MCP server logo (favicon/initials, local servers use McpIcon)
@@ -2532,7 +2534,8 @@ original order — that order *is* the cascade, so do not reorder the imports. C
 `#000`, prompt/message surface `#121212`, panels `#0a0a0a` / `#101010`, borders `#1f1f1f` / `#2a2a2a`,
 primary button `#ededed`, muted text `#a1a1a1`, faint text `#808080`. Type is Geist (loaded in
 `index.html`, with system fallbacks). **No gradients, no glow, no neon** except the Working status
-indicator, the user-prompt truncation fade, and the composer abort button's pastel mesh pebble. Subtle
+indicator, the user-prompt truncation fade, the composer abort button's pastel mesh pebble, and the home
+hero's floating shapes (§8, `HomeShapes.tsx`). Subtle
 borders, tight radii, small type. The shell is a 52px icon rail; clicking empty rail space or the
 bottom sidebar button expands a chat-history sidebar (`Sidebar.tsx`, default 284px, resizable
 220–520px via its right-edge handle, collapsed again from its footer or the `×`). The rail exposes the
