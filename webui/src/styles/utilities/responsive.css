@@ -49,8 +49,7 @@
   .settings-nav-group {
     display: contents;
   }
-  .settings-nav-label,
-  .settings-nav-foot {
+  .settings-nav-label {
     display: none;
   }
   .settings-nav-item {

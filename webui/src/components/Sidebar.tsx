@@ -409,15 +409,32 @@ export function Sidebar({ sessions, settings, profiles, activeProfile, refreshPr
         </div>
 
         <div className="sidebar-footer">
-          <button className="sidebar-action" onClick={() => setOpen(false)}>
-            <PanelLeft size={19} /> Collapse sidebar
-          </button>
-          <button className={`sidebar-action${location.pathname === "/archive" ? " active" : ""}`} onClick={openArchive}>
-            <Archive size={19} /> Archive
-          </button>
-          <button className={`sidebar-action${location.pathname === "/settings" ? " active" : ""}`} onClick={openSettings}>
-            <Settings size={19} /> Settings
-          </button>
+          <div className="sidebar-footer-row">
+            <button
+              className="sidebar-icon-btn"
+              title="Collapse sidebar"
+              aria-label="Collapse sidebar"
+              onClick={() => setOpen(false)}
+            >
+              <PanelLeft size={17} />
+            </button>
+            <button
+              className={`sidebar-icon-btn${location.pathname === "/archive" ? " active" : ""}`}
+              title="Archive"
+              aria-label="Archive"
+              onClick={openArchive}
+            >
+              <Archive size={17} />
+            </button>
+            <button
+              className={`sidebar-icon-btn${location.pathname === "/settings" ? " active" : ""}`}
+              title="Settings"
+              aria-label="Settings"
+              onClick={openSettings}
+            >
+              <Settings size={17} />
+            </button>
+          </div>
           <ProfileMenu
             variant="footer"
             profiles={profiles}

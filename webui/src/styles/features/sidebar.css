@@ -27,7 +27,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: 3px;
   width: 100%;
   height: 100%;
   padding: 12px 0;
@@ -160,7 +160,7 @@
 .sidebar-section {
   position: relative;
   width: fit-content;
-  padding: 10px 4px 4px;
+  padding: 6px 4px 4px;
   font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.01em;
@@ -192,25 +192,63 @@
   padding-top: 10px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 6px;
+}
+
+.sidebar-footer-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 2px;
+}
+
+.sidebar-icon-btn {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 30px;
+  border-radius: 8px;
+  color: var(--muted);
+  transition: background 0.12s, color 0.12s;
+}
+
+.sidebar-icon-btn:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+
+.sidebar-icon-btn.active {
+  background: var(--active);
+  color: var(--fg);
 }
 
 .rail-divider {
   flex: none;
-  width: 18px;
+  width: 16px;
   height: 1px;
-  margin: 4px 0;
-  background: var(--line);
+  margin: 6px 0;
+  background: var(--line-strong);
 }
 
 .sidebar-nav {
-  flex: none;
-  max-height: 58vh;
+  flex: 0 1 auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
   overflow-y: auto;
+  overflow-x: hidden;
   padding-bottom: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+.sidebar-nav::-webkit-scrollbar {
+  width: 6px;
+}
+
+.sidebar-nav::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--line-strong);
 }
 
 .sidebar-nav-group {
@@ -220,16 +258,30 @@
 }
 
 .sidebar-nav-label {
-  padding: 0 10px 2px;
-  font-size: 10px;
+  padding: 8px 10px 3px;
+  font-size: 11px;
   font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  line-height: 1.3;
   color: var(--faint);
 }
 
+.sidebar-nav-group:first-child .sidebar-nav-label {
+  padding-top: 0;
+}
+
 .sidebar-nav .sidebar-action {
-  padding: 4px 10px;
+  height: 25px;
+  padding: 0 10px;
+  gap: 9px;
+  font-size: 13px;
+  border-radius: 7px;
+}
+
+.sidebar-nav .sidebar-action svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
 }
 
 .sidebar-action {
@@ -292,7 +344,7 @@
 
 .session-list {
   flex: 1;
-  min-height: 96px;
+  min-height: 140px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;

@@ -1481,10 +1481,6 @@ export function SettingsPage({ onChanged }: Props) {
               })}
             </div>
           ))}
-          <div className="settings-nav-foot">
-            <span>Mythopus</span>
-            <span>{providers.length} providers</span>
-          </div>
         </nav>
 
         <main className="settings-main">

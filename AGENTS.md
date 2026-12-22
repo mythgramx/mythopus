@@ -2535,11 +2535,17 @@ bottom sidebar button expands a chat-history sidebar (`Sidebar.tsx`, default 284
 grouped, and `Sidebar.tsx`'s `NAV_GROUPS` is the single source for the rail and the expanded sidebar:
 **Intelligence & Context** (Memory, Knowledge, Skills), **Agent Management** (Custom agents, Sub-agents,
 Multi-agent), **Orchestration & Automation** (Automations), **Creation Studio** (Artifacts, Slides,
-Design), **Communication** (Channels) and **Integrations** (Connectors, MCP). New chat sits above the
-groups, Archive and Settings stay in the footer, and the rail draws a `.rail-divider` between groups
-because it has no room for the labels. Add a destination by appending to `NAV_GROUPS` — never by
-hand-writing a second button in either list. The workspace and model pickers are centered overlays
-(`.picker-overlay` / `.picker-shell`).
+Design), **Communication** (Channels) and **Integrations** (Connectors, MCP). Add a destination by
+appending to `NAV_GROUPS` — never by hand-writing a second button in either list.
+
+Section labels are sentence case at 11px in `--faint`; do not go back to uppercase with wide tracking,
+which turns fourteen destinations into a wall of shouted headers. Rows are 25px with 15px icons so all
+six groups fit above the chat list without a second scrollbar; the nav keeps `flex: 0 1 auto` with a thin
+scrollbar so a shorter window degrades honestly instead of clipping a group. New chat sits above the
+groups. The footer is a compact icon row (collapse, Archive, Settings, each with a `title` and
+`aria-label`) above the profile card — three text rows there cost the vertical space the groups need.
+The rail draws a `.rail-divider` between groups because it has no room for the labels. The workspace and
+model pickers are centered overlays (`.picker-overlay` / `.picker-shell`).
 
 `--ui-scale` scales the whole `.app` with CSS `zoom`: `1` below 1280px, then `1.08` / `1.14` / `1.18`
 at 1280 / 1600 / 1920, and `1.3` at 2560. Keep `.app` at `width/height: 100%` — `zoom` already divides
@@ -2816,8 +2822,9 @@ stylesheet entry point.
 **Changing the app or settings navigation** → `NAV_GROUPS` in `webui/src/components/Sidebar.tsx` and
 `SETTINGS_NAV` + `settingsNavItems` in `webui/src/pages/Settings.tsx`. Keep one data list per nav so the
 rail, the expanded sidebar and the settings rail never drift, keep `SETTINGS_TABS` in sync when a tab is
-added, and check both widths: the grouped sidebar must still leave room for the chat list, and the
-settings rail must stay one line per label.
+added, and check both heights and widths: no group may be clipped out of the sidebar, the chat list must
+keep usable room below the groups, and the settings rail must show every tab on one line per label at
+1080p.
 
 **Changing a tool** → `tool.ts` (Zod schema), `tool.test.ts`, `ALL_TOOLS`, run `npm test`.
 
