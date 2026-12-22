@@ -46,6 +46,9 @@
     border-bottom: 1px solid var(--line);
     overflow-x: auto;
   }
+  .settings-nav-group {
+    display: contents;
+  }
   .settings-nav-label,
   .settings-nav-foot {
     display: none;

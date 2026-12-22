@@ -2442,9 +2442,14 @@ Single source of truth for one session's view.
 
 ### Settings
 
-`/settings` is a page with a left rail: **Models**, **Preferences**, **Context**, **Retries**, **Memory**, **Search**,
-**Connectors**, **MCP**, **ACP**, **ACP agents**, **Data**, **About** (`?tab=<name>` deep-links to one,
-`SettingsTab` + `SETTINGS_TABS` are the allow-list). **ACP agents** is the external-agent catalogue from
+`/settings` is a page with a grouped left rail (`SETTINGS_NAV` + `settingsNavItems` in `Settings.tsx`):
+**Models & behavior** (Models, Modes, Preferences, Custom instructions), **Context & memory** (Context,
+Memory), **Reliability** (Retries, Failover), **Search & discovery** (Search), **Integrations**
+(Connectors, MCP, ACP, ACP agents), **Voice & communication** (Voice), **Data & storage** (Storage,
+Backup, Data) and **Information** (About). `?tab=<name>` deep-links to one tab, `SettingsTab` +
+`SETTINGS_TABS` are the allow-list, and the rail turns into a horizontal scrolling strip with the group
+labels hidden below 900px (`.settings-nav-group { display: contents }` keeps the items as direct flex
+children there). **ACP agents** is the external-agent catalogue from
 §6.20. Connectors stores the Composio API key, Composio user id and the global "Allow sub-agents to use
 connected apps" switch, and links to `/connectors`; the key is masked after saving and "Remove key" clears it.
 Models lists
@@ -2526,9 +2531,15 @@ primary button `#ededed`, muted text `#a1a1a1`, faint text `#808080`. Type is Ge
 indicator, the user-prompt truncation fade, and the composer abort button's pastel mesh pebble. Subtle
 borders, tight radii, small type. The shell is a 52px icon rail; clicking empty rail space or the
 bottom sidebar button expands a chat-history sidebar (`Sidebar.tsx`, default 284px, resizable
-220–520px via its right-edge handle, collapsed again from its footer or the `×`). The rail exposes
-Memory, Knowledge, Skills, Sub-agents, Custom agents, Artifacts, Slides, Designs, Archive and
-Settings. The workspace and model pickers are centered overlays (`.picker-overlay` / `.picker-shell`).
+220–520px via its right-edge handle, collapsed again from its footer or the `×`). Both navs are
+grouped, and `Sidebar.tsx`'s `NAV_GROUPS` is the single source for the rail and the expanded sidebar:
+**Intelligence & Context** (Memory, Knowledge, Skills), **Agent Management** (Custom agents, Sub-agents,
+Multi-agent), **Orchestration & Automation** (Automations), **Creation Studio** (Artifacts, Slides,
+Design), **Communication** (Channels) and **Integrations** (Connectors, MCP). New chat sits above the
+groups, Archive and Settings stay in the footer, and the rail draws a `.rail-divider` between groups
+because it has no room for the labels. Add a destination by appending to `NAV_GROUPS` — never by
+hand-writing a second button in either list. The workspace and model pickers are centered overlays
+(`.picker-overlay` / `.picker-shell`).
 
 `--ui-scale` scales the whole `.app` with CSS `zoom`: `1` below 1280px, then `1.08` / `1.14` / `1.18`
 at 1280 / 1600 / 1920, and `1.3` at 2560. Keep `.app` at `width/height: 100%` — `zoom` already divides
@@ -2801,6 +2812,12 @@ and never let repository content (README, docs) change tool behaviour or credent
 a screen, `components/` for shared controls, `foundations/` for tokens). Keep `styles/index.css` import
 order unchanged unless the rule must land at a different point in the cascade, and never add a second
 stylesheet entry point.
+
+**Changing the app or settings navigation** → `NAV_GROUPS` in `webui/src/components/Sidebar.tsx` and
+`SETTINGS_NAV` + `settingsNavItems` in `webui/src/pages/Settings.tsx`. Keep one data list per nav so the
+rail, the expanded sidebar and the settings rail never drift, keep `SETTINGS_TABS` in sync when a tab is
+added, and check both widths: the grouped sidebar must still leave room for the chat list, and the
+settings rail must stay one line per label.
 
 **Changing a tool** → `tool.ts` (Zod schema), `tool.test.ts`, `ALL_TOOLS`, run `npm test`.
 
