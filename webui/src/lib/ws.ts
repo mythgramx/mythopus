@@ -14,7 +14,8 @@ export interface GlobalWsEvent {
     | "mcp"
     | "schedule"
     | "schedule_run"
-    | "channel";
+    | "channel"
+    | "kanban";
   sessionId?: string;
   status?: string;
   title?: string;

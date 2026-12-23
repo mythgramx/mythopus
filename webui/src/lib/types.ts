@@ -1689,3 +1689,135 @@ export interface StorageOverview {
   sharedBytes: number;
   sharedFiles: number;
 }
+
+// ---- kanban --------------------------------------------------------------
+
+export type KanbanPriority = "low" | "medium" | "high" | "urgent";
+
+export type KanbanColumnKind = "backlog" | "todo" | "doing" | "review" | "done";
+
+export interface KanbanBoard {
+  id: string;
+  name: string;
+  description: string;
+  template: string;
+  wipEnforced: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface KanbanColumn {
+  id: string;
+  boardId: string;
+  name: string;
+  kind: KanbanColumnKind;
+  position: number;
+  wipLimit: number | null;
+}
+
+export interface KanbanChecklistItem {
+  id: string;
+  text: string;
+  done: boolean;
+}
+
+export interface KanbanCard {
+  id: string;
+  boardId: string;
+  columnId: string;
+  position: number;
+  title: string;
+  description: string;
+  priority: KanbanPriority;
+  labels: string[];
+  checklist: KanbanChecklistItem[];
+  assignee: string;
+  dueAt: number | null;
+  blocked: boolean;
+  blockedReason: string;
+  estimate: number | null;
+  sessionId: string | null;
+  archived: boolean;
+  createdAt: number;
+  updatedAt: number;
+  startedAt: number | null;
+  completedAt: number | null;
+  commentCount: number;
+}
+
+export interface KanbanStats {
+  total: number;
+  inProgress: number;
+  done7d: number;
+  blocked: number;
+  overdue: number;
+  avgCycleHours: number | null;
+}
+
+export interface KanbanBoardView {
+  board: KanbanBoard;
+  columns: KanbanColumn[];
+  cards: KanbanCard[];
+  stats: KanbanStats;
+  labels?: string[];
+}
+
+export interface KanbanBoardSummary extends KanbanBoard {
+  cardCount: number;
+  doneCount: number;
+  blockedCount: number;
+}
+
+export interface KanbanTemplate {
+  id: string;
+  name: string;
+  description: string;
+  columns: { name: string; kind: KanbanColumnKind; wipLimit: number | null }[];
+}
+
+export interface KanbanBoardsResponse {
+  boards: KanbanBoardSummary[];
+  count: number;
+  templates: KanbanTemplate[];
+}
+
+export type KanbanEventKind =
+  | "created"
+  | "moved"
+  | "updated"
+  | "commented"
+  | "blocked"
+  | "unblocked"
+  | "completed"
+  | "reopened";
+
+export interface KanbanCardEvent {
+  id: string;
+  boardId: string;
+  cardId: string;
+  kind: KanbanEventKind;
+  actor: string;
+  text: string;
+  createdAt: number;
+}
+
+export interface KanbanColumnDraft {
+  id?: string;
+  name: string;
+  kind: KanbanColumnKind;
+  wipLimit: number | null;
+}
+
+export interface KanbanCardDraft {
+  title: string;
+  description: string;
+  columnId: string;
+  priority: KanbanPriority;
+  labels: string[];
+  assignee: string;
+  dueAt: string;
+  blocked: boolean;
+  blockedReason: string;
+  estimate: string;
+  checklist: KanbanChecklistItem[];
+}

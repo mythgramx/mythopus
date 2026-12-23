@@ -41,7 +41,8 @@ export interface GlobalEvent {
     | "schedule"
     | "schedule_run"
     | "voice"
-    | "channel";
+    | "channel"
+    | "kanban";
   sessionId?: string;
   status?: string;
   title?: string;

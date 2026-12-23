@@ -8,7 +8,7 @@ import { useResizable, SIDEBAR_WIDTH_DEFAULTS, SIDEBAR_WIDTH_KEYS } from "../lib
 import { ChatMenu } from "./ChatMenu.tsx";
 import { ProfileDialog } from "./ProfileDialog.tsx";
 import { ProfileMenu } from "./ProfileMenu.tsx";
-import { Archive, BookOpen, Bot, Boxes, Brain, CalendarClock, Ellipsis, MessageSquare, MessagesSquare, Palette, PanelLeft, Pin, Plug, Plus, Presentation, Settings, Sparkles, UserRound, Users, X } from "lucide-react";
+import { Archive, BookOpen, Bot, Boxes, Brain, CalendarClock, Ellipsis, MessageSquare, MessagesSquare, Palette, PanelLeft, Pin, Plug, Plus, Presentation, Settings, Sparkles, SquareKanban, UserRound, Users, X } from "lucide-react";
 import { McpIcon } from "./McpIcon.tsx";
 import { Logo } from "./Logo.tsx";
 
@@ -223,6 +223,12 @@ export function Sidebar({ sessions, settings, profiles, activeProfile, refreshPr
     navigate("/multi-agent");
   };
 
+  const openKanban = () => {
+    setOpen(false);
+    setChatMenu(null);
+    navigate("/kanban");
+  };
+
   const openAutomations = () => {
     setOpen(false);
     setChatMenu(null);
@@ -285,6 +291,7 @@ export function Sidebar({ sessions, settings, profiles, activeProfile, refreshPr
         },
         { path: "/sub-agents", label: "Sub-agents", icon: (size) => <Bot size={size} />, onClick: openSubAgents },
         { path: "/multi-agent", label: "Multi-agent", icon: (size) => <Users size={size} />, onClick: openMultiAgent },
+        { path: "/kanban", label: "Board", icon: (size) => <SquareKanban size={size} />, onClick: openKanban },
       ],
     },
     {

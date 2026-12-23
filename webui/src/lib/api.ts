@@ -22,6 +22,12 @@ import type {
   PromptContextFileResponse,
   PromptContextSelection,
   StorageOverview,
+  KanbanBoardView,
+  KanbanBoardsResponse,
+  KanbanCard,
+  KanbanCardEvent,
+  KanbanColumnDraft,
+  KanbanCardDraft,
   ConnectorAuthResponse,
   McpConnectResult,
   McpResponse,
@@ -714,6 +720,70 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ trigger, count }),
     }),
+
+  kanban: () => request<KanbanBoardsResponse>("/kanban"),
+  kanbanBoard: (id: string) => request<KanbanBoardView>(`/kanban/${encodeURIComponent(id)}`),
+  createKanbanBoard: (body: {
+    name: string;
+    description?: string;
+    template?: string;
+    wipEnforced?: boolean;
+    columns?: KanbanColumnDraft[];
+  }) => request<KanbanBoardView>("/kanban", { method: "POST", body: JSON.stringify(body) }),
+  updateKanbanBoard: (
+    id: string,
+    body: { name?: string; description?: string; wipEnforced?: boolean; columns?: KanbanColumnDraft[] },
+  ) =>
+    request<KanbanBoardView>(`/kanban/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
+  deleteKanbanBoard: (id: string) =>
+    request<{ ok: boolean }>(`/kanban/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  createKanbanCard: (
+    boardId: string,
+    body: {
+      columnId?: string;
+      title: string;
+      description?: string;
+      priority?: string;
+      labels?: string[];
+      checklist?: string[];
+      assignee?: string;
+      dueAt?: string | null;
+      blocked?: boolean;
+      blockedReason?: string;
+      estimate?: number | null;
+      sessionId?: string | null;
+    },
+  ) =>
+    request<{ card: KanbanCard; view: KanbanBoardView }>(`/kanban/${encodeURIComponent(boardId)}/cards`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  updateKanbanCard: (cardId: string, body: Record<string, unknown>) =>
+    request<{ card: KanbanCard; view: KanbanBoardView }>(`/kanban/cards/${encodeURIComponent(cardId)}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
+  deleteKanbanCard: (cardId: string) =>
+    request<{ view: KanbanBoardView | null }>(`/kanban/cards/${encodeURIComponent(cardId)}`, {
+      method: "DELETE",
+    }),
+  kanbanCard: (cardId: string) =>
+    request<{ card: KanbanCard; board: KanbanBoardView; events: KanbanCardEvent[] }>(
+      `/kanban/cards/${encodeURIComponent(cardId)}`,
+    ),
+  commentKanbanCard: (cardId: string, text: string) =>
+    request<{ view: KanbanBoardView; events: KanbanCardEvent[] }>(
+      `/kanban/cards/${encodeURIComponent(cardId)}/comments`,
+      { method: "POST", body: JSON.stringify({ text }) },
+    ),
+  archiveKanbanDone: (boardId: string) =>
+    request<{ archived: number; view: KanbanBoardView }>(
+      `/kanban/${encodeURIComponent(boardId)}/archive-done`,
+      { method: "POST" },
+    ),
 
   promptContext: () => request<PromptContextResponse>("/prompt-context"),
   promptContextFiles: (workspace: string, query: string, limit = 60) =>
