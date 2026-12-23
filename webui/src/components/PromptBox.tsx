@@ -1,13 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import { api, formatBytes } from "../lib/api.ts";
 import { isMobileInput } from "../lib/device.ts";
+import {
+  voiceErrorMessage,
+  voiceRecognitionConstructor,
+  voiceTranscript,
+  type VoiceRecognition,
+} from "../lib/speechRecognition.ts";
 import type { Attachment, Combo, Mode, PromptContextItem, PromptContextSelection, TaskMode } from "../lib/types.ts";
 import {
   ArrowUp,
+  AudioLines,
   ChevronDown,
   Folder,
   FolderOpen,
-  Layers,
   ListChecks,
   ListPlus,
   MessageCircle,
@@ -17,6 +23,7 @@ import {
   Square,
   X,
 } from "lucide-react";
+import { ComboPicker } from "./ComboPicker.tsx";
 import { ModelPicker } from "./ModelPicker.tsx";
 import { Logo } from "./Logo.tsx";
 import { PromptContextChips, usePromptContextPalette } from "./PromptContext.tsx";
@@ -93,12 +100,16 @@ export function PromptBox({
   const textarea = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
+  const voiceRecognition = useRef<VoiceRecognition | null>(null);
+  const voiceBase = useRef<{ before: string; after: string } | null>(null);
   const mobileInput = useRef(isMobileInput()).current;
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
   const [addMenuOpen, setAddMenuOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [voiceSupported] = useState(() => Boolean(voiceRecognitionConstructor()));
   const [error, setError] = useState<string | null>(null);
   const palette = usePromptContextPalette({
     value,
@@ -121,6 +132,13 @@ export function PromptBox({
   useEffect(() => {
     if (autoFocus) textarea.current?.focus();
   }, [autoFocus]);
+
+  useEffect(() => {
+    return () => {
+      voiceRecognition.current?.abort();
+      voiceRecognition.current = null;
+    };
+  }, []);
 
   useEffect(() => {
     const el = textarea.current;
@@ -168,9 +186,84 @@ export function PromptBox({
 
   const submit = () => {
     if (!hasContent) return;
+    if (listening) {
+      voiceRecognition.current?.abort();
+      voiceRecognition.current = null;
+      voiceBase.current = null;
+      setListening(false);
+    }
     onSubmit(value.trim(), attachments, palette.selections);
     setAttachments([]);
     if (contextPalette) palette.clear();
+  };
+
+  const toggleVoiceTyping = () => {
+    if (listening) {
+      voiceRecognition.current?.stop();
+      return;
+    }
+    const Recognition = voiceRecognitionConstructor();
+    if (!Recognition) {
+      setError("Voice typing is not supported in this browser.");
+      return;
+    }
+    setError(null);
+    const recognition = new Recognition();
+    recognition.lang = navigator.language || "en-US";
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.maxAlternatives = 1;
+
+    const element = textarea.current;
+    const start = element?.selectionStart ?? value.length;
+    const end = element?.selectionEnd ?? start;
+    voiceBase.current = { before: value.slice(0, start), after: value.slice(end) };
+
+    const finish = () => {
+      if (voiceRecognition.current !== recognition) return;
+      voiceRecognition.current = null;
+      voiceBase.current = null;
+      setListening(false);
+    };
+    recognition.onstart = () => {
+      if (voiceRecognition.current !== recognition) return;
+      setListening(true);
+      textarea.current?.focus();
+    };
+    recognition.onresult = (event) => {
+      if (voiceRecognition.current !== recognition) return;
+      const base = voiceBase.current;
+      if (!base) return;
+      const { final, interim } = voiceTranscript(event);
+      const sessionText = final && interim && !/\s$/.test(final) ? `${final} ${interim}` : `${final}${interim}`;
+      const prefix = base.before && !/\s$/.test(base.before) && sessionText ? " " : "";
+      onChange(`${base.before}${prefix}${sessionText}${base.after}`);
+      const cursor = base.before.length + prefix.length + sessionText.length;
+      requestAnimationFrame(() => {
+        const current = textarea.current;
+        if (!current) return;
+        current.focus();
+        current.setSelectionRange(cursor, cursor);
+      });
+    };
+    recognition.onerror = (event) => {
+      if (voiceRecognition.current !== recognition) return;
+      const message = voiceErrorMessage(event.error);
+      if (message) setError(message);
+      finish();
+    };
+    recognition.onend = finish;
+
+    voiceRecognition.current = recognition;
+    setListening(true);
+    try {
+      recognition.start();
+    } catch (err) {
+      voiceRecognition.current = null;
+      voiceBase.current = null;
+      setListening(false);
+      setError((err as Error).message || "Could not start voice typing.");
+    }
   };
 
   const closePickers = () => {
@@ -335,27 +428,6 @@ export function PromptBox({
             </label>
           )}
 
-          {(combos.length > 0 || comboId) && onComboSelect && (
-            <label className="chip combo-chip" title="Provider combo for this chat">
-              <Layers size={16} />
-              <select
-                value={comboId ?? ""}
-                onChange={(event) => onComboSelect(event.target.value || null)}
-                aria-label="Provider combo"
-              >
-                <option value="">Global fallbacks</option>
-                {comboId && !combos.some((combo) => combo.id === comboId) && (
-                  <option value={comboId}>Deleted combo</option>
-                )}
-                {combos.map((combo) => (
-                  <option key={combo.id} value={combo.id}>
-                    {combo.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-
           <button
             className="chip"
             onClick={(e) => {
@@ -369,6 +441,15 @@ export function PromptBox({
             {provider && <ProviderLogo provider={provider} size={18} />}
             <span className="chip-label">{modelId ?? "Select model"}</span>
           </button>
+
+          {combos.length > 0 && onComboSelect && (
+            <ComboPicker
+              combos={combos}
+              comboId={comboId}
+              onSelect={onComboSelect}
+              onOpen={() => setAddMenuOpen(false)}
+            />
+          )}
 
           <div className="prompt-actions">
             {busy && hasContent && (
@@ -384,6 +465,26 @@ export function PromptBox({
                 <span>Add to queue</span>
               </button>
             )}
+            <button
+              type="button"
+              className={`voice-btn${listening ? " listening" : ""}`}
+              onClick={(event) => {
+                event.stopPropagation();
+                toggleVoiceTyping();
+              }}
+              disabled={!voiceSupported}
+              title={
+                voiceSupported
+                  ? listening
+                    ? "Stop voice typing"
+                    : "Voice typing"
+                  : "Voice typing is not supported in this browser"
+              }
+              aria-label={listening ? "Stop voice typing" : "Start voice typing"}
+              aria-pressed={listening}
+            >
+              <AudioLines size={17} />
+            </button>
             {busy ? (
               <button
                 type="button"

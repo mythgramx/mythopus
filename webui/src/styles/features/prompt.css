@@ -219,6 +219,51 @@
   gap: 6px;
 }
 
+.voice-btn {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, opacity 0.15s;
+}
+
+.voice-btn:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--fg);
+}
+
+.voice-btn:focus-visible {
+  outline: 2px solid rgba(237, 237, 237, 0.4);
+  outline-offset: 2px;
+}
+
+.voice-btn.listening {
+  background: rgba(248, 113, 113, 0.12);
+  color: #fca5a5;
+  animation: voice-listening 1.4s ease-out infinite;
+}
+
+.voice-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+@keyframes voice-listening {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(248, 113, 113, 0.3);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(248, 113, 113, 0);
+  }
+}
+
 .send-btn {
   margin-left: 0;
   display: grid;

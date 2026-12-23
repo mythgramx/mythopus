@@ -32,8 +32,7 @@ export function Home({ settings, sidebarOpen, onOpenSettings, refreshSessions, r
   const [workspace, setWorkspace] = useState(settings?.settings.default_workspace ?? "");
   const [customAgents, setCustomAgents] = useState<CustomAgent[]>([]);
   const [combos, setCombos] = useState<Combo[]>([]);
-  const [defaultCombo, setDefaultCombo] = useState<string | null>(null);
-  const [comboChoice, setComboChoice] = useState("");
+  const [comboChoice, setComboChoice] = useState<string | null>(null);
   const [modes, setModes] = useState<Mode[]>([]);
   const [modeId, setModeId] = useState<string | null>(null);
   const [taskMode, setTaskMode] = useState<TaskMode>("default");
@@ -50,7 +49,7 @@ export function Home({ settings, sidebarOpen, onOpenSettings, refreshSessions, r
       .failover()
       .then((res) => {
         setCombos(res.combos);
-        setDefaultCombo(res.defaultCombo);
+        setComboChoice(res.defaultCombo ?? null);
       })
       .catch(() => {});
     api
@@ -74,7 +73,7 @@ export function Home({ settings, sidebarOpen, onOpenSettings, refreshSessions, r
         workspace: currentWorkspace,
         providerId,
         modelId,
-        comboId: comboChoice === "__none__" ? null : comboChoice || undefined,
+        comboId: comboChoice,
         taskMode,
         modeId,
         customAgent: agent || null,
@@ -130,30 +129,6 @@ export function Home({ settings, sidebarOpen, onOpenSettings, refreshSessions, r
           <h1>What should Mythopus do?</h1>
         </div>
 
-        {combos.length > 0 && (
-          <div className="home-agent-row">
-            <span className="home-agent-label">Combo</span>
-            <select
-              className="home-agent-select"
-              value={comboChoice}
-              onChange={(event) => setComboChoice(event.target.value)}
-              aria-label="Choose the provider combo for this chat"
-            >
-              <option value="">
-                {defaultCombo
-                  ? `Default (${combos.find((combo) => combo.id === defaultCombo)?.name ?? "combo"})`
-                  : "Global fallbacks"}
-              </option>
-              {combos.map((combo) => (
-                <option key={combo.id} value={combo.id}>
-                  {combo.name}
-                </option>
-              ))}
-              {defaultCombo && <option value="__none__">Global fallbacks only</option>}
-            </select>
-          </div>
-        )}
-
         {customAgents.length > 0 && (
           <div className="home-agent-row">
             <span className="home-agent-label">
@@ -195,6 +170,9 @@ export function Home({ settings, sidebarOpen, onOpenSettings, refreshSessions, r
           provider={provider}
           modelId={modelId}
           onModelSelect={(nextProviderId, nextModelId) => void changeModel(nextProviderId, nextModelId)}
+          combos={combos}
+          comboId={comboChoice}
+          onComboSelect={setComboChoice}
           taskMode={taskMode}
           onTaskModeChange={setTaskMode}
           modes={modes}
