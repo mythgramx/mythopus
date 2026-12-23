@@ -4,6 +4,7 @@ import { api } from "./lib/api.ts";
 import { connectGlobal, type GlobalWsEvent } from "./lib/ws.ts";
 import type { Profile, SessionSummary, SettingsResponse } from "./lib/types.ts";
 import { Sidebar } from "./components/Sidebar.tsx";
+import { ConfirmHost } from "./lib/confirm.tsx";
 import { Home } from "./pages/Home.tsx";
 import { Chat } from "./pages/Chat.tsx";
 import { SettingsPage } from "./pages/Settings.tsx";
@@ -193,6 +194,8 @@ function Shell() {
         />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+
+      <ConfirmHost />
     </div>
   );
 }

@@ -41,6 +41,7 @@ import type {
   WebhookAuthMode,
   WebhookFilterOperator,
 } from "../lib/types.ts";
+import { AppSelect } from "../components/AppSelect.tsx";
 import { WorkspacePicker } from "../components/WorkspacePicker.tsx";
 import { PromptContextTextarea } from "../components/PromptContext.tsx";
 
@@ -932,18 +933,16 @@ function AutomationEditor({ initial, timezone, timezones, workspace, agents, onC
                 </label>
                 <label className="field">
                   <span>Run as</span>
-                  <select
+                  <AppSelect
                     value={draft.agent ?? ""}
-                    onChange={(event) => patch({ agent: event.target.value || null })}
+                    onChange={(value) => patch({ agent: value || null })}
+                    options={[
+                      { value: "", label: "Default agent" },
+                      ...agents.map((agent) => ({ value: agent, label: agent })),
+                    ]}
+                    ariaLabel="Run as agent"
                     disabled={busy}
-                  >
-                    <option value="">Default agent</option>
-                    {agents.map((agent) => (
-                      <option key={agent} value={agent}>
-                        {agent}
-                      </option>
-                    ))}
-                  </select>
+                  />
                 </label>
               </div>
               <label className="field">
@@ -1079,17 +1078,17 @@ function AutomationEditor({ initial, timezone, timezones, workspace, agents, onC
                       </label>
                       <label className="field">
                         <span>Unit</span>
-                        <select
+                        <AppSelect
                           value={trigger.unit ?? "minutes"}
-                          onChange={(event) =>
-                            patchTrigger({ unit: event.target.value as ScheduleIntervalUnit })
-                          }
+                          onChange={(value) => patchTrigger({ unit: value as ScheduleIntervalUnit })}
+                          options={[
+                            { value: "minutes", label: "Minutes" },
+                            { value: "hours", label: "Hours" },
+                            { value: "days", label: "Days" },
+                          ]}
+                          ariaLabel="Interval unit"
                           disabled={busy}
-                        >
-                          <option value="minutes">Minutes</option>
-                          <option value="hours">Hours</option>
-                          <option value="days">Days</option>
-                        </select>
+                        />
                       </label>
                     </div>
                   )}
@@ -1378,7 +1377,7 @@ function AutomationEditor({ initial, timezone, timezones, workspace, agents, onC
 
                   <div className="auto-field-block">
                     <span className="auto-label">Only run when (optional)</span>
-                    <div className="segmented-item-row">
+                    <div className="auto-filter-row">
                       <input
                         className="auto-mono"
                         value={webhook.filter?.path ?? ""}
@@ -1393,25 +1392,24 @@ function AutomationEditor({ initial, timezone, timezones, workspace, agents, onC
                         spellCheck={false}
                         disabled={busy}
                       />
-                      <select
+                      <AppSelect
                         value={webhook.filter?.operator ?? "equals"}
-                        onChange={(event) =>
+                        onChange={(value) =>
                           patchWebhook({
                             filter: {
                               path: webhook.filter?.path ?? "",
-                              operator: event.target.value as WebhookFilterOperator,
+                              operator: value as WebhookFilterOperator,
                               value: webhook.filter?.value ?? "",
                             },
                           })
                         }
+                        options={FILTER_OPERATORS.map((operator) => ({
+                          value: operator.id,
+                          label: operator.label,
+                        }))}
+                        ariaLabel="Webhook filter operator"
                         disabled={busy || !webhook.filter}
-                      >
-                        {FILTER_OPERATORS.map((operator) => (
-                          <option key={operator.id} value={operator.id}>
-                            {operator.label}
-                          </option>
-                        ))}
-                      </select>
+                      />
                       <input
                         value={webhook.filter?.value ?? ""}
                         onChange={(event) =>

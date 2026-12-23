@@ -12,6 +12,8 @@ import {
   Volume2,
 } from "lucide-react";
 import { api, formatBytes } from "../lib/api.ts";
+import { AppSelect } from "./AppSelect.tsx";
+import { confirmAction } from "../lib/confirm.tsx";
 import type { DownloadedVoice, VoiceCatalogEntry, VoiceResponse } from "../lib/types.ts";
 
 const QUALITIES = ["x_low", "low", "medium", "high"] as const;
@@ -349,8 +351,14 @@ export function VoiceSettingsPanel() {
                 <button
                   className="btn danger"
                   onClick={() => {
-                    if (!window.confirm("Remove the Piper environment? Downloaded voices are kept.")) return;
-                    void run("uninstall", () => api.uninstallVoice(), "Piper removed.");
+                    void confirmAction({
+                      title: "Remove Piper",
+                      message: "Remove the Piper environment? Downloaded voices are kept.",
+                      confirmLabel: "Remove environment",
+                      danger: true,
+                    }).then((ok) => {
+                      if (ok) void run("uninstall", () => api.uninstallVoice(), "Piper removed.");
+                    });
                   }}
                   disabled={Boolean(busy)}
                 >
@@ -461,8 +469,14 @@ export function VoiceSettingsPanel() {
                       aria-label={`Delete ${voice.id}`}
                       disabled={Boolean(busy)}
                       onClick={() => {
-                        if (!window.confirm(`Delete ${voice.id}? The files are removed from disk.`)) return;
-                        void run("delete", () => api.deleteVoice(voice.id), `Deleted ${voice.id}.`);
+                        void confirmAction({
+                          title: "Delete voice",
+                          message: `Delete ${voice.id}? The files are removed from disk.`,
+                          confirmLabel: "Delete voice",
+                          danger: true,
+                        }).then((ok) => {
+                          if (ok) void run("delete", () => api.deleteVoice(voice.id), `Deleted ${voice.id}.`);
+                        });
                       }}
                     >
                       <Trash2 size={14} />
@@ -514,22 +528,24 @@ export function VoiceSettingsPanel() {
               onChange={(event) => setQuery(event.target.value)}
               aria-label="Search the voice catalogue"
             />
-            <select value={language} onChange={(event) => setLanguage(event.target.value)} aria-label="Language">
-              <option value="">All languages</option>
-              {languages.map(([code, label]) => (
-                <option key={code} value={code}>
-                  {label}
-                </option>
-              ))}
-            </select>
-            <select value={quality} onChange={(event) => setQuality(event.target.value)} aria-label="Quality">
-              <option value="">Any quality</option>
-              {QUALITIES.map((value) => (
-                <option key={value} value={value}>
-                  {value.replace("_", "-")}
-                </option>
-              ))}
-            </select>
+            <AppSelect
+              value={language}
+              onChange={setLanguage}
+              options={[
+                { value: "", label: "All languages" },
+                ...languages.map(([code, label]) => ({ value: code, label })),
+              ]}
+              ariaLabel="Language"
+            />
+            <AppSelect
+              value={quality}
+              onChange={setQuality}
+              options={[
+                { value: "", label: "Any quality" },
+                ...QUALITIES.map((value) => ({ value, label: value.replace("_", "-") })),
+              ]}
+              ariaLabel="Quality"
+            />
           </div>
           <div className="voice-catalog">
             {available.slice(0, 80).map((entry) => (
@@ -640,21 +656,19 @@ export function VoiceSettingsPanel() {
             {selectedSpeakers.length > 1 && (
               <div className="field">
                 <label htmlFor="voice-speaker">Speaker</label>
-                <select
+                <AppSelect
                   id="voice-speaker"
                   value={form.speakerId}
-                  onChange={(event) => {
-                    setForm({ ...form, speakerId: event.target.value });
+                  onChange={(value) => {
+                    setForm({ ...form, speakerId: value });
                     setDirty(true);
                   }}
-                >
-                  <option value="">Voice default</option>
-                  {selectedSpeakers.map((speaker) => (
-                    <option key={speaker.id} value={speaker.id}>
-                      {speaker.name}
-                    </option>
-                  ))}
-                </select>
+                  options={[
+                    { value: "", label: "Voice default" },
+                    ...selectedSpeakers.map((speaker) => ({ value: String(speaker.id), label: speaker.name })),
+                  ]}
+                  ariaLabel="Speaker"
+                />
               </div>
             )}
             <div className="field">

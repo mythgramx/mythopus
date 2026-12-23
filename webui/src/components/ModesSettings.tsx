@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Bot, Pencil, Pin, Plus, Sparkles, Trash2, X } from "lucide-react";
 import { api } from "../lib/api.ts";
+import { AppSelect } from "./AppSelect.tsx";
+import { confirmAction } from "../lib/confirm.tsx";
 import type { CustomAgent, Mode } from "../lib/types.ts";
 
 interface Draft {
@@ -83,9 +85,13 @@ export function ModesSettings() {
   };
 
   const remove = async (mode: Mode) => {
-    if (!window.confirm(`Delete the mode “${mode.name}”? Chats using it will fall back to their current agent.`)) {
-      return;
-    }
+    const ok = await confirmAction({
+      title: "Delete mode",
+      message: `Delete the mode “${mode.name}”? Chats using it will fall back to their current agent.`,
+      confirmLabel: "Delete mode",
+      danger: true,
+    });
+    if (!ok) return;
     setError(null);
     try {
       const res = await api.deleteMode(mode.id);
@@ -163,17 +169,15 @@ export function ModesSettings() {
             </label>
             <label className="field">
               <span>Agent</span>
-              <select
+              <AppSelect
                 value={draft.agent}
-                onChange={(event) => setDraft({ ...draft, agent: event.target.value })}
-              >
-                <option value="">Choose a custom agent</option>
-                {agents.map((agent) => (
-                  <option key={agent.name} value={agent.name}>
-                    {agent.name}
-                  </option>
-                ))}
-              </select>
+                onChange={(value) => setDraft({ ...draft, agent: value })}
+                options={[
+                  { value: "", label: "Choose a custom agent" },
+                  ...agents.map((agent) => ({ value: agent.name, label: agent.name })),
+                ]}
+                ariaLabel="Agent"
+              />
             </label>
             <label className="field">
               <span>Agent instructions</span>

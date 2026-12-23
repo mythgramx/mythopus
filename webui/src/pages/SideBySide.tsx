@@ -1,6 +1,7 @@
 import { useLocation, useNavigate, Navigate } from "react-router-dom";
 import { ArrowLeft, ArrowLeftRight, Columns2, MessageSquare, X } from "lucide-react";
 import type { SessionSummary, SettingsResponse } from "../lib/types.ts";
+import { AppSelect } from "../components/AppSelect.tsx";
 import { Chat } from "./Chat.tsx";
 
 interface Props {
@@ -57,27 +58,27 @@ export function SideBySide({ sessions, settings, onOpenSettings, refreshSessions
         <div className="side-selects">
           <label className="side-select-label">
             <span>Left</span>
-            <select value={left} onChange={(event) => setSide("left", event.target.value)} aria-label="Left chat">
-              {options.map((session) => (
-                <option key={session.id} value={session.id}>
-                  {label(session)}
-                </option>
-              ))}
-            </select>
+            <AppSelect
+              value={left}
+              onChange={(id) => setSide("left", id)}
+              options={options.map((session) => ({ value: session.id, label: label(session) }))}
+              ariaLabel="Left chat"
+            />
           </label>
           <button className="icon-btn" onClick={swap} disabled={!right} title="Swap sides" aria-label="Swap sides">
             <ArrowLeftRight size={16} />
           </button>
           <label className="side-select-label">
             <span>Right</span>
-            <select value={right} onChange={(event) => setSide("right", event.target.value)} aria-label="Right chat">
-              <option value="">Choose a chat…</option>
-              {candidates.map((session) => (
-                <option key={session.id} value={session.id}>
-                  {label(session)}
-                </option>
-              ))}
-            </select>
+            <AppSelect
+              value={right}
+              onChange={(id) => setSide("right", id)}
+              options={[
+                { value: "", label: "Choose a chat…" },
+                ...candidates.map((session) => ({ value: session.id, label: label(session) })),
+              ]}
+              ariaLabel="Right chat"
+            />
           </label>
           {right && (
             <button className="icon-btn" onClick={() => setSide("right", "")} title="Close right chat" aria-label="Close right chat">

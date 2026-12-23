@@ -22,6 +22,8 @@ import {
   reasoningEffortLabel,
 } from "../lib/reasoning.ts";
 import { parseTokenLimit } from "../lib/limits.ts";
+import { AppSelect } from "./AppSelect.tsx";
+import { confirmAction } from "../lib/confirm.tsx";
 import { ProviderLogo } from "./ProviderLogo.tsx";
 
 interface Props {
@@ -340,7 +342,13 @@ function ProviderConfigPanel({
   };
 
   const removeKey = async () => {
-    if (!window.confirm(`Remove the saved API key for ${provider.name}?`)) return;
+    const ok = await confirmAction({
+      title: "Remove API key",
+      message: `Remove the saved API key for ${provider.name}?`,
+      confirmLabel: "Remove key",
+      danger: true,
+    });
+    if (!ok) return;
     setBusy(true);
     setError(null);
     try {
@@ -379,7 +387,13 @@ function ProviderConfigPanel({
   };
 
   const deleteProvider = async () => {
-    if (!window.confirm(`Delete the custom provider “${provider.name}” and its cached models?`)) return;
+    const ok = await confirmAction({
+      title: "Delete provider",
+      message: `Delete the custom provider “${provider.name}” and its cached models?`,
+      confirmLabel: "Delete provider",
+      danger: true,
+    });
+    if (!ok) return;
     setBusy(true);
     setError(null);
     try {
@@ -678,7 +692,13 @@ function ModelRow({
   };
 
   const remove = async () => {
-    if (!window.confirm(`Remove manually added model “${model.id}”?`)) return;
+    const ok = await confirmAction({
+      title: "Remove model",
+      message: `Remove manually added model “${model.id}”?`,
+      confirmLabel: "Remove",
+      danger: true,
+    });
+    if (!ok) return;
     setSaving(true);
     setError(null);
     try {
@@ -761,11 +781,16 @@ function ModelRow({
             </div>
             <div className="field llm-vision-field">
               <label>Vision</label>
-              <select value={vision} onChange={(event) => setVision(event.target.value)}>
-                <option value="">Select…</option>
-                <option value="yes">Yes</option>
-                <option value="no">No</option>
-              </select>
+              <AppSelect
+                value={vision}
+                onChange={setVision}
+                options={[
+                  { value: "", label: "Select…" },
+                  { value: "yes", label: "Yes" },
+                  { value: "no", label: "No" },
+                ]}
+                ariaLabel="Vision support"
+              />
             </div>
           </div>
           <div className="llm-form-actions">

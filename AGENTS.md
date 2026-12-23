@@ -408,6 +408,7 @@ browser ──HTTP/SSE/WS──► Vite :2000 ──proxy /api──► Express 
         │   ├── segments.ts    ← splits assistant text into markdown / ```openui-lang programs (streaming-safe)
         │   └── segments.test.ts ← fence splitting, partial fences, CRLF, tilde fences
         ├── components/
+        │   ├── AppSelect.tsx  ← application dropdown (portal listbox, keyboard) used instead of native `<select>`
         │   ├── Messages.tsx   ← turn-grouped messages, Mythopus brand, Working indicator, inline tool rows, turn actions, search focus
         │   ├── RetryStatus.tsx ← live retry card, per-turn retry history and the composer status strip
         │   ├── ModesSettings.tsx ← Settings → Modes: create/edit/delete/pin a mode and choose its agent
@@ -454,6 +455,7 @@ browser ──HTTP/SSE/WS──► Vite :2000 ──proxy /api──► Express 
         │   ├── Logo.tsx       ← inline masked app mark used by the rail and sidebar
         │   ├── PageSkeleton.tsx ← lazy-page fallback skeleton (cards + page head)
         ├── lib/
+        │   ├── confirm.tsx    ← `ConfirmHost` + `confirmAction()`: application confirm dialog, never `window.confirm`
         │   ├── api.ts         ← typed fetch wrapper for every endpoint
         │   ├── clipboard.ts   ← copy helper with a `document.execCommand` fallback
         │   ├── device.ts      ← coarse-pointer / mobile user-agent detection for input behavior
@@ -2555,6 +2557,9 @@ per-page head, container or empty state:
   CEO's teams, webhook methods) keep a plain checkbox: a switch promises one immediate state.
 * Section labels are sentence case, 12px, `var(--faint)`. No `text-transform: uppercase`, no
   `letter-spacing` on labels, no per-page copies of these rules in `styles/features/*.css`.
+* Dropdowns, filters and pickers use `AppSelect` (`components/AppSelect.tsx`), never a native
+  `<select>`. Confirmations use `confirmAction()` (`lib/confirm.tsx`, one `ConfirmHost` in `App.tsx`)
+  and must be awaited, never `window.confirm` or `alert`.
 
 ### Styling rules
 

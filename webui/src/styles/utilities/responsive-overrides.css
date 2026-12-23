@@ -11,7 +11,7 @@
     flex: 1;
   }
 
-  .side-select-label select {
+  .side-select-label .select-trigger {
     width: 100%;
     max-width: none;
   }

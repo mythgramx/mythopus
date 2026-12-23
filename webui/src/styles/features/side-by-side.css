@@ -54,10 +54,10 @@
   letter-spacing: 0.06em;
 }
 
-.side-select-label select {
+.side-select-label .select-trigger {
   max-width: 200px;
   height: 32px;
-  padding: 0 26px 0 9px;
+  padding: 0 9px;
   border: 1px solid var(--line);
   border-radius: 8px;
   outline: none;

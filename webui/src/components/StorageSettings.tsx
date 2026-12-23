@@ -10,6 +10,7 @@ import {
   Upload,
 } from "lucide-react";
 import { api, formatBytes } from "../lib/api.ts";
+import { confirmAction } from "../lib/confirm.tsx";
 import type { StorageCategory, StorageOverview } from "../lib/types.ts";
 
 const RESTORE_POLL_MS = 2000;
@@ -127,7 +128,13 @@ export function StorageSettings() {
 
   const clear = async (category: StorageCategory) => {
     if (!category.clearKey) return;
-    if (!window.confirm(`Delete ${category.label.toLowerCase()} in every profile? Chats and settings are kept.`)) return;
+    const ok = await confirmAction({
+      title: "Clear storage",
+      message: `Delete ${category.label.toLowerCase()} in every profile? Chats and settings are kept.`,
+      confirmLabel: "Clear storage",
+      danger: true,
+    });
+    if (!ok) return;
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -303,14 +310,15 @@ export function BackupSettings() {
   };
 
   const restore = async (file: File) => {
-    if (
-      !window.confirm(
-        "Restore this backup? The current data is moved aside, the backup replaces it and Mythopus restarts. " +
-          "Every profile in the archive is restored.",
-      )
-    ) {
-      return;
-    }
+    const ok = await confirmAction({
+      title: "Restore backup",
+      message:
+        "The current data is moved aside, the backup replaces it and Mythopus restarts. " +
+        "Every profile in the archive is restored.",
+      confirmLabel: "Restore and restart",
+      danger: true,
+    });
+    if (!ok) return;
     setRestoring(true);
     setRestoreError(null);
     setNotice(null);

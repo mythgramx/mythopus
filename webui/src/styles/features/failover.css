@@ -174,7 +174,7 @@
   text-align: center;
 }
 
-.failover-entry select {
+.failover-entry .select-trigger {
   min-width: 0;
   height: 34px;
   padding: 0 9px;
@@ -254,7 +254,7 @@
     grid-template-columns: 20px minmax(0, 1fr) auto;
   }
 
-  .failover-entry select:nth-of-type(2) {
+  .failover-model-select {
     grid-column: 2 / 3;
   }
 }

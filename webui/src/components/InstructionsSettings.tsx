@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Pencil, Plus, ScrollText, Search, Trash2, X } from "lucide-react";
 import { api } from "../lib/api.ts";
+import { confirmAction } from "../lib/confirm.tsx";
 import type { InstructionRecord, InstructionsResponse } from "../lib/types.ts";
 
 interface Form {
@@ -88,7 +89,13 @@ export function InstructionsSettings() {
   };
 
   const remove = async (record: InstructionRecord) => {
-    if (!window.confirm(`Delete the custom instructions “${record.name}”?`)) return;
+    const ok = await confirmAction({
+      title: "Delete instructions",
+      message: `Delete the custom instructions “${record.name}”?`,
+      confirmLabel: "Delete",
+      danger: true,
+    });
+    if (!ok) return;
     setBusy(true);
     setError(null);
     try {

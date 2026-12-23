@@ -57,30 +57,25 @@
   cursor: pointer;
 }
 
-.task-mode-chip select {
+.task-mode-chip .select-trigger {
+  width: auto;
   max-width: 92px;
+  height: auto;
+  gap: 2px;
+  padding: 0 2px 0 0;
   border: 0;
-  outline: none;
+  border-radius: 0;
   background: transparent;
   color: var(--muted);
-  font: inherit;
   font-size: 12px;
-  cursor: pointer;
-  appearance: none;
-  padding-right: 2px;
 }
 
-.task-mode-chip select:hover {
+.task-mode-chip .select-trigger:hover {
   color: var(--fg);
 }
 
-.task-mode-chip select:focus {
-  outline: none;
-}
-
-.task-mode-chip select option {
-  background: var(--surface-2);
-  color: var(--fg);
+.task-mode-chip .select-caret {
+  display: none;
 }
 
 .prompt-modes {

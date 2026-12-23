@@ -363,8 +363,9 @@
   font-size: 12.5px;
 }
 
-.voice-filters select {
+.voice-filters .select-trigger {
   height: 32px;
+  max-width: 190px;
   padding: 0 8px;
   border: 1px solid var(--line);
   border-radius: 9px;

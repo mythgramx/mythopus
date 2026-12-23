@@ -608,7 +608,7 @@ button.auto-chip:hover:not(:disabled) {
 }
 
 .auto-filter-row input,
-.auto-filter-row select {
+.auto-filter-row .select-trigger {
   min-width: 0;
   height: 34px;
   padding: 0 9px;

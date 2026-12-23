@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Check, Layers, Pencil, Plus, RefreshCw, Star, Trash2 } from "lucide-react";
 import { api } from "../lib/api.ts";
+import { AppSelect } from "./AppSelect.tsx";
+import { confirmAction } from "../lib/confirm.tsx";
 import type {
   Combo,
   FailoverConfig,
@@ -145,9 +147,13 @@ export function FailoverSettings({ providers }: Props) {
   };
 
   const removeCombo = async (combo: Combo) => {
-    if (!window.confirm(`Delete the combo “${combo.name}”? Chats that used it keep their transcript and switch to the global fallback chain.`)) {
-      return;
-    }
+    const ok = await confirmAction({
+      title: "Delete combo",
+      message: `Delete the combo “${combo.name}”? Chats that used it keep their transcript and switch to the global fallback chain.`,
+      confirmLabel: "Delete combo",
+      danger: true,
+    });
+    if (!ok) return;
     setBusy(true);
     setError(null);
     try {
@@ -197,14 +203,35 @@ export function FailoverSettings({ providers }: Props) {
     <div className="failover-entries">
       {entries.map((entry, index) => {
         const providerModels = models[entry.providerId] ?? [];
+        const providerOptions = [
+          ...(entry.providerId && !providers.some((provider) => provider.id === entry.providerId)
+            ? [{ value: entry.providerId, label: `${entry.providerId} (unavailable)` }]
+            : []),
+          ...providers.map((provider) => ({
+            value: provider.id,
+            label: `${provider.name}${isConnected(provider) ? "" : " (not connected)"}`,
+            disabled: !isConnected(provider),
+          })),
+        ];
+        const modelOptions = [
+          ...(entry.modelId && !providerModels.some((model) => model.id === entry.modelId)
+            ? [{ value: entry.modelId, label: `${entry.modelId} (unavailable)` }]
+            : []),
+          ...(providerModels.length === 0
+            ? [{ value: "", label: "No model with complete metadata" }]
+            : []),
+          ...providerModels
+            .filter(completeModel)
+            .map((model) => ({ value: model.id, label: model.name ?? model.id })),
+        ];
         return (
           <div className="failover-entry" key={`${entry.providerId}:${entry.modelId}:${index}`}>
             <span className="failover-entry-index">{index + 1}</span>
-            <select
+            <AppSelect
+              className="failover-provider-select"
               value={entry.providerId}
-              aria-label={`Provider ${index + 1}`}
-              onChange={(event) => {
-                const providerId = event.target.value;
+              ariaLabel={`Provider ${index + 1}`}
+              onChange={(providerId) => {
                 const modelId = firstModel(models[providerId]);
                 onChange(changeEntry(entries, index, { providerId, modelId }));
                 if (!models[providerId]) {
@@ -214,32 +241,15 @@ export function FailoverSettings({ providers }: Props) {
                   });
                 }
               }}
-            >
-              {entry.providerId && !providers.some((provider) => provider.id === entry.providerId) && (
-                <option value={entry.providerId}>{entry.providerId} (unavailable)</option>
-              )}
-              {providers.map((provider) => (
-                <option key={provider.id} value={provider.id} disabled={!isConnected(provider)}>
-                  {provider.name}
-                  {isConnected(provider) ? "" : " (not connected)"}
-                </option>
-              ))}
-            </select>
-            <select
+              options={providerOptions}
+            />
+            <AppSelect
+              className="failover-model-select"
               value={entry.modelId}
-              aria-label={`Model ${index + 1}`}
-              onChange={(event) => onChange(changeEntry(entries, index, { modelId: event.target.value }))}
-            >
-              {entry.modelId && !providerModels.some((model) => model.id === entry.modelId) && (
-                <option value={entry.modelId}>{entry.modelId} (unavailable)</option>
-              )}
-              {providerModels.length === 0 && <option value="">No model with complete metadata</option>}
-              {providerModels.filter(completeModel).map((model) => (
-                <option key={model.id} value={model.id}>
-                  {model.name ?? model.id}
-                </option>
-              ))}
-            </select>
+              ariaLabel={`Model ${index + 1}`}
+              onChange={(modelId) => onChange(changeEntry(entries, index, { modelId }))}
+              options={modelOptions}
+            />
             <div className="failover-entry-actions">
               <button
                 className="icon-btn"
@@ -356,18 +366,16 @@ export function FailoverSettings({ providers }: Props) {
         <div className="settings-card-body">
           <div className="field" style={{ maxWidth: 320 }}>
             <label>Default combo</label>
-            <select
+            <AppSelect
               value={config?.defaultCombo ?? ""}
-              onChange={(event) => void setDefault(event.target.value || null)}
+              onChange={(value) => void setDefault(value || null)}
+              options={[
+                { value: "", label: "Global fallbacks only" },
+                ...(config?.combos.map((combo) => ({ value: combo.id, label: combo.name })) ?? []),
+              ]}
+              ariaLabel="Default combo"
               disabled={busy}
-            >
-              <option value="">Global fallbacks only</option>
-              {config?.combos.map((combo) => (
-                <option key={combo.id} value={combo.id}>
-                  {combo.name}
-                </option>
-              ))}
-            </select>
+            />
             <div className="hint">New chats use this combo unless another one is picked.</div>
           </div>
 

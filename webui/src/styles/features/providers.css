@@ -193,7 +193,8 @@
 }
 
 .field input,
-.field select {
+.field .select-trigger {
+  width: 100%;
   height: 36px;
   padding: 0 10px;
   border-radius: 9px;

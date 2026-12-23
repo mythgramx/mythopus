@@ -13,6 +13,7 @@ import type {
   SettingsResponse,
   TaskMode,
 } from "../lib/types.ts";
+import { AppSelect } from "../components/AppSelect.tsx";
 import { PromptBox } from "../components/PromptBox.tsx";
 import { VersionBadge } from "../components/VersionBadge.tsx";
 
@@ -134,24 +135,20 @@ export function Home({ settings, sidebarOpen, onOpenSettings, refreshSessions, r
             <span className="home-agent-label">
               <Bot size={14} /> Agent
             </span>
-            <select
+            <AppSelect
               className="home-agent-select"
               value={agent}
-              onChange={(event) => {
-                const nextAgent = event.target.value;
+              onChange={(nextAgent) => {
                 setAgent(nextAgent);
                 const activeMode = modes.find((mode) => mode.id === modeId);
                 if (activeMode && activeMode.agent !== nextAgent) setModeId(null);
               }}
-              aria-label="Choose the agent for this chat"
-            >
-              <option value="">Default agent</option>
-              {customAgents.map((item) => (
-                <option key={item.name} value={item.name}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
+              options={[
+                { value: "", label: "Default agent" },
+                ...customAgents.map((item) => ({ value: item.name, label: item.name })),
+              ]}
+              ariaLabel="Choose the agent for this chat"
+            />
           </div>
         )}
 

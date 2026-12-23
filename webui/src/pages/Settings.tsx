@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { api, formatPrice, formatTokens } from "../lib/api.ts";
+import { AppSelect } from "../components/AppSelect.tsx";
 import { McpIcon } from "../components/McpIcon.tsx";
+import { confirmAction } from "../lib/confirm.tsx";
 import type {
   AcpOverview,
   ConnectorsResponse,
@@ -234,14 +236,15 @@ function ReasoningEditor({
         <div className="row">
           <div className="field" style={{ maxWidth: 200 }}>
             <label>Reasoning effort</label>
-            <select value={isPreset ? effort : "custom"} onChange={(e) => onEffort(e.target.value === "custom" ? "" : e.target.value)}>
-              {BUILTIN_REASONING_EFFORTS.map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-              <option value="custom">custom</option>
-            </select>
+            <AppSelect
+              value={isPreset ? effort : "custom"}
+              onChange={(value) => onEffort(value === "custom" ? "" : value)}
+              options={[
+                ...BUILTIN_REASONING_EFFORTS.map((option) => ({ value: option, label: option })),
+                { value: "custom", label: "custom" },
+              ]}
+              ariaLabel="Reasoning effort"
+            />
           </div>
           {!isPreset && (
             <div className="field" style={{ maxWidth: 220 }}>
@@ -336,7 +339,13 @@ function ModelRow({
   };
 
   const remove = async () => {
-    if (!window.confirm(`Remove manually added model “${model.id}”?`)) return;
+    const ok = await confirmAction({
+      title: "Remove model",
+      message: `Remove manually added model “${model.id}”?`,
+      confirmLabel: "Remove",
+      danger: true,
+    });
+    if (!ok) return;
     try {
       const res = await api.deleteModel(providerId, model.id);
       onOverridden(res.models);
@@ -402,11 +411,16 @@ function ModelRow({
             </div>
             <div className="field">
               <label>Vision support (required)</label>
-              <select value={vision} onChange={(e) => setVision(e.target.value)}>
-                <option value="">Select…</option>
-                <option value="yes">Yes</option>
-                <option value="no">No</option>
-              </select>
+              <AppSelect
+                value={vision}
+                onChange={setVision}
+                options={[
+                  { value: "", label: "Select…" },
+                  { value: "yes", label: "Yes" },
+                  { value: "no", label: "No" },
+                ]}
+                ariaLabel="Vision support"
+              />
             </div>
             <button className="btn primary" disabled={saving} onClick={save}>
               {saving ? "Saving…" : "Save"}
@@ -1667,13 +1681,12 @@ export function SettingsPage({ onChanged }: Props) {
                   <div className="settings-form-grid">
                     <div className="field" style={{ maxWidth: 280 }}>
                       <label>Default reasoning effort</label>
-                      <select value={effortIsPreset ? effort : "custom"} onChange={(e) => void saveEffort(e.target.value)}>
-                        {effortOptions.map((option) => (
-                          <option key={option} value={option}>
-                            {option}
-                          </option>
-                        ))}
-                      </select>
+                      <AppSelect
+                        value={effortIsPreset ? effort : "custom"}
+                        onChange={(value) => void saveEffort(value)}
+                        options={effortOptions.map((option) => ({ value: option, label: option }))}
+                        ariaLabel="Default reasoning effort"
+                      />
                     </div>
                     {!effortIsPreset && (
                       <div className="field" style={{ maxWidth: 280 }}>
@@ -2839,17 +2852,16 @@ export function SettingsPage({ onChanged }: Props) {
                 <div className="settings-card-body">
                   <div className="field" style={{ maxWidth: 320 }}>
                     <label>Agent for ACP</label>
-                    <select
+                    <AppSelect
                       value={acpData?.selectedAgent ?? "default"}
-                      onChange={(event) => void changeAcpAgent(event.target.value)}
+                      onChange={(value) => void changeAcpAgent(value)}
+                      options={(acpData?.agents ?? [{ name: "default", description: "", custom: false }]).map((agent) => ({
+                        value: agent.name,
+                        label: agent.custom ? agent.name : "Default agent",
+                      }))}
+                      ariaLabel="Agent for ACP"
                       disabled={acpBusy || !acpData}
-                    >
-                      {(acpData?.agents ?? [{ name: "default", description: "", custom: false }]).map((agent) => (
-                        <option key={agent.name} value={agent.name}>
-                          {agent.custom ? agent.name : "Default agent"}
-                        </option>
-                      ))}
-                    </select>
+                    />
                   </div>
                   <p className="acp-hint">
                     {acpAgentInfo?.description || "The standard Mythopus agent with every tool."}

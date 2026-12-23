@@ -23,6 +23,7 @@ import {
   Square,
   X,
 } from "lucide-react";
+import { AppSelect } from "./AppSelect.tsx";
 import { ComboPicker } from "./ComboPicker.tsx";
 import { ModelPicker } from "./ModelPicker.tsx";
 import { Logo } from "./Logo.tsx";
@@ -456,15 +457,17 @@ export function PromptBox({
           {onTaskModeChange && (
             <label className="chip task-mode-chip" title="How the agent should work on this request">
               {taskModeIcon()}
-              <select
+              <AppSelect
+                className="task-mode-trigger"
                 value={taskMode}
-                onChange={(event) => onTaskModeChange(event.target.value as TaskMode)}
-                aria-label="Task mode"
-              >
-                <option value="default">Default</option>
-                <option value="plan">Plan first</option>
-                <option value="ask">Ask</option>
-              </select>
+                onChange={(value) => onTaskModeChange(value as TaskMode)}
+                options={[
+                  { value: "default", label: "Default" },
+                  { value: "plan", label: "Plan first" },
+                  { value: "ask", label: "Ask" },
+                ]}
+                ariaLabel="Task mode"
+              />
             </label>
           )}
 

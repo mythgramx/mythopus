@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { api } from "../lib/api.ts";
+import { confirmAction } from "../lib/confirm.tsx";
 import { copyText } from "../lib/clipboard.ts";
 import type { AcpAgent, AcpAgentDraft, AcpAgentsResponse, AcpPreset } from "../lib/types.ts";
 import { AcpLogo } from "./AcpLogo.tsx";
@@ -168,13 +169,18 @@ export function AcpAgentsSettings() {
     });
 
   const removeAgent = (agent: AcpAgent) => {
-    if (!window.confirm(`Delete ${agent.name}? Its process stops and its stored sessions and runs are removed.`)) {
-      return;
-    }
-    void run(`agent:${agent.id}`, async () => {
-      await api.deleteAcpAgent(agent.id);
-      await refresh();
-      setNotice(`${agent.name} was deleted.`);
+    void confirmAction({
+      title: "Delete ACP agent",
+      message: `${agent.name} will stop, and its stored sessions and runs will be removed.`,
+      confirmLabel: "Delete agent",
+      danger: true,
+    }).then((ok) => {
+      if (!ok) return;
+      void run(`agent:${agent.id}`, async () => {
+        await api.deleteAcpAgent(agent.id);
+        await refresh();
+        setNotice(`${agent.name} was deleted.`);
+      });
     });
   };
 

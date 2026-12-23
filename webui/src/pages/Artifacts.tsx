@@ -19,6 +19,7 @@ import { plural } from "../lib/plural.ts";
 import { copyText } from "../lib/clipboard.ts";
 import { connectGlobal } from "../lib/ws.ts";
 import { ARTIFACT_TYPES, type Artifact, type ArtifactType, type ArtifactsResponse } from "../lib/types.ts";
+import { AppSelect } from "../components/AppSelect.tsx";
 import { ArtifactPreview } from "../components/ArtifactPreview.tsx";
 
 interface EditorState {
@@ -187,19 +188,16 @@ export function ArtifactsPage() {
                   ? plural(artifacts.length, "artifact")
                   : `${filtered.length} of ${artifacts.length}`}
               </span>
-              <select
+              <AppSelect
                 className="asset-select"
                 value={typeFilter}
-                onChange={(event) => setTypeFilter(event.target.value as ArtifactType | "all")}
-                aria-label="Filter by type"
-              >
-                <option value="all">All types</option>
-                {ARTIFACT_TYPES.map((type) => (
-                  <option key={type} value={type}>
-                    {type}
-                  </option>
-                ))}
-              </select>
+                onChange={(value) => setTypeFilter(value as ArtifactType | "all")}
+                options={[
+                  { value: "all", label: "All types" },
+                  ...ARTIFACT_TYPES.map((type) => ({ value: type, label: type })),
+                ]}
+                ariaLabel="Filter by type"
+              />
             </div>
           </div>
 
@@ -342,16 +340,14 @@ export function ArtifactsPage() {
             </div>
             <div className="field">
               <label>Type</label>
-              <select
+              <AppSelect
                 className="asset-select full"
                 value={editor.type}
-                onChange={(event) => setEditor({ ...editor, type: event.target.value as ArtifactType })}
+                onChange={(value) => setEditor({ ...editor, type: value as ArtifactType })}
+                options={ARTIFACT_TYPES.map((type) => ({ value: type, label: type }))}
+                ariaLabel="Artifact type"
                 disabled={editorBusy || Boolean(editor.artifact)}
-              >
-                {ARTIFACT_TYPES.map((type) => (
-                  <option key={type} value={type}>{type}</option>
-                ))}
-              </select>
+              />
             </div>
             {editorError && <div className="error-box">{editorError}</div>}
             <div className="confirm-actions">

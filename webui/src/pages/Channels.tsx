@@ -27,6 +27,7 @@ import type {
   ChannelView,
   ChannelsResponse,
 } from "../lib/types.ts";
+import { AppSelect } from "../components/AppSelect.tsx";
 import { WorkspacePicker } from "../components/WorkspacePicker.tsx";
 import { ChannelLogo } from "../components/ChannelLogo.tsx";
 
@@ -610,14 +611,15 @@ export function ChannelsPage() {
 
                 <label className="field">
                   <span>Agent</span>
-                  <select value={form.agent} onChange={(event) => setForm({ ...form, agent: event.target.value })}>
-                    <option value="">Default agent</option>
-                    {agents.map((agent) => (
-                      <option key={agent} value={agent}>
-                        {agent}
-                      </option>
-                    ))}
-                  </select>
+                  <AppSelect
+                    value={form.agent}
+                    onChange={(value) => setForm({ ...form, agent: value })}
+                    options={[
+                      { value: "", label: "Default agent" },
+                      ...agents.map((agent) => ({ value: agent, label: agent })),
+                    ]}
+                    ariaLabel="Agent"
+                  />
                 </label>
 
                 <label className="channel-toggle">
