@@ -18,6 +18,7 @@ import type {
   InstructionRecord,
   InstructionsResponse,
   PromptContextResponse,
+  PromptContextFileResponse,
   PromptContextSelection,
   StorageOverview,
   ConnectorAuthResponse,
@@ -713,6 +714,10 @@ export const api = {
     }),
 
   promptContext: () => request<PromptContextResponse>("/prompt-context"),
+  promptContextFiles: (workspace: string, query: string, limit = 60) =>
+    request<PromptContextFileResponse>(
+      `/prompt-context/files?workspace=${encodeURIComponent(workspace)}&q=${encodeURIComponent(query)}&limit=${limit}`,
+    ),
 
   instructions: () => request<InstructionsResponse>("/instructions"),
   createInstruction: (body: { name: string; description?: string; instructions: string }) =>

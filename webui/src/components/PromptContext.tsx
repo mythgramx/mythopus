@@ -1,78 +1,36 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
 } from "react";
-import {
-  ArrowLeft,
-  BookOpen,
-  Bot,
-  Brain,
-  Check,
-  Loader2,
-  Plug,
-  ScrollText,
-  Search,
-  Sparkles,
-  X,
-} from "lucide-react";
-import { api } from "../lib/api.ts";
-import type { PromptContextGroup, PromptContextItem, PromptContextKind, PromptContextSelection } from "../lib/types.ts";
-import { McpIcon } from "./McpIcon.tsx";
+import { X } from "lucide-react";
+import { api, formatBytes } from "../lib/api.ts";
+import type {
+  PromptContextFileRef,
+  PromptContextGroup,
+  PromptContextItem,
+  PromptContextKind,
+  PromptContextSelection,
+} from "../lib/types.ts";
+import { PromptContextIcon } from "./promptContextUtils.tsx";
+import { PromptContextMenu, type MenuAnchor } from "./PromptContextMenu.tsx";
 
-type KindIcon = (props: { size?: number; className?: string }) => ReactNode;
-
-const KIND_ICONS: Record<PromptContextKind, KindIcon> = {
-  instruction: ScrollText,
-  skill: Sparkles,
-  memory: Brain,
-  subagent: Bot,
-  knowledge: BookOpen,
-  mcp: McpIcon,
-  connector: Plug,
-};
-
-const KIND_HINTS: Record<PromptContextKind, string> = {
-  instruction: "Send its instructions with this message.",
-  skill: "Send the skill file with this message.",
-  memory: "Send the memory file content with this message.",
-  subagent: "Tell the agent it may call this sub-agent.",
-  knowledge: "Send the entry guide and files with this message.",
-  mcp: "Tell the agent to use this MCP server.",
-  connector: "Tell the agent to use this connected app.",
-};
-
-/** The icon for a context kind, or the connector's own logo when it has one. */
-export function PromptContextIcon({ item, size = 15 }: { item: PromptContextItem; size?: number }) {
-  const Icon = KIND_ICONS[item.kind] ?? Sparkles;
-  if (item.logoUrl) {
-    return (
-      <img
-        className="pc-logo"
-        src={item.logoUrl}
-        alt=""
-        width={size}
-        height={size}
-        loading="lazy"
-        onError={(event) => {
-          (event.currentTarget as HTMLImageElement).style.display = "none";
-        }}
-      />
-    );
-  }
-  return <Icon size={size} />;
-}
+export { PromptContextIcon } from "./promptContextUtils.tsx";
 
 export interface PromptContextPaletteOptions {
   value: string;
   onChange: (value: string) => void;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
   enabled?: boolean;
+  /** Workspace whose files the `@` palette lists. */
+  workspace?: string;
   /** Controlled attachments; when omitted the hook keeps its own list. */
   items?: PromptContextItem[];
   onItemsChange?: (items: PromptContextItem[]) => void;
@@ -93,20 +51,33 @@ export interface PromptContextPalette {
 }
 
 interface Trigger {
-  /** Index of the `/` that opened the palette. */
+  /** Index of the `/` or `@` that opened the palette. */
   start: number;
+  symbol: "/" | "@";
   query: string;
+}
+
+function fileRefToItem(file: PromptContextFileRef): PromptContextItem {
+  return {
+    kind: "file",
+    id: file.path,
+    name: file.name,
+    description: file.relative,
+    hint: formatBytes(file.size),
+  };
 }
 
 /**
  * `/` palette shared by the chat composer and the automation prompt box: pick skills, memory
- * files, sub-agents, knowledge, MCP servers, connectors and custom instructions.
+ * files, sub-agents, knowledge, MCP servers, connectors and custom instructions. Typing `@`
+ * opens the same palette in file mode, listing text files from the selected workspace.
  */
 export function usePromptContextPalette({
   value,
   onChange,
   textareaRef,
   enabled = true,
+  workspace = "",
   items: controlledItems,
   onItemsChange,
 }: PromptContextPaletteOptions): PromptContextPalette {
@@ -128,8 +99,13 @@ export function usePromptContextPalette({
   const [activeKind, setActiveKind] = useState<PromptContextKind | null>(null);
   const [index, setIndex] = useState(0);
   const [search, setSearch] = useState("");
+  const [fileItems, setFileItems] = useState<PromptContextItem[]>([]);
+  const [fileLoading, setFileLoading] = useState(false);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [fileTruncated, setFileTruncated] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const [anchor, setAnchor] = useState<MenuAnchor | null>(null);
 
   const load = useCallback(async () => {
     if (groups || loading) return;
@@ -145,26 +121,67 @@ export function usePromptContextPalette({
     }
   }, [groups, loading]);
 
+  const fileMode = trigger?.symbol === "@";
+
+  /** Remove only the `/query` or `@query` token, keeping any text typed after the caret. */
+  const stripTrigger = useCallback((text: string, t: Trigger): string => {
+    const before = text.slice(0, t.start).replace(/\s+$/, "");
+    const after = text.slice(t.start + 1 + t.query.length);
+    return `${before}${after}`;
+  }, []);
+
   const close = useCallback(
     (strip = false) => {
       if (strip && trigger) {
-        onChange(value.slice(0, trigger.start).replace(/\s+$/, ""));
+        onChange(stripTrigger(value, trigger));
       }
       setTrigger(null);
       setStage("category");
       setActiveKind(null);
       setSearch("");
       setIndex(0);
+      setFileItems([]);
+      setFileError(null);
+      setFileTruncated(false);
+      if (strip) textareaRef.current?.focus();
     },
-    [onChange, trigger, value],
+    [onChange, stripTrigger, textareaRef, trigger, value],
   );
 
   const open = Boolean(trigger) || stage === "items";
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || fileMode) return;
     void load();
-  }, [open, load]);
+  }, [open, fileMode, load]);
+
+  // Search the workspace for `@` references. Debounced so typing does not walk the tree per key.
+  useEffect(() => {
+    if (!open || !fileMode) return;
+    let cancelled = false;
+    setFileLoading(true);
+    setFileError(null);
+    const timer = window.setTimeout(() => {
+      api
+        .promptContextFiles(workspace, search, 60)
+        .then((res) => {
+          if (cancelled) return;
+          setFileItems(res.files.map(fileRefToItem));
+          setFileTruncated(res.truncated);
+          setIndex(0);
+        })
+        .catch((err) => {
+          if (!cancelled) setFileError((err as Error).message);
+        })
+        .finally(() => {
+          if (!cancelled) setFileLoading(false);
+        });
+    }, 120);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [open, fileMode, search, workspace]);
 
   useEffect(() => {
     if (!open) return;
@@ -187,16 +204,20 @@ export function usePromptContextPalette({
       if (!enabled) return;
       const position = caret ?? text.length;
       const before = text.slice(0, position);
-      const match = /(^|\s)\/([^\s/]*)$/.exec(before);
+      // `@` is a file path, so its query may contain `/`; the `/` palette stops at the next slash.
+      const fileMatch = /(^|\s)@([^\s]*)$/.exec(before);
+      const slashMatch = fileMatch ? null : /(^|\s)\/([^\s/]*)$/.exec(before);
+      const match = fileMatch ?? slashMatch;
       if (!match) {
         if (trigger) close();
         return;
       }
+      const symbol: "/" | "@" = fileMatch ? "@" : "/";
       const query = match[2];
-      setTrigger({ start: position - query.length - 1, query });
+      setTrigger({ start: position - query.length - 1, symbol, query });
       setStage("category");
       setActiveKind(null);
-      setSearch("");
+      setSearch(query);
       setIndex(0);
     },
     [close, enabled, trigger],
@@ -204,8 +225,7 @@ export function usePromptContextPalette({
 
   const pick = useCallback(
     (item: PromptContextItem) => {
-      const start = trigger?.start ?? null;
-      if (start !== null) onChange(value.slice(0, start).replace(/\s+$/, ""));
+      if (trigger) onChange(stripTrigger(value, trigger));
       setItems((prev) =>
         prev.some((entry) => entry.kind === item.kind && entry.id === item.id) ? prev : [...prev, item],
       );
@@ -216,7 +236,7 @@ export function usePromptContextPalette({
       setIndex(0);
       window.setTimeout(() => textareaRef.current?.focus(), 0);
     },
-    [onChange, setItems, textareaRef, trigger, value],
+    [onChange, setItems, stripTrigger, textareaRef, trigger, value],
   );
 
   const remove = useCallback(
@@ -228,13 +248,25 @@ export function usePromptContextPalette({
 
   const clear = useCallback(() => setItems([]), [setItems]);
 
+  /** Clear the palette filter and keep only the bare trigger (`/` or `@`) in the composer. */
+  const clearFilter = useCallback(() => {
+    if (trigger) {
+      const next = value.slice(0, trigger.start + 1) + value.slice(trigger.start + 1 + trigger.query.length);
+      onChange(next);
+      setTrigger({ ...trigger, query: "" });
+    }
+    setSearch("");
+    setIndex(0);
+    textareaRef.current?.focus();
+  }, [onChange, textareaRef, trigger, value]);
+
   const query = trigger?.query ?? "";
   const categories = useMemo(() => {
     const list = (groups ?? []).filter((group) => group.items.length > 0);
-    if (!query.trim()) return list;
-    const needle = query.trim().toLowerCase();
+    if (!search.trim()) return list;
+    const needle = search.trim().toLowerCase();
     return list.filter((group) => group.label.toLowerCase().includes(needle));
-  }, [groups, query]);
+  }, [groups, search]);
 
   const activeGroup = groups?.find((group) => group.kind === activeKind) ?? null;
   const filteredItems = useMemo(() => {
@@ -255,19 +287,49 @@ export function usePromptContextPalette({
 
   const openCategory = useCallback(
     (group: PromptContextGroup) => {
-      if (trigger) onChange(value.slice(0, trigger.start).replace(/\s+$/, ""));
+      if (trigger) onChange(stripTrigger(value, trigger));
       setTrigger(null);
       setActiveKind(group.kind);
       setStage("items");
       setSearch("");
       setIndex(0);
     },
-    [onChange, trigger, value],
+    [onChange, stripTrigger, trigger, value],
   );
 
   const onKeyDown = useCallback(
     (event: KeyboardEvent<HTMLTextAreaElement>) => {
       if (!trigger) return false;
+      if (trigger.symbol === "@") {
+        const total = fileItems.length;
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          if (!total) return true;
+          event.preventDefault();
+          setIndex((current) => {
+            const next = event.key === "ArrowDown" ? current + 1 : current - 1;
+            return (next + total) % total;
+          });
+          return true;
+        }
+        if (event.key === "Enter" || event.key === "Tab") {
+          if (!total) return true;
+          event.preventDefault();
+          const item = fileItems[Math.min(index, total - 1)];
+          if (item) pick(item);
+          return true;
+        }
+        if (event.key === "Escape") {
+          event.preventDefault();
+          close(true);
+          return true;
+        }
+        if (event.key === "Backspace" && !trigger.query) {
+          setTrigger(null);
+          setFileItems([]);
+          return false;
+        }
+        return false;
+      }
       if (stage === "items") return false;
       const total = categories.length;
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -297,178 +359,97 @@ export function usePromptContextPalette({
       }
       return false;
     },
-    [categories, close, index, openCategory, query, stage, trigger],
+    [categories, close, fileItems, index, openCategory, pick, query, stage, trigger],
   );
 
-  const menu = useMemo(() => {
-    if (!open) return null;
-    if (loading && !groups) {
-      return (
-        <div className="pc-menu" role="dialog" aria-label="Attach context" ref={menuRef}>
-          <div className="pc-empty">
-            <Loader2 size={16} className="pc-spin" /> Loading…
-          </div>
-        </div>
-      );
+  // Float the palette above the composer without clipping it in a scrolling ancestor.
+  useLayoutEffect(() => {
+    if (!open) {
+      setAnchor(null);
+      return;
     }
-    if (error) {
-      return (
-        <div className="pc-menu" role="dialog" aria-label="Attach context" ref={menuRef}>
-          <div className="pc-empty">{error}</div>
-        </div>
-      );
-    }
-    if (stage === "items" && activeGroup) {
-      return (
-        <div className="pc-menu" role="dialog" aria-label={`Attach ${activeGroup.label}`} ref={menuRef}>
-          <div className="pc-head">
-            <button
-              type="button"
-              className="pc-back"
-              onClick={() => {
-                setStage("category");
-                setActiveKind(null);
-                setSearch("");
-                textareaRef.current?.focus();
-              }}
-              title="Back"
-            >
-              <ArrowLeft size={14} />
-            </button>
-            <span className="pc-title">{activeGroup.label}</span>
-            <span className="pc-count">{activeGroup.items.length}</span>
-            <button type="button" className="pc-close" onClick={() => close(true)} title="Close" aria-label="Close">
-              <X size={14} />
-            </button>
-          </div>
-          <label className="pc-search">
-            <Search size={14} />
-            <input
-              ref={searchRef}
-              value={search}
-              placeholder={`Search ${activeGroup.label.toLowerCase()}…`}
-              onChange={(event) => {
-                setSearch(event.target.value);
-                setIndex(0);
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-                  event.preventDefault();
-                  const total = filteredItems.length;
-                  if (!total) return;
-                  setIndex((current) => {
-                    const next = event.key === "ArrowDown" ? current + 1 : current - 1;
-                    return (next + total) % total;
-                  });
-                  return;
-                }
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  const item = filteredItems[Math.min(index, Math.max(0, filteredItems.length - 1))];
-                  if (item) pick(item);
-                  return;
-                }
-                if (event.key === "Escape") {
-                  event.preventDefault();
-                  close(true);
-                }
-                if (event.key === "Backspace" && !search) {
-                  setStage("category");
-                  setActiveKind(null);
-                }
-              }}
-            />
-          </label>
-          <div className="pc-list" role="listbox" aria-label={activeGroup.label}>
-            {filteredItems.map((item, itemIndex) => {
-              const attached = items.some((entry) => entry.kind === item.kind && entry.id === item.id);
-              return (
-                <button
-                  key={`${item.kind}:${item.id}`}
-                  type="button"
-                  role="option"
-                  aria-selected={itemIndex === index}
-                  className={`pc-item${itemIndex === index ? " active" : ""}`}
-                  onMouseEnter={() => setIndex(itemIndex)}
-                  onClick={() => pick(item)}
-                >
-                  <span className="pc-item-icon">
-                    <PromptContextIcon item={item} />
-                  </span>
-                  <span className="pc-item-copy">
-                    <strong>{item.name}</strong>
-                    <span>{item.description || item.hint || KIND_HINTS[item.kind]}</span>
-                  </span>
-                  {attached && <Check size={14} className="pc-check" />}
-                </button>
-              );
-            })}
-            {!filteredItems.length && <div className="pc-empty">Nothing matches “{search}”.</div>}
-          </div>
-        </div>
-      );
-    }
-    return (
-      <div className="pc-menu" role="dialog" aria-label="Attach context" ref={menuRef}>
-        <div className="pc-head">
-          <span className="pc-title">Attach context</span>
-          <span className="pc-count">{query ? `“${query}”` : "type to filter"}</span>
-          <button type="button" className="pc-close" onClick={() => close(true)} title="Close" aria-label="Close">
-            <X size={14} />
-          </button>
-        </div>
-        <div className="pc-list" role="listbox" aria-label="Context kinds">
-          {categories.map((group, groupIndex) => {
-            const Icon = KIND_ICONS[group.kind] ?? Sparkles;
-            return (
-              <button
-                key={group.kind}
-                type="button"
-                role="option"
-                aria-selected={groupIndex === index}
-                className={`pc-item${groupIndex === index ? " active" : ""}`}
-                onMouseEnter={() => setIndex(groupIndex)}
-                onClick={() => openCategory(group)}
-              >
-                <span className="pc-item-icon">
-                  <Icon size={15} />
-                </span>
-                <span className="pc-item-copy">
-                  <strong>{group.label}</strong>
-                  <span>{KIND_HINTS[group.kind]}</span>
-                </span>
-                <span className="pc-count">{group.items.length}</span>
-              </button>
-            );
-          })}
-          {!categories.length && (
-            <div className="pc-empty">
-              Nothing to attach yet. Create a skill, memory file, sub-agent, knowledge entry, MCP server or
-              custom instruction first.
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  }, [
-    activeGroup,
-    categories,
-    close,
-    error,
-    filteredItems,
-    groups,
-    index,
-    items,
-    loading,
-    open,
-    openCategory,
-    pick,
-    query,
-    search,
-    stage,
-    textareaRef,
-    trigger,
-  ]);
+    const update = () => {
+      const field = textareaRef.current;
+      const holder = field?.closest<HTMLElement>(".prompt") ?? field;
+      if (!holder) return;
+      const rect = holder.getBoundingClientRect();
+      const margin = 12;
+      const gap = 8;
+      const width = Math.min(Math.max(rect.width, 360), window.innerWidth - margin * 2);
+      const left = Math.min(Math.max(rect.left, margin), window.innerWidth - width - margin);
+      const above = rect.top - margin - gap;
+      const below = window.innerHeight - rect.bottom - margin - gap;
+      const placement: "up" | "down" = above >= 460 || above >= below ? "up" : "down";
+      const space = placement === "up" ? above : below;
+      setAnchor({
+        left,
+        width,
+        maxHeight: Math.max(180, Math.min(520, space)),
+        placement,
+        ...(placement === "up"
+          ? { bottom: window.innerHeight - rect.top + gap }
+          : { top: rect.bottom + gap }),
+      });
+    };
+    update();
+    const field = textareaRef.current;
+    const holder = field?.closest<HTMLElement>(".prompt") ?? field;
+    const observer = holder ? new ResizeObserver(update) : null;
+    if (holder && observer) observer.observe(holder);
+    window.addEventListener("resize", update);
+    window.addEventListener("scroll", update, true);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", update);
+      window.removeEventListener("scroll", update, true);
+    };
+  }, [open, textareaRef]);
+
+  const menuStyle = useMemo<CSSProperties | undefined>(
+    () =>
+      anchor
+        ? {
+            left: anchor.left,
+            width: anchor.width,
+            maxHeight: anchor.maxHeight,
+            ...(anchor.placement === "up" ? { bottom: anchor.bottom } : { top: anchor.top }),
+          }
+        : undefined,
+    [anchor],
+  );
+
+  const menu = open ? (
+    <PromptContextMenu
+      anchorStyle={menuStyle}
+      placement={anchor?.placement ?? "up"}
+      categories={categories}
+      clearFilter={clearFilter}
+      close={close}
+      error={error}
+      fileError={fileError}
+      fileItems={fileItems}
+      fileLoading={fileLoading}
+      fileMode={fileMode}
+      fileTruncated={fileTruncated}
+      filteredItems={filteredItems}
+      index={index}
+      items={items}
+      loading={loading}
+      menuRef={menuRef}
+      openCategory={openCategory}
+      pick={pick}
+      search={search}
+      searchRef={searchRef}
+      setActiveKind={setActiveKind}
+      setIndex={setIndex}
+      setSearch={setSearch}
+      setStage={setStage}
+      stage={stage}
+      textareaRef={textareaRef}
+      workspace={workspace}
+      activeGroup={activeGroup}
+    />
+  ) : null;
 
   return {
     items,
@@ -521,6 +502,7 @@ export function PromptContextTextarea({
   className,
   disabled,
   enabled = true,
+  workspace,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -531,6 +513,7 @@ export function PromptContextTextarea({
   className?: string;
   disabled?: boolean;
   enabled?: boolean;
+  workspace?: string;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const palette = usePromptContextPalette({
@@ -538,6 +521,7 @@ export function PromptContextTextarea({
     onChange,
     textareaRef: ref,
     enabled: enabled && !disabled,
+    workspace,
     items,
     onItemsChange,
   });

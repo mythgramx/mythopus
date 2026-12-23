@@ -352,7 +352,7 @@ class SessionManager {
     if (session.teamId) {
       throw new Error("This is a multi-agent chat. Send the message to a team agent instead.");
     }
-    const resolved = await resolvePromptContext(context);
+    const resolved = await resolvePromptContext(context, { workspace: session.workspace });
     const attached = resolved.items.length ? { items: resolved.items, text: resolved.text } : undefined;
     if (session.running) {
       session.queueMessage(text, attachments, false, true, attached);

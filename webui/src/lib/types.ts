@@ -37,7 +37,8 @@ export type PromptContextKind =
   | "subagent"
   | "knowledge"
   | "mcp"
-  | "connector";
+  | "connector"
+  | "file";
 
 export interface PromptContextItem {
   kind: PromptContextKind;
@@ -62,6 +63,19 @@ export interface PromptContextGroup {
 export interface PromptContextResponse {
   groups: PromptContextGroup[];
   count: number;
+}
+
+export interface PromptContextFileRef {
+  name: string;
+  path: string;
+  relative: string;
+  size: number;
+}
+
+export interface PromptContextFileResponse {
+  workspace: string;
+  files: PromptContextFileRef[];
+  truncated: boolean;
 }
 
 export interface QueuedPrompt {

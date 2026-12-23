@@ -5,8 +5,8 @@
  * message is queued. The rendered text is stored in a `context_attachment` event so a replay,
  * a retry and the summary agent see exactly what the model saw.
  */
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { readFile, realpath, stat } from "node:fs/promises";
+import { basename, extname, join, relative } from "node:path";
 import { getConnectorViews } from "../composio/catalog.ts";
 import { readConnectorsStore } from "../composio/store.ts";
 import { listInstructions } from "../instructions/index.ts";
@@ -15,7 +15,9 @@ import { listMemories } from "../memory/index.ts";
 import { listServers, listTools } from "../mcp/store.ts";
 import { listSkills } from "../skills/index.ts";
 import { listSubAgents } from "../subagents/store.ts";
+import { humanBytes, looksBinary } from "../util/fs.ts";
 import { createLogger } from "../util/logger.ts";
+import { isWorkspaceFile } from "./files.ts";
 
 const log = createLogger("prompt-context");
 
@@ -27,6 +29,7 @@ export const PROMPT_CONTEXT_KINDS = [
   "knowledge",
   "mcp",
   "connector",
+  "file",
 ] as const;
 export type PromptContextKind = (typeof PROMPT_CONTEXT_KINDS)[number];
 
@@ -65,7 +68,13 @@ export interface PromptContextGroups {
   count: number;
 }
 
+/** Resolution needs the chat workspace so a `file` reference cannot escape it. */
+export interface PromptContextOptions {
+  workspace?: string | null;
+}
+
 const MAX_ITEM_CHARS = 24_000;
+const MAX_FILE_CHARS = 48_000;
 const MAX_TOTAL_CHARS = 90_000;
 const MAX_KNOWLEDGE_FILES = 12;
 const MAX_KNOWLEDGE_FILE_CHARS = 8_000;
@@ -78,6 +87,7 @@ export const PROMPT_CONTEXT_LABELS: Record<PromptContextKind, string> = {
   knowledge: "Knowledge",
   mcp: "MCP servers",
   connector: "Connectors",
+  file: "Files",
 };
 
 export function isPromptContextKind(value: unknown): value is PromptContextKind {
@@ -88,6 +98,34 @@ function clip(value: string, limit: number): string {
   const text = value.trim();
   if (text.length <= limit) return text;
   return `${text.slice(0, limit)}\n… [truncated ${text.length - limit} characters]`;
+}
+
+/** Like `clip`, but keeps the original whitespace so referenced code is not re-indented. */
+function clipRaw(value: string, limit: number): string {
+  if (value.length <= limit) return value;
+  return `${value.slice(0, limit)}\n… [truncated ${value.length - limit} characters]`;
+}
+
+const LANGUAGE_BY_EXTENSION: Record<string, string> = {
+  ts: "ts", tsx: "tsx", mts: "ts", cts: "ts", js: "js", mjs: "js", cjs: "js", jsx: "jsx",
+  py: "python", rb: "ruby", php: "php", go: "go", rs: "rust", java: "java", kt: "kotlin",
+  cs: "csharp", c: "c", h: "c", cc: "cpp", cpp: "cpp", hpp: "cpp", swift: "swift", m: "objectivec",
+  sh: "bash", bash: "bash", zsh: "bash", ps1: "powershell", sql: "sql", md: "markdown",
+  yml: "yaml", yaml: "yaml", json: "json", jsonc: "json", toml: "toml", xml: "xml",
+  html: "html", htm: "html", css: "css", scss: "scss", sass: "scss", less: "less", vue: "vue",
+  svelte: "svelte", lua: "lua", r: "r", dart: "dart", ex: "elixir", exs: "elixir", clj: "clojure",
+  hs: "haskell", zig: "zig", sol: "solidity", tf: "hcl", patch: "diff", diff: "diff",
+};
+
+function languageFor(path: string): string {
+  const ext = extname(path).slice(1).toLowerCase();
+  return LANGUAGE_BY_EXTENSION[ext] ?? ext;
+}
+
+/** A fence longer than any backtick run in the content, so a referenced file cannot break it. */
+function fenceFor(content: string): string {
+  const longest = (content.match(/`+/g) ?? []).reduce((max, run) => Math.max(max, run.length), 0);
+  return "`".repeat(Math.max(3, longest + 1));
 }
 
 async function readTextFile(path: string): Promise<string> {
@@ -207,7 +245,10 @@ function block(title: string, lines: string[]): string {
 }
 
 /** Resolve one selection into its model block. Returns null when the source no longer exists. */
-async function resolveOne(selection: PromptContextSelection): Promise<ResolvedPromptContextItem | null> {
+async function resolveOne(
+  selection: PromptContextSelection,
+  options: PromptContextOptions = {},
+): Promise<ResolvedPromptContextItem | null> {
   switch (selection.kind) {
     case "instruction": {
       const record = (await listInstructions()).find((entry) => entry.id === selection.id);
@@ -337,6 +378,44 @@ async function resolveOne(selection: PromptContextSelection): Promise<ResolvedPr
         ]),
       };
     }
+    case "file": {
+      const workspace = options.workspace?.trim() ?? "";
+      const path = selection.id;
+      if (!isWorkspaceFile(workspace, path)) return null;
+      // Resolve symlinks before reading: a link inside the workspace must not reach outside it.
+      const realRoot = await realpath(workspace).catch(() => null);
+      const realPath = await realpath(path).catch(() => null);
+      if (!realRoot || !realPath || !isWorkspaceFile(realRoot, realPath)) return null;
+      const info = await stat(realPath).catch(() => null);
+      if (!info?.isFile()) return null;
+      const buffer = await readFile(realPath).catch(() => null);
+      if (!buffer) return null;
+      const relativePath = relative(workspace, path).split("\\").join("/");
+      const binary = looksBinary(buffer);
+      const body = binary ? "" : buffer.toString("utf8");
+      let content: string;
+      if (binary) {
+        content =
+          "_This is a binary file. Open it with a suitable tool (read_image for images, fetch_text_from_image for OCR) if the task needs its contents._";
+      } else if (!body.trim()) {
+        content = "_This file is empty._";
+      } else {
+        content = clipRaw(body, MAX_FILE_CHARS);
+      }
+      const fence = fenceFor(content);
+      return {
+        kind: "file",
+        id: path,
+        name: basename(path),
+        description: relativePath,
+        hint: humanBytes(info.size),
+        content: block(`File: ${relativePath}`, [
+          `Path: ${path}`,
+          `Size: ${humanBytes(info.size)}`,
+          binary ? `\n${content}` : `\n${fence}${languageFor(path)}\n${content}${content.endsWith("\n") ? "" : "\n"}${fence}`,
+        ]),
+      };
+    }
     default:
       return null;
   }
@@ -346,7 +425,10 @@ async function resolveOne(selection: PromptContextSelection): Promise<ResolvedPr
  * Resolve the user's selections into one context block. Unknown or deleted items are skipped and
  * reported in `items` so the UI can explain what happened.
  */
-export async function resolvePromptContext(selections: unknown): Promise<ResolvedPromptContext> {
+export async function resolvePromptContext(
+  selections: unknown,
+  options: PromptContextOptions = {},
+): Promise<ResolvedPromptContext> {
   const list = Array.isArray(selections) ? selections : [];
   const seen = new Set<string>();
   const items: ResolvedPromptContextItem[] = [];
@@ -359,7 +441,7 @@ export async function resolvePromptContext(selections: unknown): Promise<Resolve
     const key = `${selection.kind}:${id}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    const resolved = await resolveOne({ kind: selection.kind, id }).catch((err) => {
+    const resolved = await resolveOne({ kind: selection.kind, id }, options).catch((err) => {
       log.warn(`could not resolve ${key}: ${(err as Error).message}`);
       return null;
     });

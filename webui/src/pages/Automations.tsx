@@ -807,7 +807,14 @@ function AutomationEditor({ initial, timezone, timezones, workspace, agents, onC
           res.groups.flatMap((group) => group.items).map((item) => [`${item.kind}:${item.id}`, item]),
         );
         const resolved = initialContext.current
-          .map((selection) => catalogue.get(`${selection.kind}:${selection.id}`))
+          .map((selection) => {
+            const item = catalogue.get(`${selection.kind}:${selection.id}`);
+            if (item) return item;
+            // File references are not in the catalogue; rebuild the chip from the stored path.
+            if (selection.kind !== "file") return null;
+            const name = selection.id.split(/[\\/]/).pop() || selection.id;
+            return { kind: "file", id: selection.id, name, description: selection.id } as PromptContextItem;
+          })
           .filter((item): item is PromptContextItem => Boolean(item));
         setContextItems(resolved);
       } catch {
@@ -960,9 +967,10 @@ function AutomationEditor({ initial, timezone, timezones, workspace, agents, onC
                     setContextItems(items);
                     patch({ context: items.map((item) => ({ kind: item.kind, id: item.id })) });
                   }}
-                  placeholder="Review the open pull requests and post a summary to the team channel. Type / to attach context."
+                  placeholder="Review the open pull requests and post a summary to the team channel. Type / to attach context or @ to reference a file."
                   rows={5}
                   disabled={busy}
+                  workspace={draft.workspace}
                 />
               </label>
               <div className="auto-row">

@@ -288,7 +288,8 @@ browser ──HTTP/SSE/WS──► Vite :2000 ──proxy /api──► Express 
 │   │   ├── prompt.ts          ← modeContextText(): the instructions injected when a mode activates
 │   │   └── modes.test.ts      ← CRUD, pinning, agent validation, session activation, replay
 │   ├── instructions/index.ts  ← custom-instructions registry (.mythopus/instructions/instructions.json) + CRUD
-│   ├── promptcontext/index.ts ← `/` context selections → catalogue, prompt text and event payload
+│   ├── promptcontext/index.ts ← `/` + `@` context selections → catalogue, file resolution, prompt text and event payload
+│   ├── promptcontext/files.ts ← workspace text-file search for the `@` reference picker
 │   ├── storage/
 │   │   ├── zip.ts             ← dependency-free ZIP writer/reader (store method, CRC32)
 │   │   ├── index.ts           ← storageOverview, clearStorage, createBackup, stageRestore, wipeData
@@ -331,7 +332,7 @@ browser ──HTTP/SSE/WS──► Vite :2000 ──proxy /api──► Express 
 │   │   ├── fsutil.ts          ← directory listing / path validation helpers
 │   │   └── routes/{sessions,providers,models,settings,fs,uploads,skills,artifacts,slides,designs,subagents,customAgents,connectors,mcp,memory,knowledge,teams,ceos,automations,automationHooks,channels,workspace,browser,profiles,instructions,promptContext,storage}.ts
 │   │       profiles.ts        ← profile CRUD, activate/restart, logo serving
-│   │       promptContext.ts   ← `/` palette catalogue: instructions, skills, memory, sub-agents, knowledge, MCP, connectors
+│   │       promptContext.ts   ← `/` palette catalogue + `@` workspace file search: instructions, skills, memory, sub-agents, knowledge, MCP, connectors, files
 │   │       storage.ts         ← storage overview, category cleanup, backup download, restore upload, delete-all
 │   │       automations.ts     ← schedule CRUD, run/stop/enable/duplicate/rotate/test, runs, preview
 │   │       voice.ts           ← voice status/settings, install/uninstall, server control, voices, preview, audio
@@ -421,8 +422,10 @@ browser ──HTTP/SSE/WS──► Vite :2000 ──proxy /api──► Express 
         │   ├── GenerativeUi.tsx ← lazy boundary: the OpenUI renderer chunk loads on the first program
         │   ├── GenerativeUiProgram.tsx ← parser + Renderer, error surface, clipboard, `@ToAssistant` → composer
         │   ├── Markdown.tsx   ← memoized markdown blocks (GFM, tables, task lists, highlight.js)
-        │   ├── PromptBox.tsx  ← composer: textarea, task-mode picker, mode blocks, `/` context palette, add-file/folder menu, workspace + model pickers, provider-logo chip, send/stop/add-to-queue
-        │   ├── PromptContext.tsx ← `/` palette (searchable groups) + attached-context chips; PromptContextTextarea for other prompt boxes
+        │   ├── PromptBox.tsx  ← composer: textarea, task-mode picker, mode blocks, `/` context palette, `@` file references, add-file/folder menu, workspace + model pickers, provider-logo chip, send/stop/add-to-queue
+        │   ├── PromptContext.tsx ← `/` palette (searchable groups) + `@` workspace file picker + attached-context chips; PromptContextTextarea for other prompt boxes
+        │   ├── PromptContextMenu.tsx ← palette chrome: portal, viewport-aware placement above/below the composer, real file-icons-js glyphs, empty states, keyboard footer
+        │   ├── promptContextUtils.tsx ← context-kind icons/hints, file-type glyphs, match highlighting, workspace label
         │   ├── InstructionsSettings.tsx ← Settings → Custom instructions: list, search, create/edit/delete
         │   ├── StorageSettings.tsx ← Settings → Storage (categories, cleanup, delete-all) and Settings → Backup (ZIP download/restore)
         │   ├── ChatSidePanel.tsx ← right rail + panel: Files, Browser, Attached files, Terminal, Artifacts, Slides, Design, Sub-agents
@@ -1830,8 +1833,18 @@ chat. Nothing is global: the selection travels with that prompt, is rendered int
 stored in the event log so a refresh, a retry and an export keep it.
 
 * **Kinds** (`PromptContextKind`): `instruction`, `skill`, `memory`, `subagent`, `knowledge`, `mcp`,
-  `connector`. A selection is only `{kind, id}`; names, descriptions and logos are resolved from the live
+  `connector`, `file`. A selection is only `{kind, id}`; names, descriptions and logos are resolved from the live
   stores on every request, so a renamed skill or a deleted memory file can never inject a stale label.
+* **File references (`@`).** Typing `@` in the same prompt boxes opens the palette in file mode and lists
+  the **files of the selected workspace** (`GET /api/prompt-context/files?workspace=&q=` →
+  `src/promptcontext/files.ts`). The list walks the workspace (VCS/dependency/hidden folders and symlinks
+  skipped), ranks basename matches first and is capped at 60 results; navigation is by arrows, Enter picks,
+  Escape closes. A picked file is a normal `{kind: "file", id: <absolute path>}` selection: its chip shows
+  the basename and relative path and `resolvePromptContext(..., { workspace })` inlines a text file in a
+  fenced block (the fence is lengthened past any backtick run in the content, indentation preserved); a
+  binary file contributes its path plus a note to open it with `read_image` / OCR. The resolver **refuses
+  any path whose real path falls outside the session workspace** (symlinks are resolved first) and drops
+  unreadable files, so the reference can never read outside the workspace the user selected.
 * **Catalogue** — `GET /api/prompt-context` (`src/server/routes/promptContext.ts`) returns
   `{groups: [{kind, label, items: [{kind, id, name, description, hint?, logoUrl?}]}], count}`. Sources:
   custom instructions (all), `listSkills()`, memory files **excluding the four built-ins**, sub-agents,
@@ -1864,11 +1877,20 @@ stored in the event log so a refresh, a retry and an export keep it.
   Settings → **Custom instructions** (`InstructionsSettings.tsx`) lists, searches, creates, edits and
   deletes them. They are **not** injected automatically — they are attached with `/` (that is the
   difference from memory files, which are sent with the first request).
-* **UI.** `PromptContext.tsx` exports `usePromptContextPalette()` (trigger detection, searchable two-step
-  menu, keyboard navigation, `selections` for the send), `PromptContextChips`, `PromptContextIcon` and
-  `PromptContextTextarea`. `PromptBox.tsx` renders the chips above the textarea, clears them after a
-  successful send, and passes `palette.selections` to `onSubmit`. `Messages.tsx` renders the chips inside
-  the user bubble; `QueuedPrompts.tsx` shows their icons. Styles: `styles/features/prompt-context.css`.
+* **UI.** `PromptContext.tsx` exports `usePromptContextPalette()` (trigger detection for `/` and `@`,
+  searchable two-step menu, workspace file list, keyboard navigation, `selections` for the send),
+  `PromptContextChips`, `PromptContextIcon` and
+  `PromptContextTextarea`. `PromptContextMenu.tsx` renders the palette through `createPortal` into
+  `document.body`, so a scrolling composer can never clip it: a `useLayoutEffect` measures the composer,
+  picks the roomier side (above in a chat, below on Home or the automation editor), clamps it to the
+  viewport and keeps it aligned on scroll, resize and composer growth (ResizeObserver). The file list
+  uses the real `file-icons-js` glyph for every file (its own colour class, never a forced colour),
+  relative paths, sizes, match highlighting, a live count and a keyboard footer;
+  errors and empty searches render an actionable state. `promptContextUtils.tsx` owns the shared kind
+  icons/hints and file glyph helpers. `PromptBox.tsx` renders the chips above the textarea, clears them
+  after a successful send, passes its `workspace` to the palette and forwards `palette.selections` to
+  `onSubmit`. `Messages.tsx` renders the chips inside the user bubble; `QueuedPrompts.tsx` shows their
+  icons. Styles: `styles/features/prompt-context.css`.
 
 ### 6.28 Storage management and backup (`src/storage/`)
 
@@ -1920,6 +1942,7 @@ Both work on the **whole installation**, not one profile.
 | Method | Path | Purpose |
 | --- | --- | --- |
 | `GET` | `/api/prompt-context` | `/` palette catalogue: instructions, skills, memory, sub-agents, knowledge, MCP servers, connected connectors |
+| `GET` | `/api/prompt-context/files` | `@` palette: text files in `?workspace=` matching `?q=` (60 by default, 200 max) |
 | `GET` | `/api/instructions` | custom instructions + store paths |
 | `POST` | `/api/instructions` | create `{name, description?, instructions}` |
 | `PATCH` | `/api/instructions/:id` | update name/description/instructions |
@@ -2916,17 +2939,20 @@ both the spec and execution layers, keep Plan before mutation, keep one pinned m
 a real custom agent, and run `npm test` plus `npm run build`.
 
 **Changing prompt context or custom instructions** → `src/promptcontext/index.ts` (catalogue, rendering,
-selection validation), `src/instructions/index.ts` + `instructions.test.ts`, the `instructions`,
+selection validation, the `file` kind and its workspace guard), `src/promptcontext/files.ts` (workspace
+file search for `@`), `src/instructions/index.ts` + `instructions.test.ts`, the `instructions`,
 `promptContext` and `sessions` routes (`context` on `/messages` and `/continue`), `src/session/*`
 (`QueuedMessage.context`, `context_attachment` event, `MessageView.context`, `materialize` +
 `eventsToConversation` replay, `contextAttachment.test.ts`), `src/schedules/*` (`context_json`,
-`normalizeScheduleInput`, `manager.execute`), `webui/src/components/PromptContext.tsx` (palette, chips,
-`PromptContextTextarea`), `PromptBox.tsx`, `Home.tsx`, `Chat.tsx` (`contextPalette`), `Messages.tsx`,
-`QueuedPrompts.tsx`, `pages/Automations.tsx`, `InstructionsSettings.tsx`, `lib/types.ts` / `lib/api.ts` /
-`lib/stream.ts` and `styles/features/prompt-context.css`. Keep the selection on one message only, keep the
+`normalizeScheduleInput`, `manager.execute`), `webui/src/components/PromptContext.tsx` (palette state,
+chips, `PromptContextTextarea`), `PromptContextMenu.tsx` (portal, placement, list and states),
+`promptContextUtils.tsx` (kind icons, file glyphs, highlighting), `PromptBox.tsx`, `Home.tsx`, `Chat.tsx`
+(`contextPalette`), `Messages.tsx`, `QueuedPrompts.tsx`, `pages/Automations.tsx`,
+`InstructionsSettings.tsx`, `lib/types.ts` / `lib/api.ts` / `lib/stream.ts` and
+`styles/features/prompt-context.css`. Keep the selection on one message only, keep the
 catalogue resolved at send time (never trust the client's label), keep the chips in the event log so replay
-and retry agree, and keep custom instructions opt-in (never injected automatically). Run `npm test` and
-`npm run build`.
+and retry agree, keep custom instructions opt-in (never injected automatically), and keep the palette in a
+portal with measured placement so no ancestor can clip it. Run `npm test` and `npm run build`.
 
 **Changing storage or backup** → `src/storage/zip.ts` (writer + reader, CRC32, no dependencies),
 `src/storage/index.ts` (`storageOverview`, `clearStorage`, `createBackup`, `stageRestore`, `wipeData`),

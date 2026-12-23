@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -15,6 +15,7 @@ const { ensureKnowledgeStore, createKnowledge } = await import("../knowledge/ind
 const { ensureSubAgentStore, createSubAgent } = await import("../subagents/store.ts");
 const { ensureInstructionStore, createInstruction } = await import("../instructions/index.ts");
 const { listPromptContext, resolvePromptContext } = await import("./index.ts");
+const { searchWorkspaceFiles } = await import("./files.ts");
 
 ensureDatadir();
 await db.init();
@@ -96,4 +97,49 @@ test("dedupes selections and skips unknown ids", async () => {
 test("returns an empty block for no selections", async () => {
   assert.deepEqual(await resolvePromptContext(undefined), { items: [], text: "" });
   assert.deepEqual(await resolvePromptContext([]), { items: [], text: "" });
+});
+
+test("lists files in the selected workspace", async () => {
+  const workspace = join(root, "workspace");
+  await mkdir(join(workspace, "src"), { recursive: true });
+  await writeFile(join(workspace, "src", "app.ts"), "export const answer = 42;\n");
+  await writeFile(join(workspace, "README.md"), "# Notes\n");
+  await writeFile(join(workspace, "icon.png"), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0x01]));
+
+  const all = await searchWorkspaceFiles(workspace, "");
+  assert.deepEqual(all.map((file) => file.relative).sort(), ["README.md", "icon.png", "src/app.ts"]);
+
+  const matched = await searchWorkspaceFiles(workspace, "app");
+  assert.equal(matched.length, 1);
+  assert.equal(matched[0].name, "app.ts");
+  assert.equal(matched[0].relative, "src/app.ts");
+
+  assert.deepEqual(await searchWorkspaceFiles(join(root, "missing"), "app"), []);
+});
+
+test("resolves a workspace file reference and refuses paths outside it", async () => {
+  const workspace = join(root, "workspace");
+  const inside = join(workspace, "src", "app.ts");
+  const outside = join(root, "secret.txt");
+  await writeFile(outside, "do not send");
+
+  const resolved = await resolvePromptContext([{ kind: "file", id: inside }], { workspace });
+  assert.equal(resolved.items.length, 1);
+  assert.equal(resolved.items[0].name, "app.ts");
+  assert.equal(resolved.items[0].description, "src/app.ts");
+  assert.match(resolved.text, /File: src\/app\.ts/);
+  assert.match(resolved.text, /export const answer = 42;/);
+  assert.match(resolved.text, /```ts/);
+
+  const binary = await resolvePromptContext([{ kind: "file", id: join(workspace, "icon.png") }], { workspace });
+  assert.equal(binary.items.length, 1);
+  assert.match(binary.text, /File: icon\.png/);
+  assert.match(binary.text, /binary file/);
+  assert.match(binary.text, /read_image/);
+
+  assert.deepEqual(await resolvePromptContext([{ kind: "file", id: outside }], { workspace }), {
+    items: [],
+    text: "",
+  });
+  assert.deepEqual(await resolvePromptContext([{ kind: "file", id: inside }]), { items: [], text: "" });
 });

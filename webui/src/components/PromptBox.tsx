@@ -119,6 +119,7 @@ export function PromptBox({
     onChange,
     textareaRef: textarea,
     enabled: contextPalette,
+    workspace,
     items: contextItems,
     onItemsChange: onContextChange,
   });
@@ -379,7 +380,7 @@ export function PromptBox({
         <textarea
           ref={textarea}
           value={value}
-          placeholder={placeholder ?? "Give the agent a task…  Type / to attach context"}
+          placeholder={placeholder ?? "Give the agent a task…  Type / to attach context or @ to reference a file"}
           onChange={(e) => {
             onChange(e.target.value);
             palette.detect(e.target.value, e.target.selectionStart);
