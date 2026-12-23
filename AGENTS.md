@@ -64,7 +64,7 @@ npm run dev                     # backend, tsx watch (does not start the UI)
 npm start                       # backend, no watch
 cd webui && npm run dev         # UI dev server on :2000 with /api proxy
 
-npm test                        # tool + modes + task modes + terminal + custom-agent + context + failover + retry + composio + mcp + acp + search + scrape + memory + knowledge + teams (incl. CEO + prompts) + schedules + daemon + voice + channels + profiles + storage + instructions + prompt context + datadir + session suite  (523 tests)
+npm test                        # activity + tool + modes + task modes + terminal + custom-agent + context + failover + retry + composio + mcp + acp + search + scrape + memory + knowledge + teams (incl. CEO + prompts) + schedules + daemon + voice + channels + profiles + storage + instructions + prompt context + datadir + session suite  (533 tests)
 npm run acp                     # ACP agent over stdio (same as `npx --yes mythopus`)
 
 npm run daemon -- start         # supervisor + server detached (survives terminal close / crash / reboot)
@@ -188,6 +188,9 @@ browser ──HTTP/SSE/WS──► Vite :2000 ──proxy /api──► Express 
 │   │   ├── paths.ts           ← `.mythopus/daemon/` layout
 │   │   ├── types.ts           ← DaemonStatus, DaemonState, SupervisorOptions
 │   │   └── daemon.test.ts     ← real child processes: restart, backoff, hang kill, lock, rotation, unit content
+│   ├── activity/
+│   │   ├── index.ts           ← task activity calendar: local-day session counts, Sunday-to-today range, 53-week graph payload
+│   │   └── activity.test.ts   ← calendar range, zero fill, local-day grouping from real session rows
 │   ├── datadir/index.ts       ← `.mythopus/` bootstrap, legacy `.mythgram/` migration, profile-scoped paths, default workspace
 │   ├── profiles/
 │   │   ├── index.ts           ← profile registry, active marker, logo assets, per-profile data dirs, CRUD
@@ -330,7 +333,8 @@ browser ──HTTP/SSE/WS──► Vite :2000 ──proxy /api──► Express 
 │   │   ├── terminal.ts        ← `/api/terminal` WebSocket bridge (input, resize, restart, output replay)
 │   │   ├── sse.ts             ← per-session SSE with replay (?after= / Last-Event-ID) + `reset`
 │   │   ├── fsutil.ts          ← directory listing / path validation helpers
-│   │   └── routes/{sessions,providers,models,settings,fs,uploads,skills,artifacts,slides,designs,subagents,customAgents,connectors,mcp,memory,knowledge,teams,ceos,automations,automationHooks,channels,workspace,browser,profiles,instructions,promptContext,storage}.ts
+│   │   └── routes/{sessions,activity,providers,models,settings,fs,uploads,skills,artifacts,slides,designs,subagents,customAgents,connectors,mcp,memory,knowledge,teams,ceos,automations,automationHooks,channels,workspace,browser,profiles,instructions,promptContext,storage}.ts
+│   │       activity.ts        ← `GET /api/activity`: 53-week local-day session counts for the Profile activity graph
 │   │       profiles.ts        ← profile CRUD, activate/restart, logo serving
 │   │       promptContext.ts   ← `/` palette catalogue + `@` workspace file search: instructions, skills, memory, sub-agents, knowledge, MCP, connectors, files
 │   │       storage.ts         ← storage overview, category cleanup, backup download, restore upload, delete-all
@@ -408,6 +412,7 @@ browser ──HTTP/SSE/WS──► Vite :2000 ──proxy /api──► Express 
         │   ├── segments.ts    ← splits assistant text into markdown / ```openui-lang programs (streaming-safe)
         │   └── segments.test.ts ← fence splitting, partial fences, CRLF, tilde fences
         ├── components/
+        │   ├── ActivityGraph.tsx ← Profile 53-week green task activity grid, day readout, labels and legend
         │   ├── AppSelect.tsx  ← application dropdown (portal listbox, keyboard) used instead of native `<select>`
         │   ├── Messages.tsx   ← turn-grouped messages, Mythopus brand, Working indicator, inline tool rows, turn actions, search focus
         │   ├── RetryStatus.tsx ← live retry card, per-turn retry history and the composer status strip
@@ -457,6 +462,7 @@ browser ──HTTP/SSE/WS──► Vite :2000 ──proxy /api──► Express 
         ├── lib/
         │   ├── confirm.tsx    ← `ConfirmHost` + `confirmAction()`: application confirm dialog, never `window.confirm`
         │   ├── api.ts         ← typed fetch wrapper for every endpoint
+        │   ├── activity.ts    ← task activity intensity levels shared by the Profile graph
         │   ├── clipboard.ts   ← copy helper with a `document.execCommand` fallback
         │   ├── device.ts      ← coarse-pointer / mobile user-agent detection for input behavior
         │   ├── drafts.ts      ← localStorage-backed Home/chat prompt drafts, scoped per profile
@@ -2060,6 +2066,12 @@ Both work on the **whole installation**, not one profile.
 | `DELETE` | `/api/profiles/:id` | delete an inactive, non-default profile and its data |
 | `GET` | `/api/profiles/:id/logo` | serve the profile logo, generated or uploaded (404 when the profile has none) |
 
+### Task activity
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/activity` | `{start, end, days[], total, max, activeDays}` — one local calendar day per session-created task over the last 53 weeks |
+
 ### Sessions
 
 | Method | Path | Purpose |
@@ -2670,7 +2682,7 @@ MCP settings live in the `mcp_settings` table (`sub_agent_access`), not in `sett
 ### Automated
 
 ```bash
-npm test            # 523 tests across src/datadir/**, src/tools/**, src/modes/**, src/agents/**, src/terminal/**, src/customagents/**, src/context/**,
+npm test            # 533 tests across src/datadir/**, src/activity/**, src/tools/**, src/modes/**, src/agents/**, src/terminal/**, src/customagents/**, src/context/**,
                     # src/failover/**, src/retry/**, src/composio/**, src/mcp/**, src/acp/**, src/acpclient/**, src/search/**,
                     # src/scrape/**, src/memory/**
                     # (registry + background memory agent), src/knowledge/**, src/teams/** (types, chat,

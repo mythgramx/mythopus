@@ -209,6 +209,16 @@ export const repo = {
   async listSessions(limit = 300): Promise<SessionRow[]> {
     return db.all<SessionRow>("SELECT * FROM sessions ORDER BY updated_at DESC LIMIT ?", [limit]);
   },
+  async sessionActivitySince(since: number): Promise<{ day: string; count: number }[]> {
+    return db.all<{ day: string; count: number }>(
+      `SELECT date(created_at / 1000, 'unixepoch', 'localtime') AS day, COUNT(*) AS count
+       FROM sessions
+       WHERE created_at >= ?
+       GROUP BY day
+       ORDER BY day`,
+      [since],
+    );
+  },
   async updateSession(
     id: string,
     patch: Partial<Pick<SessionRow, "title" | "workspace" | "status" | "provider_id" | "model_id" | "combo_id" | "task_mode" | "mode_id" | "custom_agent" | "context_window" | "archived" | "error">>,

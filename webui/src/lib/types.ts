@@ -557,6 +557,20 @@ export interface Settings {
   scrape_provider?: ScrapeProvider;
 }
 
+export interface ActivityDay {
+  date: string;
+  count: number;
+}
+
+export interface ActivityResponse {
+  start: string;
+  end: string;
+  days: ActivityDay[];
+  total: number;
+  max: number;
+  activeDays: number;
+}
+
 export interface SettingsResponse {
   settings: Settings;
   context?: ContextSettings;

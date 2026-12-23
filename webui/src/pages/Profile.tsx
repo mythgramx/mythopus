@@ -4,6 +4,7 @@ import { ArrowLeft, Check, Pencil, Plus, Trash2, UserRound } from "lucide-react"
 import { api } from "../lib/api.ts";
 import { useProfileRestart } from "../lib/useProfileRestart.tsx";
 import type { Profile } from "../lib/types.ts";
+import { ActivityGraph } from "../components/ActivityGraph.tsx";
 import { ProfileAvatar } from "../components/ProfileAvatar.tsx";
 import { ProfileDialog } from "../components/ProfileDialog.tsx";
 
@@ -111,6 +112,8 @@ export function ProfilePage({ profiles, activeProfile, refreshProfiles }: Props)
             <p>Create a profile to start.</p>
           </div>
         )}
+
+        {current && <ActivityGraph key={current.id} />}
 
         <section className="panel">
           <div className="panel-head">

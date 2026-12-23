@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS sessions (
 ) WITHOUT ROWID;
 
 CREATE INDEX IF NOT EXISTS idx_sessions_updated ON sessions(updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_sessions_created ON sessions(created_at);
 
 CREATE TABLE IF NOT EXISTS events (
   session_id TEXT NOT NULL,

@@ -17,6 +17,7 @@ import { repo } from "../db/repo.ts";
 import { manager } from "../session/manager.ts";
 import { globalBus } from "../session/bus.ts";
 import { sessionsRouter } from "./routes/sessions.ts";
+import { activityRouter } from "./routes/activity.ts";
 import { instructionsRouter } from "./routes/instructions.ts";
 import { promptContextRouter } from "./routes/promptContext.ts";
 import { storageRouter } from "./routes/storage.ts";
@@ -196,6 +197,7 @@ async function main() {
 
   app.use("/api/profiles", profilesRouter);
   app.use("/api/sessions", sessionsRouter);
+  app.use("/api/activity", activityRouter);
   app.use("/api/prompt-context", promptContextRouter);
   app.use("/api/instructions", instructionsRouter);
   app.use("/api/storage", storageRouter);

@@ -668,3 +668,219 @@
     align-items: flex-start;
   }
 }
+
+/* ---------- activity ---------- */
+
+.profile-activity {
+  --activity-cell: clamp(9px, 1.1vw, 14px);
+  --activity-gap: clamp(3px, 0.3vw, 4px);
+  --activity-empty: #0d1410;
+  --activity-1: #173a27;
+  --activity-2: #1f5a3b;
+  --activity-3: #2f8053;
+  --activity-4: #79c795;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px 20px 16px;
+  border: 1px solid #1e2c24;
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.profile-activity-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+}
+
+.profile-activity-head h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+}
+
+.profile-activity-head p {
+  margin: 4px 0 0;
+  max-width: 68ch;
+  color: var(--faint);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.profile-activity-readout {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  flex: none;
+  min-width: 132px;
+  text-align: right;
+}
+
+.profile-activity-readout span {
+  color: var(--faint);
+  font-size: 11px;
+}
+
+.profile-activity-readout strong {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.profile-activity-readout strong.has-tasks {
+  color: var(--activity-4);
+}
+
+.profile-activity-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 2px;
+  scrollbar-width: thin;
+}
+
+.profile-activity-scroll::-webkit-scrollbar {
+  height: 4px;
+}
+
+.profile-activity-scroll::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--line-strong);
+}
+
+.profile-activity-grid-wrap {
+  display: flex;
+  gap: 10px;
+  width: max-content;
+}
+
+.profile-activity-weekdays {
+  display: grid;
+  grid-template-rows: repeat(7, var(--activity-cell));
+  gap: var(--activity-gap);
+  width: 28px;
+  padding-top: 18px;
+  color: var(--faint);
+  font-size: 9.5px;
+  line-height: var(--activity-cell);
+  text-align: right;
+}
+
+.profile-activity-grid-column {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.profile-activity-months {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: var(--activity-cell);
+  gap: var(--activity-gap);
+  height: 13px;
+  color: var(--faint);
+  font-size: 9.5px;
+  line-height: 1;
+}
+
+.profile-activity-month {
+  white-space: nowrap;
+}
+
+.profile-activity-grid {
+  display: flex;
+  gap: var(--activity-gap);
+  width: max-content;
+}
+
+.profile-activity-week {
+  display: grid;
+  grid-template-rows: repeat(7, var(--activity-cell));
+  gap: var(--activity-gap);
+}
+
+.activity-cell {
+  display: block;
+  width: var(--activity-cell);
+  height: var(--activity-cell);
+  border-radius: 3px;
+  background: var(--activity-empty);
+  transition: filter 0.12s ease;
+}
+
+.activity-cell.future {
+  opacity: 0;
+}
+
+.activity-cell:hover {
+  filter: brightness(1.18);
+}
+
+.activity-cell:focus-visible {
+  outline: 2px solid var(--activity-4);
+  outline-offset: 2px;
+}
+
+.activity-cell.level-0,
+.activity-swatch.level-0 {
+  background: var(--activity-empty);
+}
+
+.activity-cell.level-1,
+.activity-swatch.level-1 {
+  background: var(--activity-1);
+}
+
+.activity-cell.level-2,
+.activity-swatch.level-2 {
+  background: var(--activity-2);
+}
+
+.activity-cell.level-3,
+.activity-swatch.level-3 {
+  background: var(--activity-3);
+}
+
+.activity-cell.level-4,
+.activity-swatch.level-4 {
+  background: var(--activity-4);
+}
+
+.profile-activity-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  color: var(--faint);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.profile-activity-scale {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--faint);
+  font-size: 10px;
+}
+
+.activity-swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--activity-empty);
+}
+
+.profile-activity-scale > span:first-child {
+  margin-right: 2px;
+}
+
+.profile-activity-scale > span:last-child {
+  margin-left: 2px;
+}

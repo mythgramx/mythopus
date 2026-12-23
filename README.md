@@ -69,6 +69,9 @@ when the tab closes, and the UI attaches to a live event stream with gap-free re
   profile, and a new profile starts completely empty. Logos are generated procedurally — scroll the
   picker for new designs or upload your own — and the default profile gets a random one on first boot.
   The active profile logo sits at the bottom of the sidebar and opens the profile menu.
+- **Task activity.** The profile page shows a GitHub-style year of work for the active profile: one
+  green square per day, darkest for a quiet day and brightest for a busy one (1 task dark, 5 tasks mid,
+  10+ tasks light). Hover or focus a square to read its date and task count.
 - **Local execution.** No sandbox: file and shell tools operate on your machine with absolute paths.
 - **Integrated terminal.** A real PTY terminal in the chat side panel (xterm.js) with ANSI/truecolor,
   full-screen programs, a persistent shell per chat, resize, copy/paste and restart. Commands run

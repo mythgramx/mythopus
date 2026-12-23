@@ -1,6 +1,7 @@
 import type {
   AcpAgent,
   AcpAgentDraft,
+  ActivityResponse,
   AcpAgentsResponse,
   AcpOverview,
   AcpPreset,
@@ -117,6 +118,7 @@ export const api = {
       datadir: string;
       profile?: { id?: string; name?: string };
     }>("/health"),
+  activity: () => request<ActivityResponse>("/activity"),
 
   profiles: () => request<ProfilesResponse>("/profiles"),
   generatedLogos: (count = 24) => request<GeneratedLogosResponse>(`/profiles/logos?count=${count}`),
