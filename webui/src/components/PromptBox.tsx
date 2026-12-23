@@ -17,6 +17,7 @@ import {
   ListChecks,
   ListPlus,
   MessageCircle,
+  Network,
   Paperclip,
   Pin,
   Sparkles,
@@ -201,9 +202,17 @@ export function PromptBox({
   const hasContent = Boolean(value.trim() || attachments.length || attachedContext.length);
   const selectedMode = modes.find((mode) => mode.id === modeId) ?? null;
   // Default mode is the autonomous general-purpose agent, so its chip carries the app mark rather
-  // than a generic glyph; Plan and Ask keep the icons that name their contract.
+  // than a generic glyph; the other modes keep the icons that name their contract.
   const taskModeIcon = () =>
-    taskMode === "plan" ? <ListChecks size={15} /> : taskMode === "ask" ? <MessageCircle size={15} /> : <Logo size={18} />;
+    taskMode === "plan" ? (
+      <ListChecks size={15} />
+    ) : taskMode === "ask" ? (
+      <MessageCircle size={15} />
+    ) : taskMode === "swarm" ? (
+      <Network size={15} />
+    ) : (
+      <Logo size={18} />
+    );
 
   const submit = () => {
     if (!hasContent) return;
@@ -465,6 +474,7 @@ export function PromptBox({
                   { value: "default", label: "Default" },
                   { value: "plan", label: "Plan first" },
                   { value: "ask", label: "Ask" },
+                  { value: "swarm", label: "Swarm" },
                 ]}
                 ariaLabel="Task mode"
               />

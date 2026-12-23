@@ -58,9 +58,11 @@ when the tab closes, and the UI attaches to a live event stream with gap-free re
   provider/model in your fallback chain or combo before it retries. A provider that failed is skipped
   for a short cooldown, then becomes eligible again. Settings → Failover builds the chain, combos and
   shows provider health; the chat composer shows the provider actually serving the run.
-- **Task modes.** Every prompt box has three modes. **Default** works normally, **Plan first** makes the
-  agent write and record a comprehensive plan before it changes anything, and **Ask** disables every tool
-  so the agent can only answer questions. The agent knows all three from its system prompt.
+- **Task modes.** Every prompt box has four modes. **Default** works normally, **Plan first** makes the
+  agent write and record a comprehensive plan before it changes anything, **Ask** disables every tool so
+  the agent can only answer questions, and **Swarm** turns the agent into an orchestrator: it splits the
+  job into independent units, creates the sub-agents it does not have yet, and runs every unit in
+  parallel. The agent knows all four from its system prompt.
 - **Your own modes.** A mode is reusable instructions plus a custom agent. Create it in Settings → Modes,
   pin the one you use most, and select it under the prompt box. Selecting it activates both the
   instructions and its agent; clearing it releases the agent.
@@ -430,6 +432,13 @@ The prompt box has a small mode picker and a row of your saved modes.
   `todo_write`, use `submit_plan` for large or risky work, and only then start changing files. **Ask**
   sends no tools at all and refuses any tool call, so the agent answers from the conversation and its own
   knowledge and says plainly what it cannot verify.
+- **Swarm** is delegation as a hard contract. The agent splits the request into independent units, calls
+  `list_sub_agents`, creates any missing role with `create_sub_agent`, and dispatches one
+  `call_sub_agents` entry per unit — all of them in parallel, each with its own absolute output path.
+  Ask for 100 landing pages and it builds the roster it needs and fans the work out, in batches sized to
+  the provider, then verifies the outputs, re-delegates the failures and reports a ledger. Sub-agents
+  cannot create or call other agents, so the roster is built by the main agent. A custom agent's tool
+  allow-list never removes the three delegation tools while Swarm is active.
 - **A mode** adds reusable instructions and a custom agent. Settings → **Modes** creates, edits, deletes
   and pins modes. One mode can be pinned so it appears first. Selecting a mode under the prompt box shows
   its name inside the box, activates its custom agent, and injects the instructions once when the mode
@@ -437,7 +446,7 @@ The prompt box has a small mode picker and a row of your saved modes.
 - **It survives a refresh.** The task mode and mode are stored on the session (`task_mode`, `mode_id`),
   and the mode block is part of the replayed user turn, so a reload, retry or compaction sees the same
   instructions. A deleted mode drops its instructions; the chat keeps its current agent.
-- **Editable prompts.** The full contracts for the three task modes live in
+- **Editable prompts.** The full contracts for the four task modes live in
   `src/agents/prompt/task-modes.md`, split by `<!-- mode:... -->` markers and loaded into the system prompt
   for the active mode. The base `system-prompt.md` keeps the short overview.
 - **API.** `GET/POST /api/modes`, `PATCH/DELETE /api/modes/:id`; session create and update accept

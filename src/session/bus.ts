@@ -8,7 +8,7 @@ export interface SessionSummary {
   providerId: string | null;
   modelId: string | null;
   comboId?: string | null;
-  taskMode?: "default" | "plan" | "ask";
+  taskMode?: "default" | "plan" | "ask" | "swarm";
   modeId?: string | null;
   customAgent: string | null;
   /** Set when this chat is a multi-agent team chat. */
