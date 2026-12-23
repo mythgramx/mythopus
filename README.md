@@ -22,6 +22,10 @@ when the tab closes, and the UI attaches to a live event stream with gap-free re
   and searches them with `memory_search`. Manage or extend them on the Memory page.
 - **Knowledge base.** Group notes, docs pages, `curl` output or whole folders into named entries with a
   "use when" hint; the agent finds them with `knowledge_search`. Manage them on the Knowledge page.
+- **Kanban boards the agent shares.** A board page with columns, drag (and `Alt`+arrow) moves, WIP limits,
+  priority, labels, checklists, assignees, due dates, estimates, blockers, comments and an activity log.
+  The agent reads and writes the same board through eight native tools, so delegated work has a place to
+  live after the chat ends.
 - **OpenAI-compatible providers.** 37 built-in providers, custom providers, and local Ollama /
   LM Studio. Models are discovered from `/v1/models` and cached with context window, pricing and
   vision metadata; anything missing can be entered manually (`128k`, `1m`, `200000`).
@@ -597,6 +601,33 @@ Open **Automations** in the rail to create, edit, pause, run and delete schedule
   invalidates the old webhook URL. A run limit (minutes) aborts a runaway chat, and a failed run keeps
   its error on the card and in the history.
 
+### Kanban boards
+
+Open **Board** in the rail. A board is shared state between you and the agent: columns hold cards, and both
+of you move them.
+
+- **Columns** are typed (`backlog`, `todo`, `doing`, `review`, `done`), so moving a card into a doing column
+  starts its cycle and into a done column completes it. The header shows the card count and, when the column
+  has one, a WIP limit with a thin meter.
+- **WIP limits.** Turn on **Enforce WIP limits** in the board settings and a move — or a new card — that
+  would exceed a column's limit is refused with the reason. With it off the column is only flagged: amber at
+  the limit, red over it.
+- **Cards** carry a priority (a coloured rail on high and urgent only), free-text labels, a checklist, an
+  assignee, a due date (`Today`/`Tomorrow`/`Yesterday`, red when late), an estimate, an optional blocker
+  with a reason, and the chat that created them. The inspector is where the description, checklist,
+  comments and the full activity timeline live.
+- **Move without a mouse.** `Alt`+`←`/`→` moves a card between columns, `Alt`+`↑`/`↓` reorders inside one.
+  Drag and drop works too; the drop line shows exactly where the card will land.
+- **Find work.** Search across titles, descriptions, labels and assignees, filter by priority, label or
+  assignee, or switch the segmented control to **Blocked**, **Overdue** or **Unassigned**. The stats strip
+  above the board shows cards, in progress, done this week, blocked, overdue and the average cycle time.
+- **Agent tools.** `kanban_list_boards`, `kanban_get_board`, `kanban_create_board`, `kanban_update_board`,
+  `kanban_create_card`, `kanban_update_card`, `kanban_comment_card` and `kanban_delete_card`. Boards and
+  columns resolve by id or by name, positions are 1-based, and every answer ends with the next step and the
+  open URL (`/kanban?board=<id>`). A card the agent creates is linked to its chat, and the board refreshes
+  live while the agent works on it.
+- **Archive** moves every card in a done column off the board without deleting it.
+
 ### Channels (Telegram, WhatsApp, WeChat, Discord, Slack, webchat)
 
 Open **Channels** in the rail to reach the agent from a phone or another app. Each conversation gets
@@ -776,6 +807,18 @@ the client re-reads the snapshot. Result: refresh → instant history → live c
 | `POST` | `/api/automations/preview` | next N occurrences for a trigger (editor preview) |
 | `POST` · `GET` | `/api/automations/hooks/:id/:secret` | public webhook trigger (secret URL, HMAC or header token) |
 
+## Kanban API
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/kanban` | boards with card counts plus the templates |
+| `POST` | `/api/kanban` | create a board (template or explicit columns) |
+| `GET` · `PATCH` · `DELETE` | `/api/kanban/:id` | full board view / update (incl. columns, WIP enforcement) / delete |
+| `POST` | `/api/kanban/:id/cards` | create a card |
+| `POST` | `/api/kanban/:id/archive-done` | archive every card in a done column |
+| `GET` · `PATCH` · `DELETE` | `/api/kanban/cards/:cardId` | card with its activity / update or move it / delete |
+| `POST` | `/api/kanban/cards/:cardId/comments` | append a comment |
+
 ## Tools
 
 All tools require absolute paths and run locally on your machine.
@@ -805,6 +848,14 @@ All tools require absolute paths and run locally on your machine.
 | `memory_search` | Search every persistent memory file and return matching lines |
 | `knowledge_search` | Search every knowledge entry and return matching lines |
 | `shall_tool` | Run a shell command with live stdout/stderr streaming |
+| `kanban_list_boards` | List boards with card counts, WIP usage and the open URL |
+| `kanban_get_board` | Read a board's columns, cards, WIP usage and stats |
+| `kanban_create_board` | Create a board from a template or an explicit column set |
+| `kanban_update_board` | Rename a board, edit its columns, toggle WIP enforcement |
+| `kanban_create_card` | Create a card with priority, labels, checklist, assignee, due date and estimate |
+| `kanban_update_card` | Move a card and/or edit any of its fields |
+| `kanban_comment_card` | Append a comment to a card's activity log |
+| `kanban_delete_card` | Delete a card permanently |
 | `list_available_mcp_servers` | List connected MCP servers, their status and enabled tools |
 | `connect_local_mcp_server` | Register a stdio MCP server from a pasted `mcpServers` JSON entry |
 | `connect_remote_mcp` | Register a remote MCP server over HTTP/SSE, running the OAuth flow when needed |

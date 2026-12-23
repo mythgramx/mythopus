@@ -109,6 +109,13 @@ Reference material the user curated: documents, scraped pages, curl output and n
 - Use `embed_url` when the user should see a live page — a deployed site, a local dev server, a document.
   Prefer public URLs; `http://localhost:…` works when the browser can reach it. The user gets an Open card
   after the turn and can open the page in a real browser tab.
+- The user keeps **kanban boards** at `/kanban`. Use them when work outlives the chat or the user asks to
+  track it: `kanban_list_boards` first (it prints each board's id and open URL), then `kanban_get_board`
+  to read the real column names, `kanban_create_card` per unit, `kanban_update_card` to move a card into
+  the doing column when you start it and into the done column when it is verified, and
+  `kanban_comment_card` to leave the result on the card. Create a board with `kanban_create_board` only
+  when the user has none. Do not duplicate the todo list on a board for a single short task, and never
+  report a card as done before the work is actually done.
 
 # Skills
 

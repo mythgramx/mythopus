@@ -29,6 +29,8 @@ const AutomationsPage = lazy(() =>
   import("./pages/Automations.tsx").then((module) => ({ default: module.AutomationsPage })),
 );
 
+const KanbanPage = lazy(() => import("./pages/Kanban.tsx").then((module) => ({ default: module.KanbanPage })));
+
 function ChatRoute(props: Omit<React.ComponentProps<typeof Chat>, "id">) {
   const location = useLocation();
   const raw = location.pathname.replace(/^\/chat\/?/, "");
@@ -169,6 +171,14 @@ function Shell() {
           element={
             <Suspense fallback={<PageSkeleton />}>
               <AutomationsPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/kanban"
+          element={
+            <Suspense fallback={<PageSkeleton />}>
+              <KanbanPage />
             </Suspense>
           }
         />

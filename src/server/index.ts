@@ -51,6 +51,7 @@ import { automationsRouter } from "./routes/automations.ts";
 import { automationHooksRouter } from "./routes/automationHooks.ts";
 import { voiceRouter } from "./routes/voice.ts";
 import { channelsRouter, channelWebhooksRouter } from "./routes/channels.ts";
+import { kanbanRouter } from "./routes/kanban.ts";
 import { syncAcpConfig } from "../acp/store.ts";
 import { handleTerminalSocket } from "./terminal.ts";
 import { ensureSkillsStore } from "../skills/index.ts";
@@ -229,6 +230,7 @@ async function main() {
   app.use("/api/automations", automationsRouter);
   app.use("/api/voice", voiceRouter);
   app.use("/api/channels", channelsRouter);
+  app.use("/api/kanban", kanbanRouter);
 
   const webuiDist = join(datadir.root, "webui", "dist");
   if (existsSync(join(webuiDist, "index.html"))) {

@@ -64,7 +64,7 @@ npm run dev                     # backend, tsx watch (does not start the UI)
 npm start                       # backend, no watch
 cd webui && npm run dev         # UI dev server on :2000 with /api proxy
 
-npm test                        # activity + tool + modes + task modes + terminal + custom-agent + context + failover + retry + composio + mcp + acp + search + scrape + memory + knowledge + teams (incl. CEO + prompts) + schedules + daemon + voice + channels + profiles + storage + instructions + prompt context + datadir + session suite  (533 tests)
+npm test                        # activity + tool + modes + task modes + terminal + custom-agent + context + failover + retry + composio + mcp + acp + search + scrape + memory + knowledge + teams (incl. CEO + prompts) + schedules + daemon + voice + channels + profiles + storage + instructions + prompt context + kanban + datadir + session suite  (565 tests)
 npm run acp                     # ACP agent over stdio (same as `npx --yes mythopus`)
 
 npm run daemon -- start         # supervisor + server detached (survives terminal close / crash / reboot)
@@ -235,6 +235,10 @@ browser ──HTTP/SSE/WS──► Vite :2000 ──proxy /api──► Express 
 │   │   ├── store.ts           ← SQLite schedules + schedule_runs CRUD, run history, crash recovery
 │   │   ├── manager.ts         ← tick loop, run lifecycle, stop, webhook dispatch, test event
 │   │   └── schedules.test.ts  ← cron/timezone/next-run, store, tick, webhook auth/filter/idempotency
+│   ├── kanban/
+│   │   ├── types.ts           ← board/column/card records, templates, priority/column kinds
+│   │   ├── store.ts           ← board, column, card, checklist, label, comment and activity persistence
+│   │   └── kanban.test.ts     ← templates, WIP limits, reorder, block/unblock, archive, activity log
 │   ├── skills/
 │   │   └── index.ts           ← skills.json registry, create/copy/import/update/delete, repair
 │   ├── subagents/
@@ -326,7 +330,7 @@ browser ──HTTP/SSE/WS──► Vite :2000 ──proxy /api──► Express 
 │   │   ├── index.ts           ← ALL_TOOLS + toolSpecs() (Zod → JSON Schema)
 │   │   ├── types.ts           ← defineTool/ok/fail, ToolContext, ToolResult
 │   │   ├── shared.ts          ← text-extension allow-list + shared walk/read helpers
-│   │   └── <name>/{tool.ts,tool.test.ts}   ← 44 tools (incl. search/scrape, list/connect application + MCP servers, memory/knowledge search)
+│   │   └── <name>/{tool.ts,tool.test.ts}   ← 69 tools (incl. search/scrape, list/connect application + MCP servers, memory/knowledge search, kanban)
 │   ├── server/
 │   │   ├── index.ts           ← Express bootstrap, middleware, static UI, WS, graceful shutdown
 │   │   ├── lifecycle.ts       ← deferred shutdown + restart hand-off for profile switches
@@ -337,6 +341,7 @@ browser ──HTTP/SSE/WS──► Vite :2000 ──proxy /api──► Express 
 │   │       activity.ts        ← `GET /api/activity`: 53-week local-day session counts for the Profile activity graph
 │   │       profiles.ts        ← profile CRUD, activate/restart, logo serving
 │   │       promptContext.ts   ← `/` palette catalogue + `@` workspace file search: instructions, skills, memory, sub-agents, knowledge, MCP, connectors, files
+│   │       kanban.ts          ← board/column/card CRUD, comments, archive-done, `/api/ws` `kanban` events
 │   │       storage.ts         ← storage overview, category cleanup, backup download, restore upload, delete-all
 │   │       automations.ts     ← schedule CRUD, run/stop/enable/duplicate/rotate/test, runs, preview
 │   │       voice.ts           ← voice status/settings, install/uninstall, server control, voices, preview, audio
@@ -393,6 +398,7 @@ browser ──HTTP/SSE/WS──► Vite :2000 ──proxy /api──► Express 
         ├── pages/Knowledge.tsx ← knowledge base: entries with files, add via upload/docs/curl/text, file preview
         ├── pages/MultiAgent.tsx ← team list + team editor (leader, Add team member, unlimited members)
         ├── pages/Automations.tsx ← lazy page: schedule/webhook cards, trigger + webhook editor, run history
+        ├── pages/Kanban.tsx   ← lazy board page: columns, drag + Alt-arrow moves, filters, stats, quick add
         ├── pages/Skills.tsx   ← skill manager: create/edit/rename/delete/import/repair
         ├── pages/SubAgents.tsx ← sub-agent manager: create/edit/delete, tool allow-list, system-prompt upload
         ├── pages/CustomAgents.tsx ← custom-agent manager: create/edit/delete, tool selection, prompt upload, start chat
@@ -420,6 +426,9 @@ browser ──HTTP/SSE/WS──► Vite :2000 ──proxy /api──► Express 
         │   ├── SpeechCard.tsx ← generated-voice player: play/pause, seek, download, voice + clip metadata
         │   ├── VoiceSettings.tsx ← Settings → Voice: install, voices, catalogue download, delivery sliders, test
         │   ├── ContextDashboard.tsx ← context icon + mini dashboard: usage ring, tokens, model/provider/workspace, conversation counts
+        │   ├── KanbanCard.tsx ← one board card: priority rail, labels, checklist/due/assignee/comments meta
+        │   ├── KanbanCardDialog.tsx ← card inspector: description, checklist, activity, column/priority/labels/blocked
+        │   ├── KanbanBoardDialog.tsx ← board settings: name, template, WIP enforcement, column editor
         │   ├── ChatActionsMenu.tsx ← header three-dot menu (details, export, download, side by side, search, print, new chat, link, report, clear, archive, fork, pin, rename, delete)
         │   ├── ChatDetailsDialog.tsx ← full session metadata, usage, message/tool counts, Copy JSON
         │   ├── ExportChatDialog.tsx ← Markdown / HTML export choice
@@ -468,6 +477,7 @@ browser ──HTTP/SSE/WS──► Vite :2000 ──proxy /api──► Express 
         │   ├── device.ts      ← coarse-pointer / mobile user-agent detection for input behavior
         │   ├── drafts.ts      ← localStorage-backed Home/chat prompt drafts, scoped per profile
         │   ├── limits.ts      ← `128k` / `1m` / `200000` token-limit parsing shared by Settings and the model picker
+        │   ├── kanban.ts      ← due-date/priority labels, WIP state, filter matching, board label/assignee lists
         │   ├── reasoning.ts   ← built-in reasoning efforts, custom-effort validation/normalization, picker labels
         │   ├── legacyStorage.ts ← one-time mythgram.* → mythopus.* browser-key migration
         │   ├── useProfileRestart.tsx ← activate, wait for health with the new profile, restart overlay
@@ -702,7 +712,7 @@ while (true) {                 // no iteration cap — by design
 
 ### 6.6 Tools (`src/tools/`)
 
-42 tools; each folder holds `tool.ts` + `tool.test.ts`. Schemas are written in **Zod 4**, converted with `z.toJSONSchema(schema, {io:"input", target:"draft-7"})`.
+69 tools; each folder holds `tool.ts` + `tool.test.ts`. Schemas are written in **Zod 4**, converted with `z.toJSONSchema(schema, {io:"input", target:"draft-7"})`.
 
 | Tool | Read-only | Notes |
 | --- | --- | --- |
@@ -759,6 +769,14 @@ while (true) {                 // no iteration cap — by design
 | `schedule_control` | no | pauses (`off`) or resumes (`on`) a schedule without deleting it |
 | `schedule_run_now` | no | starts a run immediately and returns; the run continues as a normal chat |
 | `schedule_delete` | no | deletes a schedule and stops future runs (started chats are kept) |
+| `kanban_list_boards` | yes | every board with card/in-progress/done/blocked counts and the open URL |
+| `kanban_get_board` | yes | columns with their cards, WIP usage and stats; `include_done: false` hides done columns |
+| `kanban_create_board` | no | creates a board from a template (`software`, `content`, `personal`, `blank`) or explicit columns |
+| `kanban_update_board` | no | renames a board, edits columns (add/rename/kind/WIP/reorder) and toggles WIP enforcement |
+| `kanban_create_card` | no | creates a card in a named column with priority, labels, checklist, assignee, due date, estimate |
+| `kanban_update_card` | no | moves a card (column name + 1-based position) and/or edits any field |
+| `kanban_comment_card` | no | appends a comment to a card's activity log |
+| `kanban_delete_card` | no | deletes a card permanently (archiving is the reversible path) |
 
 `lsp` is the only tool with its own subsystem (`src/lsp/`): `servers.ts` maps an extension to a built-in
 server (TypeScript, Python, Go, Rust, C/C++, Java, C#, Ruby, PHP, Kotlin, Swift, Lua, Zig, Bash, JSON,
@@ -1953,7 +1971,75 @@ Both work on the **whole installation**, not one profile.
   it. The routes live in `src/server/routes/storage.ts`; `wipeData()` and `stageRestore()` are only ever
   called from there.
 
+### 6.29 Kanban boards (`src/kanban/`)
+
+A board is shared work state between the user and the agent: columns hold cards, and the agent reads and
+writes the board with eight native tools. It is a normal page in the rail (**Board**), not a chat feature.
+
+* **Storage** (SQLite, `src/db/schema.ts`): `kanban_boards` (name, description, template, `wip_enforced`),
+  `kanban_columns` (board, name, kind, position, `wip_limit`) and `kanban_cards` (column, position, title,
+  description, priority, labels JSON, checklist JSON, assignee, `due_at`, blocked + reason, estimate,
+  `session_id`, archived, `started_at`, `completed_at`). `kanban_card_events` is the append-only activity
+  log (kind, actor `user`/`agent`, text). Every read goes through `src/kanban/store.ts`; there is no JSON
+  store and no cache, so the page and the tools can never disagree.
+* **Column kinds** are `backlog | todo | doing | review | done` and drive the rules: moving into `doing`
+  stamps `started_at`, moving into `done` stamps `completed_at` (and clears it when the card leaves), and
+  `done7d`/`avg_cycle_hours` in the stats are computed from those two stamps.
+* **Templates** (`KANBAN_TEMPLATES`): `software` (Backlog → Ready → In progress 3 → Review 4 → Done),
+  `content`, `personal`, `blank`. A template only seeds the column set; the columns stay editable.
+* **WIP limits** are per column. With `wip_enforced` off an over-limit column is flagged (amber at the
+  limit, red over it); with it on, a move **or a new card** that would exceed the limit is rejected with an
+  actionable message. Keep both paths enforced — the quick-add button sits in the same column.
+* **Cards** carry priority (`low | medium | high | urgent`), free-text labels (≤8), a checklist, an
+  assignee (a free-text name: the agent, a sub-agent, the user), a due date (calendar day, anchored at
+  local midnight), an estimate, a blocked flag with a reason, and the `session_id` of the chat that created
+  it. Blocked and completed transitions are logged as events.
+* **Activity log**: `created`, `moved` (only across columns), `updated` (field list), `blocked`/`unblocked`,
+  `completed`/`reopened`, `commented`. The card inspector shows it as a timeline; the tools append to it.
+* **Archive**: `POST /api/kanban/:id/archive-done` sets `archived = 1` on every card in a `done` column.
+  Archived cards stay in the database (and in exports) but leave the board.
+* **Tools** (`src/tools/kanban_*/`, shared helpers in `src/tools/kanban_shared.ts`): the eight tools resolve
+  a board or card by id **or** by name (case-insensitive, with a "did you mean" list on a miss), accept a
+  column by id or name, and take a 1-based `position`. Every tool answer ends with the next step (the card
+  id, the open URL `/kanban?board=<id>`, or the tool to call next) so the model never has to guess. The
+  create/update tools link `session_id` to the calling chat automatically.
+* **Events**: every mutation publishes `{type: "kanban", id: <boardId>}` on `/api/ws`, so an open board
+  refreshes while the agent works on it. The page ignores the event while a card is being dragged.
+* **UI** (`webui/src/pages/Kanban.tsx`): a full-bleed board under the standard page topbar — toolbar
+  (board switcher, search, priority/label/assignee filters, All/Blocked/Overdue/Unassigned segmented
+  control, archive, settings, refresh), a one-line stats strip (cards, in progress, done this week,
+  blocked, overdue, average cycle), then the columns. Cards are draggable and also movable with
+  `Alt + arrow keys` (left/right across columns, up/down inside one) so reordering never requires a
+  pointer; the move is optimistic and reloads on failure. Dropping while a filter is active translates the
+  visible index back to the real column index. The column footer has a quick-add textarea (Enter adds,
+  Escape cancels). `KanbanCardDialog.tsx` is the inspector (description, checklist, comment + activity,
+  column, priority, assignee, due date, estimate, labels, blocked reason, the creating chat, delete);
+  `KanbanBoardDialog.tsx` creates and edits a board (template, WIP enforcement, column editor with
+  add/move/remove). Styles live in `styles/features/kanban.css`: monochrome, colour only for priority
+  rails, blocked cards, late/soon due dates and WIP state. Cards use one hairline border and a 10px
+  radius; the board is the only page that scrolls horizontally.
+* **Not a task queue.** The board never starts a chat: it records work. `read_todos`/`todo_write` remain the
+  agent's per-turn scratch list.
+
 ## 7. API reference
+
+### Kanban boards
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/kanban` | boards with card/done/blocked counts, the count and the templates |
+| `POST` | `/api/kanban` | create `{name, description?, template?, wipEnforced?, columns?}` → full board view |
+| `GET` | `/api/kanban/:id` | `{board, columns, cards, stats, labels}` |
+| `PATCH` | `/api/kanban/:id` | update name/description/`wipEnforced` and the column set (id keeps a column) |
+| `DELETE` | `/api/kanban/:id` | delete the board with its columns, cards and activity |
+| `POST` | `/api/kanban/:id/cards` | create a card (`columnId`, `title`, `priority`, `labels`, `checklist`, `assignee`, `dueAt`, `blocked`, `estimate`, `sessionId`) |
+| `POST` | `/api/kanban/:id/archive-done` | archive every card in a `done` column → `{archived, view}` |
+| `GET` | `/api/kanban/cards/:cardId` | one card with its activity `{card, board, events}` |
+| `PATCH` | `/api/kanban/cards/:cardId` | update any field, move (`columnId`, `position`) and tick checklist items |
+| `DELETE` | `/api/kanban/cards/:cardId` | delete the card and its activity → `{view}` |
+| `POST` | `/api/kanban/cards/:cardId/comments` | append a comment `{text}` → `{view, events}` |
+
+`WS` `/api/ws` also carries `{type: "kanban", id}` after any board mutation.
 
 ### Prompt context, custom instructions, storage
 
@@ -2257,7 +2343,7 @@ lives in `connector_settings` and `connectors`.
 | `GET` | `/api/workspace/list?root=&path=` | workspace tree listing |
 | `GET` | `/api/workspace/file?root=&path=` | text file preview (2 MB guard) |
 | `GET` | `/api/workspace/download?root=&path=` | file download |
-| `WS` | `/api/ws` | global events (`sessions`, `session_status`, `title`, `session_created`, `session_deleted`, `assets`) |
+| `WS` | `/api/ws` | global events (`sessions`, `session_status`, `title`, `session_created`, `session_deleted`, `assets`, `kanban`, …) |
 | `WS` | `/api/terminal?id=&cwd=&cols=&rows=` | persistent shell: client `{type:"input"\|"resize"\|"restart"\|"ping"}`, server `{type:"ready"\|"output"\|"exit"\|"error"}`; replays scrollback on reattach |
 | `GET` | `/api/health` | version / driver / datadir / uptime |
 
@@ -2288,6 +2374,7 @@ lives in `connector_settings` and `connectors`.
   status and tool counts, an add dialog for remote OAuth / no-auth servers and local `mcpServers` JSON, and a
   detail dialog with per-tool enablement, sub-agent sharing, edit and delete). The rail has a Blocks button;
   Settings → MCP holds the global sub-agent switch and a server summary.
+* `/kanban` → `KanbanPage` (lazy, `PageSkeleton` fallback; `?board=<id>` deep-links a board)
 * `/side-by-side?left=<id>&right=<id>` → `SideBySide` (two embedded `Chat` panes)
 * `/chat/session=<id>` → `Chat`. **Not a React Router param.** `App.tsx` matches `/chat/*` and parses
   `location.pathname`. Do not "fix" it into `:id`. `ChatRoute` keys `Chat` by id so switching chats
@@ -2621,8 +2708,8 @@ bottom sidebar button expands a chat-history sidebar (`Sidebar.tsx`, default 284
 same grouped tool list in both states (one `navGroups` array in `Sidebar.tsx`, rendered as icons with
 tooltips when collapsed and as labelled rows when expanded, with a hairline `.rail-divider` /
 `.sidebar-nav-divider` between groups): Memory, Knowledge, Skills · Custom agents, Sub-agents,
-Multi-agent · Automations · Artifacts, Slides, Design · Channels · Connectors, MCP, then Archive and
-Settings. Do not add a new destination outside a group.
+Multi-agent, Board · Automations · Artifacts, Slides, Design · Channels · Connectors, MCP, then Archive
+and Settings. Do not add a new destination outside a group.
 The workspace and model pickers are centered overlays (`.picker-overlay` / `.picker-shell`).
 
 `--ui-scale` scales the whole `.app` with CSS `zoom`: `1` below 1280px, then `1.08` / `1.14` / `1.18`
@@ -2698,8 +2785,9 @@ MCP settings live in the `mcp_settings` table (`sub_agent_access`), not in `sett
 ### Automated
 
 ```bash
-npm test            # 533 tests across src/datadir/**, src/activity/**, src/tools/**, src/modes/**, src/agents/**, src/terminal/**, src/customagents/**, src/context/**,
+npm test            # 565 tests across src/datadir/**, src/activity/**, src/tools/**, src/modes/**, src/agents/**, src/terminal/**, src/customagents/**, src/context/**,
                     # src/failover/**, src/retry/**, src/composio/**, src/mcp/**, src/acp/**, src/acpclient/**, src/search/**,
+                    # src/kanban/** (board/column/card store, WIP, checklist, activity log, archive),
                     # src/scrape/**, src/memory/**
                     # (registry + background memory agent), src/knowledge/**, src/teams/** (types, chat,
                     # manager), src/schedules/** (cron, timezone, next-run, store, tick, webhook), src/voice/**
@@ -3171,6 +3259,17 @@ and `docs/channels.md`. Keep one chat per conversation, deliver only the final t
 `last_delivered_seq` idempotent, keep the busy notice and the queue, keep the UI-only tools filtered,
 keep secrets write-only, and verify a real webchat round trip (text, file, running notice, stop) before
 shipping. Run `npm test` and `npm run build`.
+
+**Changing kanban** → `src/kanban/types.ts` (records, templates, kinds), `src/kanban/store.ts` (board,
+column, card, checklist, activity, WIP rules, archive), the `kanban_*` tables in `src/db/schema.ts` +
+`src/worker/writer.ts` allow-list, `src/server/routes/kanban.ts` (keep the `kanban` WS announce), the eight
+`src/tools/kanban_*` tools (+ tests, `kanban_shared.ts`), the Kanban section of
+`src/agents/prompt/system-prompt.md`, `webui/src/pages/Kanban.tsx`, `KanbanCard.tsx`,
+`KanbanCardDialog.tsx`, `KanbanBoardDialog.tsx`, `lib/kanban.ts`, `lib/api.ts` / `lib/types.ts` /
+`lib/ws.ts`, `Sidebar.tsx` + `App.tsx` (lazy route) and `styles/features/kanban.css`. Keep WIP enforcement on
+both the move and the create path, keep the activity log append-only, keep the keyboard move alongside drag
+and drop, keep `session_id` on agent-created cards, and verify a real round trip (board → card → drag →
+agent tool call → refresh) before shipping. Run `npm test` and `npm run build`.
 
 **Shipping** → `npm run typecheck && npm test && (cd webui && npm run build)`, then
 `./stop.sh && ./start.sh` and walk the manual checklist in §10.

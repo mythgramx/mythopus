@@ -527,4 +527,64 @@ CREATE TABLE IF NOT EXISTS acp_events (
   ts INTEGER NOT NULL,
   PRIMARY KEY (run_id, seq)
 ) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS kanban_boards (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  template TEXT NOT NULL DEFAULT 'software',
+  wip_enforced INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS kanban_columns (
+  id TEXT PRIMARY KEY,
+  board_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'todo',
+  position INTEGER NOT NULL,
+  wip_limit INTEGER,
+  created_at INTEGER NOT NULL
+) WITHOUT ROWID;
+
+CREATE INDEX IF NOT EXISTS idx_kanban_columns_board ON kanban_columns(board_id, position);
+
+CREATE TABLE IF NOT EXISTS kanban_cards (
+  id TEXT PRIMARY KEY,
+  board_id TEXT NOT NULL,
+  column_id TEXT NOT NULL,
+  position INTEGER NOT NULL,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  priority TEXT NOT NULL DEFAULT 'medium',
+  labels TEXT NOT NULL DEFAULT '[]',
+  checklist TEXT NOT NULL DEFAULT '[]',
+  assignee TEXT NOT NULL DEFAULT '',
+  due_at INTEGER,
+  blocked INTEGER NOT NULL DEFAULT 0,
+  blocked_reason TEXT NOT NULL DEFAULT '',
+  estimate INTEGER,
+  session_id TEXT,
+  archived INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  started_at INTEGER,
+  completed_at INTEGER
+) WITHOUT ROWID;
+
+CREATE INDEX IF NOT EXISTS idx_kanban_cards_board ON kanban_cards(board_id, column_id, position);
+
+CREATE TABLE IF NOT EXISTS kanban_card_events (
+  id TEXT PRIMARY KEY,
+  board_id TEXT NOT NULL,
+  card_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  actor TEXT NOT NULL DEFAULT 'agent',
+  text TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL
+) WITHOUT ROWID;
+
+CREATE INDEX IF NOT EXISTS idx_kanban_card_events_card ON kanban_card_events(card_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_kanban_card_events_board ON kanban_card_events(board_id, created_at DESC);
 `;

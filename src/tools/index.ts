@@ -60,6 +60,14 @@ import { callConnectedAcpAgentsTool } from "./call_connected_acp_agents/tool.ts"
 import { startNewAcpAgentSessionTool } from "./start_new_acp_agent_session/tool.ts";
 import { interruptAcpAgentTool } from "./Interrupt_acp_agent/tool.ts";
 import { deleteAcpAgentsTool } from "./delete_acp_agents/tool.ts";
+import { kanbanListBoardsTool } from "./kanban_list_boards/tool.ts";
+import { kanbanGetBoardTool } from "./kanban_get_board/tool.ts";
+import { kanbanCreateBoardTool } from "./kanban_create_board/tool.ts";
+import { kanbanUpdateBoardTool } from "./kanban_update_board/tool.ts";
+import { kanbanCreateCardTool } from "./kanban_create_card/tool.ts";
+import { kanbanUpdateCardTool } from "./kanban_update_card/tool.ts";
+import { kanbanCommentCardTool } from "./kanban_comment_card/tool.ts";
+import { kanbanDeleteCardTool } from "./kanban_delete_card/tool.ts";
 import { getTeamMembersStatusTool } from "./get_team_members_status/tool.ts";
 import { listAgentTeamMembersTool } from "./list_agent_team_members/tool.ts";
 import { TEAM_TOOL_NAMES } from "../teams/types.ts";
@@ -133,6 +141,14 @@ export const ALL_TOOLS: ToolDef[] = [
   startNewAcpAgentSessionTool,
   interruptAcpAgentTool,
   deleteAcpAgentsTool,
+  kanbanListBoardsTool,
+  kanbanGetBoardTool,
+  kanbanCreateBoardTool,
+  kanbanUpdateBoardTool,
+  kanbanCreateCardTool,
+  kanbanUpdateCardTool,
+  kanbanCommentCardTool,
+  kanbanDeleteCardTool,
 ] as ToolDef[];
 
 const byName = new Map(ALL_TOOLS.map((t) => [t.name, t]));
