@@ -1,10 +1,18 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, File, Folder, Loader2, RefreshCw, X } from "lucide-react";
 import { api, formatBytes } from "../lib/api.ts";
+import { highlightCode } from "../lib/highlight.ts";
 import type { WorkspaceFile } from "../lib/types.ts";
 
 interface Props {
   root: string;
+}
+
+interface Entry {
+  name: string;
+  path: string;
+  type: "file" | "directory";
+  size: number;
 }
 
 function TreeRow({
@@ -14,6 +22,7 @@ function TreeRow({
   type,
   size,
   depth,
+  active,
   onOpenFile,
 }: {
   root: string;
@@ -22,10 +31,11 @@ function TreeRow({
   type: "file" | "directory";
   size: number;
   depth: number;
+  active: boolean;
   onOpenFile: (path: string) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [children, setChildren] = useState<{ name: string; path: string; type: "file" | "directory"; size: number }[] | null>(null);
+  const [children, setChildren] = useState<Entry[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -52,7 +62,7 @@ function TreeRow({
     <div className="tree-branch">
       <button
         type="button"
-        className={`tree-row${type === "directory" ? " dir" : ""}`}
+        className={`tree-row${type === "directory" ? " dir" : ""}${active ? " active" : ""}`}
         style={{ paddingLeft: 8 + depth * 13 }}
         onClick={() => void toggle()}
         title={path}
@@ -75,6 +85,7 @@ function TreeRow({
           type={child.type}
           size={child.size}
           depth={depth + 1}
+          active={false}
           onOpenFile={onOpenFile}
         />
       ))}
@@ -82,8 +93,51 @@ function TreeRow({
   );
 }
 
+function FileViewer({ file, loading, onClose }: { file: WorkspaceFile | null; loading: boolean; onClose: () => void }) {
+  const highlighted = useMemo(
+    () => (file && !file.binary ? highlightCode(file.content, file.path) : null),
+    [file],
+  );
+
+  return (
+    <div className="file-viewer">
+      <div className="panel-toolbar">
+        {file ? (
+          <>
+            <span className="panel-toolbar-label" title={file.path}>{file.name}</span>
+            {highlighted?.language && <span className="file-lang">{highlighted.language}</span>}
+            {file.truncated && <span className="file-lang">truncated</span>}
+            <span className="tree-size">{formatBytes(file.size)}</span>
+          </>
+        ) : (
+          <span className="panel-toolbar-label">{loading ? "Loading…" : "No file selected"}</span>
+        )}
+        {file && (
+          <button className="icon-btn" onClick={onClose} title="Close file">
+            <X size={14} />
+          </button>
+        )}
+      </div>
+      {loading ? (
+        <div className="asset-loading"><Loader2 size={16} className="spin" /> Loading file…</div>
+      ) : !file ? (
+        <div className="asset-empty file-viewer-empty">Select a file to preview its contents.</div>
+      ) : file.binary ? (
+        <div className="asset-empty file-viewer-empty">Binary file — download it to inspect.</div>
+      ) : (
+        <pre className="file-content">
+          <code
+            className={`hljs${highlighted?.language ? ` language-${highlighted.language}` : ""}`}
+            dangerouslySetInnerHTML={{ __html: highlighted?.html ?? "" }}
+          />
+        </pre>
+      )}
+    </div>
+  );
+}
+
 export function FileBrowser({ root }: Props) {
-  const [entries, setEntries] = useState<{ name: string; path: string; type: "file" | "directory"; size: number }[]>([]);
+  const [entries, setEntries] = useState<Entry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [file, setFile] = useState<WorkspaceFile | null>(null);
@@ -128,42 +182,27 @@ export function FileBrowser({ root }: Props) {
       {loading ? (
         <div className="asset-loading"><Loader2 size={16} className="spin" /> Loading files…</div>
       ) : (
-        <div className="file-tree">
-          {entries.length === 0 && <div className="asset-empty">This folder is empty.</div>}
-          {entries.map((entry) => (
-            <TreeRow
-              key={entry.path}
-              root={root}
-              path={entry.path}
-              name={entry.name}
-              type={entry.type}
-              size={entry.size}
-              depth={0}
-              onOpenFile={(path) => void openFile(path)}
-            />
-          ))}
+        <div className="file-browser-split">
+          <div className="file-tree">
+            {entries.length === 0 && <div className="asset-empty">This folder is empty.</div>}
+            {entries.map((entry) => (
+              <TreeRow
+                key={entry.path}
+                root={root}
+                path={entry.path}
+                name={entry.name}
+                type={entry.type}
+                size={entry.size}
+                depth={0}
+                active={file?.path === entry.path}
+                onOpenFile={(path) => void openFile(path)}
+              />
+            ))}
+          </div>
+          <FileViewer file={file} loading={fileLoading} onClose={() => setFile(null)} />
         </div>
       )}
       {error && <div className="error-box asset-error">{error}</div>}
-
-      {(file || fileLoading) && (
-        <div className="file-viewer">
-          <div className="panel-toolbar">
-            <span className="panel-toolbar-label" title={file?.path}>{file?.name ?? "Loading…"}</span>
-            {file && <span className="tree-size">{formatBytes(file.size)}</span>}
-            <button className="icon-btn" onClick={() => setFile(null)} title="Close file">
-              <X size={14} />
-            </button>
-          </div>
-          {fileLoading ? (
-            <div className="asset-loading"><Loader2 size={16} className="spin" /> Loading file…</div>
-          ) : file?.binary ? (
-            <div className="asset-empty">Binary file — download it to inspect.</div>
-          ) : (
-            <pre className="file-content">{file?.content}</pre>
-          )}
-        </div>
-      )}
     </div>
   );
 }

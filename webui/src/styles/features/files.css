@@ -6,16 +6,36 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  container-type: inline-size;
+}
+
+.file-browser-split {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 8px;
 }
 
 .file-tree {
-  flex: 1;
+  flex: 0 0 clamp(160px, 32%, 280px);
+  min-width: 0;
   min-height: 0;
   overflow: auto;
   padding: 4px 0;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--surface-3);
+}
+
+@container (max-width: 560px) {
+  .file-browser-split {
+    flex-direction: column;
+  }
+
+  .file-tree {
+    flex: 1 1 auto;
+    max-height: 42%;
+  }
 }
 
 .tree-row {
@@ -38,6 +58,11 @@
 }
 
 .tree-row.dir {
+  color: var(--fg);
+}
+
+.tree-row.active {
+  background: var(--active);
   color: var(--fg);
 }
 
@@ -77,13 +102,29 @@
 
 .file-viewer {
   flex: 1;
-  min-height: 180px;
+  min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: #050505;
   overflow: hidden;
+}
+
+.file-lang {
+  flex: none;
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--faint);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  line-height: 1.4;
+}
+
+.file-viewer-empty {
+  flex: 1;
 }
 
 .file-content {
@@ -96,5 +137,14 @@
   font-size: 11px;
   line-height: 1.55;
   white-space: pre;
+  tab-size: 2;
+}
+
+.file-content code {
+  display: block;
+  padding: 0;
+  background: none;
+  font: inherit;
+  white-space: inherit;
 }
 
