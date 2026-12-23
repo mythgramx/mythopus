@@ -87,7 +87,10 @@ export function WorkspacePicker({ current, onPick, onClose }: Props) {
               onChange={(e) => setFolderName(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter") void makeFolder();
-                if (e.key === "Escape") setCreating(false);
+                if (e.key === "Escape") {
+                  e.stopPropagation();
+                  setCreating(false);
+                }
               }}
             />
           </div>

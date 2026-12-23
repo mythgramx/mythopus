@@ -1,10 +1,38 @@
 /* ---------- prompt ---------- */
 
+.prompt-workspace-wrap {
+  position: relative;
+  align-self: flex-start;
+  max-width: 100%;
+}
+
 .prompt-workspace-row {
   display: flex;
   align-self: flex-start;
   max-width: 100%;
   padding: 0 1px;
+}
+
+.workspace-dropdown {
+  position: absolute;
+  z-index: 60;
+  width: min(420px, calc(100vw - 36px));
+}
+
+.workspace-dropdown.drop-down {
+  top: calc(100% + 8px);
+}
+
+.workspace-dropdown.drop-up {
+  bottom: calc(100% + 8px);
+}
+
+.workspace-dropdown .popover {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  max-height: min(520px, 70vh);
+  overflow-y: auto;
 }
 
 .prompt-workspace {

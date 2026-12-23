@@ -100,11 +100,14 @@ export function PromptBox({
   const textarea = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
+  const workspaceWrap = useRef<HTMLDivElement>(null);
+  const workspaceButton = useRef<HTMLButtonElement>(null);
   const voiceRecognition = useRef<VoiceRecognition | null>(null);
   const voiceBase = useRef<{ before: string; after: string } | null>(null);
   const mobileInput = useRef(isMobileInput()).current;
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [workspaceUp, setWorkspaceUp] = useState(false);
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
   const [addMenuOpen, setAddMenuOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -139,6 +142,22 @@ export function PromptBox({
       voiceRecognition.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    if (!pickerOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!workspaceWrap.current?.contains(event.target as Node)) setPickerOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPickerOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [pickerOpen]);
 
   useEffect(() => {
     const el = textarea.current;
@@ -274,25 +293,45 @@ export function PromptBox({
 
   return (
     <div className="prompt-wrap">
-      <div className="prompt-workspace-row">
-        <button
-          type="button"
-          className="prompt-workspace"
-          title={workspace ? `Workspace: ${workspace}` : "Choose a workspace"}
-          aria-label={workspace ? `Change workspace, current ${workspace}` : "Choose a workspace"}
-          aria-haspopup="dialog"
-          aria-expanded={pickerOpen}
-          onClick={(e) => {
-            e.stopPropagation();
-            setAddMenuOpen(false);
-            setModelPickerOpen(false);
-            setPickerOpen((open) => !open);
-          }}
-        >
-          <FolderOpen size={20} aria-hidden="true" />
-          <span className="prompt-workspace-name">{workspaceName}</span>
-          <ChevronDown className="prompt-workspace-chevron" size={18} aria-hidden="true" />
-        </button>
+      <div className="prompt-workspace-wrap" ref={workspaceWrap}>
+        <div className="prompt-workspace-row">
+          <button
+            ref={workspaceButton}
+            type="button"
+            className="prompt-workspace"
+            title={workspace ? `Workspace: ${workspace}` : "Choose a workspace"}
+            aria-label={workspace ? `Change workspace, current ${workspace}` : "Choose a workspace"}
+            aria-haspopup="dialog"
+            aria-expanded={pickerOpen}
+            onClick={(e) => {
+              e.stopPropagation();
+              setAddMenuOpen(false);
+              setModelPickerOpen(false);
+              if (!pickerOpen) {
+                const rect = workspaceButton.current?.getBoundingClientRect();
+                if (rect) setWorkspaceUp(window.innerHeight - rect.bottom < rect.top);
+              }
+              setPickerOpen((open) => !open);
+            }}
+          >
+            <FolderOpen size={20} aria-hidden="true" />
+            <span className="prompt-workspace-name">{workspaceName}</span>
+            <ChevronDown className="prompt-workspace-chevron" size={18} aria-hidden="true" />
+          </button>
+        </div>
+
+        {pickerOpen && (
+          <div className={`workspace-dropdown ${workspaceUp ? "drop-up" : "drop-down"}`}>
+            <WorkspacePicker
+              current={workspace}
+              onPick={(path) => {
+                onWorkspaceChange(path);
+                setPickerOpen(false);
+              }}
+              onClose={() => setPickerOpen(false)}
+            />
+          </div>
+        )}
       </div>
 
       <div
@@ -548,36 +587,24 @@ export function PromptBox({
         </div>
       )}
 
-      {(pickerOpen || modelPickerOpen) && (
+      {modelPickerOpen && (
         <div className="picker-overlay" onClick={closePickers}>
           <div className={`picker-shell${modelPickerOpen ? " wide" : ""}`} onClick={(e) => e.stopPropagation()}>
-            {pickerOpen && (
-              <WorkspacePicker
-                current={workspace}
-                onPick={(path) => {
-                  onWorkspaceChange(path);
-                  setPickerOpen(false);
-                }}
-                onClose={() => setPickerOpen(false)}
-              />
-            )}
-            {modelPickerOpen && (
-              <ModelPicker
-                providerId={providerId}
-                providerName={providerName}
-                currentModelId={modelId}
-                onPick={(nextProviderId, nextModelId) => {
-                  onModelSelect(nextProviderId, nextModelId);
-                  setModelPickerOpen(false);
-                }}
-                onClose={() => setModelPickerOpen(false)}
-                onManage={() => {
-                  setModelPickerOpen(false);
-                  onOpenSettings();
-                }}
-                onSettingsChanged={onSettingsChanged}
-              />
-            )}
+            <ModelPicker
+              providerId={providerId}
+              providerName={providerName}
+              currentModelId={modelId}
+              onPick={(nextProviderId, nextModelId) => {
+                onModelSelect(nextProviderId, nextModelId);
+                setModelPickerOpen(false);
+              }}
+              onClose={() => setModelPickerOpen(false)}
+              onManage={() => {
+                setModelPickerOpen(false);
+                onOpenSettings();
+              }}
+              onSettingsChanged={onSettingsChanged}
+            />
           </div>
         </div>
       )}
