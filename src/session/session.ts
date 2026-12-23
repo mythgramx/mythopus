@@ -43,7 +43,7 @@ export class AgentSession {
   modelId: string | null;
   /** Selected combo; its entries replace the normal model + fallback chain. */
   comboId: string | null;
-  /** Default, Plan first or Ask. */
+  /** Default, Plan first, Ask or Swarm. */
   taskMode: TaskMode;
   /** Selected user-created mode; its instructions are injected once per activation. */
   modeId: string | null;

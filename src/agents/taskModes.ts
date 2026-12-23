@@ -3,7 +3,7 @@ import { createLogger } from "../util/logger.ts";
 
 const log = createLogger("task-modes");
 
-export type TaskMode = "default" | "plan" | "ask";
+export type TaskMode = "default" | "plan" | "ask" | "swarm";
 
 export const TASK_MODES: { id: TaskMode; label: string; description: string }[] = [
   { id: "default", label: "Default", description: "Normal execution. Use tools as needed." },
@@ -17,11 +17,29 @@ export const TASK_MODES: { id: TaskMode; label: string; description: string }[] 
     label: "Ask",
     description: "Tools are disabled. Answer questions and explain without running anything.",
   },
+  {
+    id: "swarm",
+    label: "Swarm",
+    description: "Split the work across sub-agents, creating the ones that do not exist yet, and run them in parallel.",
+  },
 ];
 
 export function normalizeTaskMode(value: unknown): TaskMode {
-  return value === "plan" || value === "ask" ? value : "default";
+  return value === "plan" || value === "ask" || value === "swarm" ? value : "default";
 }
+
+/** The delegation tools Swarm mode cannot run without. */
+export const SWARM_TOOLS = ["list_sub_agents", "create_sub_agent", "call_sub_agents"] as const;
+
+/** Minimal swarm contract used when the markdown file has no section for the mode. */
+export const SWARM_FALLBACK = `# Current task mode: Swarm
+
+The user selected **Swarm**. You are the orchestrator: split the task into independent units and hand
+every unit to a sub-agent. Call \`list_sub_agents\` first, \`create_sub_agent\` for any role that does not
+exist yet, then dispatch the units in parallel with \`call_sub_agents\` (one entry per unit). Give every
+unit its own absolute output path, keep a todo ledger, verify the results yourself, and re-delegate the
+failures. Do not do the bulk work in this context, and never claim a unit is done because it was
+dispatched.`;
 
 /** Minimal safety net if `prompt/task-modes.md` is missing or has no section for a mode. */
 const FALLBACK_SECTIONS: Record<TaskMode, string> = {
@@ -37,13 +55,14 @@ large or risky. Then execute the plan.`,
 
 All tools are disabled. Answer from the conversation and your own knowledge. Never claim to have
 inspected a file, run a command or changed code.`,
+  swarm: SWARM_FALLBACK,
 };
 
 let promptSections: Promise<Record<TaskMode, string>> | null = null;
 
 function parseTaskModePrompts(source: string): Record<TaskMode, string> {
-  const sections: Record<TaskMode, string> = { default: "", plan: "", ask: "" };
-  const marker = /^<!--\s*mode:(default|plan|ask)\s*-->\s*$/gm;
+  const sections: Record<TaskMode, string> = { default: "", plan: "", ask: "", swarm: "" };
+  const marker = /^<!--\s*mode:(default|plan|ask|swarm)\s*-->\s*$/gm;
   const matches = [...source.matchAll(marker)];
   for (let index = 0; index < matches.length; index += 1) {
     const mode = matches[index][1] as TaskMode;

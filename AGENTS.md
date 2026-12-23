@@ -172,10 +172,10 @@ browser ──HTTP/SSE/WS──► Vite :2000 ──proxy /api──► Express 
 │   ├── agents/
 │   │   ├── agent.ts           ← ReAct loop, tool execution, stream degradation, images
 │   │   ├── taskModes.ts       ← TaskMode type, TASK_MODES, normalizeTaskMode(), loads task-modes.md
-│   │   ├── taskModes.test.ts  ← the three modes, fallback, expanded Plan-first and Ask contracts
+│   │   ├── taskModes.test.ts  ← the four modes, fallback, expanded Plan-first, Ask and Swarm contracts
 │   │   └── prompt/
 │   │       ├── system-prompt.md   ← the agent's base system prompt (loaded per turn)
-│   │       └── task-modes.md      ← expanded Default / Plan first / Ask contracts, marker-delimited
+│   │       └── task-modes.md      ← expanded Default / Plan first / Ask / Swarm contracts, marker-delimited
 │   ├── daemon/
 │   │   ├── index.ts           ← entry for `npm run daemon` and the installed boot service
 │   │   ├── cli.ts             ← start/stop/restart/status/logs/run/install/uninstall/doctor
@@ -1728,16 +1728,17 @@ The retry layer owns the hand-off (`streamWithRetry`), the failover layer owns t
 
 ### 6.25 Task modes and user-created modes (`src/agents/taskModes.ts`, `src/modes/`)
 
-Every chat runs in one of three task modes, chosen in the prompt box. A **mode** is a reusable,
+Every chat runs in one of four task modes, chosen in the prompt box. A **mode** is a reusable,
 user-created instruction set plus the custom agent that should run with it.
 
-* **Task modes.** `TaskMode = "default" | "plan" | "ask"` (`src/agents/taskModes.ts`).
+* **Task modes.** `TaskMode = "default" | "plan" | "ask" | "swarm"` (`src/agents/taskModes.ts`).
   `normalizeTaskMode()` maps anything unknown to `default`. The expanded per-mode contracts live in
-  `src/agents/prompt/task-modes.md`, split by `<!-- mode:default|plan|ask -->` markers. `taskModeSection()`
+  `src/agents/prompt/task-modes.md`, split by `<!-- mode:default|plan|ask|swarm -->` markers. `taskModeSection()`
   reads and caches that file, extracts the active section, and appends it to the system prompt after the
   base/custom-agent prompt and before the team/channel/UI sections. The base `system-prompt.md` has a
   `# Task modes` overview, but the appended section is the controlling contract. A missing file logs a
-  warning and falls back to a minimal built-in section.
+  warning and falls back to a minimal built-in section (`SWARM_FALLBACK` is exported so the test can
+  check the swarm one).
   - `default` — normal execution.
   - `plan` — explore with read-only tools, write a comprehensive plan (goal, assumptions, files,
     ordered steps, risks, verification), record it with `todo_write`, use `submit_plan` when the change
@@ -1745,6 +1746,14 @@ user-created instruction set plus the custom agent that should run with it.
   - `ask` — `Agent.react()` passes `tools: []` to every model call and `executeCalls()` refuses any
     tool call, so the model cannot inspect or mutate the machine even if it tries. The prompt tells it
     not to claim otherwise.
+  - `swarm` — a hard delegation contract: the agent is the orchestrator and must split the task into
+    independent units, `list_sub_agents`, `create_sub_agent` for every missing role, then dispatch one
+    `call_sub_agents` entry per unit in parallel, each with its own absolute output path. It verifies
+    the outputs, re-delegates failures once, and reports a ledger. The prompt names the 100-websites
+    fan-out as the reference case, sizes batches to the provider (8–12 concurrent first), and forbids
+    doing the units itself or calling an agent that is not in the roster. Because a custom agent's
+    allow-list could remove the three tools, `Agent.allowedToolsFor()` unions `SWARM_TOOLS`
+    (`list_sub_agents`, `create_sub_agent`, `call_sub_agents`) back in whenever the mode is swarm.
 * **Storage.** `.mythopus/modes/modes.json` is a versioned registry (`{version, updatedAt, modes}`)
   with `{id, name, description, instructions, agent, pinned, createdAt, updatedAt}`. `src/modes/store.ts`
   validates names/instructions, requires an existing custom agent, rejects duplicate names
@@ -1758,7 +1767,7 @@ user-created instruction set plus the custom agent that should run with it.
   `mode_context` event and appends the mode block to that user message. `AgentSession.modeContextId`
   prevents repeating it until the mode changes; it is reset on clear/abort recovery. `eventsToConversation()`
   re-appends the block on replay/retry, so the summary agent and a retry see the same input.
-* **UI.** `PromptBox.tsx` has the task-mode chip (Default / Plan first / Ask) and a row of mode blocks
+* **UI.** `PromptBox.tsx` has the task-mode chip (Default / Plan first / Ask / Swarm) and a row of mode blocks
   under the prompt. Selecting a mode shows a tag inside the box, activates its agent, and clearing the
   tag releases the agent. Settings → **Modes** (`ModesSettings.tsx`) creates, edits, deletes and pins
   modes; `features/modes.css` owns both surfaces.
@@ -2952,15 +2961,17 @@ app out, keep `discardPartial` honest, and keep the text-only adaptation for ima
 `npm test` and `npm run build`.
 
 **Changing task modes or modes** → `src/agents/prompt/task-modes.md` (the expanded per-mode contracts),
-`src/agents/taskModes.ts` (marker parsing and cache) and `src/agents/prompt/system-prompt.md`
-(the three-mode overview), `src/modes/*` (registry, validation, pinned mode, prompt block), the `task_mode` /
+`src/agents/taskModes.ts` (marker parsing, cache, `SWARM_TOOLS`) and `src/agents/prompt/system-prompt.md`
+(the four-mode overview), `src/modes/*` (registry, validation, pinned mode, prompt block), the `task_mode` /
 `mode_id` columns in `src/db/schema.ts` + `src/db/index.ts` + `src/db/repo.ts`, `src/session/*`
 (`taskMode`, `modeId`, `modeContextId`, `mode_context` event/replay, snapshot), `src/agents/agent.ts`
-(Ask passes no tools and refuses calls; Plan instructions; mode injection), `src/server/routes/modes.ts`,
+(Ask passes no tools and refuses calls; Plan instructions; `allowedToolsFor()` keeps the swarm tools when
+a custom agent narrows the toolset; mode injection), `src/server/routes/modes.ts`,
 `src/server/routes/sessions.ts`, `PromptBox.tsx`, `Home.tsx`, `Chat.tsx`, `ModesSettings.tsx`, the
 Settings tab, `types.ts`/`api.ts`/`stream.ts`, and `features/modes.css`. Keep Ask genuinely tool-free at
-both the spec and execution layers, keep Plan before mutation, keep one pinned mode, keep a mode tied to
-a real custom agent, and run `npm test` plus `npm run build`.
+both the spec and execution layers, keep Plan before mutation, keep Swarm's three delegation tools in the
+spec list, keep one pinned mode, keep a mode tied to a real custom agent, and run `npm test` plus
+`npm run build`.
 
 **Changing prompt context or custom instructions** → `src/promptcontext/index.ts` (catalogue, rendering,
 selection validation, the `file` kind and its workspace guard), `src/promptcontext/files.ts` (workspace

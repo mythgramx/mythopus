@@ -19,7 +19,7 @@ import { datadir } from "../datadir/index.ts";
 import type { TeamToolRuntime } from "../teams/types.ts";
 import { teamSection } from "../teams/prompt.ts";
 import { CHANNEL_PROMPT_SECTION } from "../channels/prompt.ts";
-import { normalizeTaskMode, taskModeSection, type TaskMode } from "./taskModes.ts";
+import { normalizeTaskMode, SWARM_TOOLS, taskModeSection, type TaskMode } from "./taskModes.ts";
 import { modeContextText } from "../modes/prompt.ts";
 import type { ModeView } from "../modes/types.ts";
 
@@ -57,7 +57,7 @@ export interface AgentOptions {
   model: ModelInfo;
   /** Mutable combo/fallback cursor shared by every model call in this run. */
   failover?: FailoverState;
-  /** Default, Plan first or Ask. Missing means Default. */
+  /** Default, Plan first, Ask or Swarm. Missing means Default. */
   taskMode?: TaskMode;
   /** User-created mode active for this chat. Its instructions are injected once per activation. */
   mode?: ModeView | null;
@@ -253,12 +253,13 @@ export class Agent {
 
       // Ask mode is tool-free by contract. Recomputing the rest each iteration keeps connectors
       // connected mid-turn available on the next model call.
+      const taskMode = normalizeTaskMode(this.opts.taskMode);
       const tools =
-        normalizeTaskMode(this.opts.taskMode) === "ask"
+        taskMode === "ask"
           ? []
           : toolSpecs(
               { vision: this.opts.model.vision },
-              this.opts.allowedTools ?? undefined,
+              this.allowedToolsFor(taskMode),
               undefined,
               undefined,
               {
@@ -489,6 +490,15 @@ export class Agent {
         });
       }
     }
+  }
+
+  /**
+   * A custom agent's allow-list narrows the toolset, but Swarm mode is a delegation contract:
+   * without the three sub-agent tools it cannot be honoured, so they are always added back.
+   */
+  private allowedToolsFor(taskMode: TaskMode): Iterable<string> | undefined {
+    if (!this.opts.allowedTools || taskMode !== "swarm") return this.opts.allowedTools ?? undefined;
+    return [...new Set([...this.opts.allowedTools, ...SWARM_TOOLS])];
   }
 
   /** Whether Piper is installed, so `generate_speech` is offered only when it can work. */

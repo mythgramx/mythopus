@@ -1,5 +1,5 @@
 export type SessionStatus = "idle" | "running" | "waiting" | "error" | "interrupted" | "aborted";
-export type TaskMode = "default" | "plan" | "ask";
+export type TaskMode = "default" | "plan" | "ask" | "swarm";
 
 export interface Mode {
   id: string;
@@ -270,7 +270,7 @@ export interface SessionMeta {
   customAgent: string | null;
   /** Combo this chat fails over across; null means the global fallback chain. */
   comboId?: string | null;
-  /** Default, Plan first or Ask. */
+  /** Default, Plan first, Ask or Swarm. */
   taskMode?: TaskMode;
   /** Active user-created mode. */
   modeId?: string | null;
