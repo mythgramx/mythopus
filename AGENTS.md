@@ -441,7 +441,7 @@ browser ──HTTP/SSE/WS──► Vite :2000 ──proxy /api──► Express 
         │   ├── SlideViewer.tsx ← slide navigation + download dialog (PNG/JPG/PPTX zip)
         │   ├── DesignPreview.tsx ← fixed-viewport design iframe, desktop/tablet/mobile/custom preview
         │   ├── DesignCanvas.tsx ← pannable/zoomable design canvas for the chat side panel
-        │   ├── FileBrowser.tsx ← workspace tree with text file viewer
+        │   ├── FileBrowser.tsx ← workspace tree and highlighted file viewer, side by side
         │   ├── StopPebble.tsx ← animated pastel mesh pebble behind the composer stop button
         │   ├── QueuedPrompts.tsx ← pending prompt list above the chat composer with remove actions
         │   ├── ModelPicker.tsx ← wide Models & providers popup: choose models, search models/providers/config, API keys, provider + model configuration, custom providers/models, reasoning efforts, temperature
@@ -464,6 +464,7 @@ browser ──HTTP/SSE/WS──► Vite :2000 ──proxy /api──► Express 
         │   ├── api.ts         ← typed fetch wrapper for every endpoint
         │   ├── activity.ts    ← task activity intensity levels shared by the Profile graph
         │   ├── clipboard.ts   ← copy helper with a `document.execCommand` fallback
+        │   ├── highlight.ts   ← extension/shebang → highlight.js language map for the file viewer
         │   ├── device.ts      ← coarse-pointer / mobile user-agent detection for input behavior
         │   ├── drafts.ts      ← localStorage-backed Home/chat prompt drafts, scoped per profile
         │   ├── limits.ts      ← `128k` / `1m` / `200000` token-limit parsing shared by Settings and the model picker
@@ -2334,7 +2335,11 @@ lives in `connector_settings` and `connectors`.
   overrides); an inline width is only applied after a drag. Reset removes the inline width and the
   stored key, so the original responsive defaults return. On mobile the right panel is
   `position: fixed` so its handle remains reachable even when the left sidebar is open.
-* **Files** browses the session workspace through `/api/workspace/*` with a text file viewer.
+* **Files** browses the session workspace through `/api/workspace/*`: the tree and the file viewer sit
+  side by side (stacked by a container query when the panel is narrower than 560px), and the viewer
+  highlights the file with the same `highlight.js` bundle the Markdown renderer uses (`lib/highlight.ts`
+  maps the extension or shebang; unknown text falls back to auto-detection, files above 200k chars stay
+  plain).
 * **Browser** (`BrowserPanel.tsx`) is a browser-style preview: address bar, back/forward history, reload,
   copy, open-in-new-tab, chips for the URLs embedded by this chat, and an iframe that loads any http(s)
   URL including `http://localhost:…`. The last URL is kept in `sessionStorage` per chat. `embed_url`
@@ -2355,8 +2360,10 @@ lives in `connector_settings` and `connectors`.
   `stty -F <pts> rows/cols` (external, so it never echoes into the shell). Windows falls back to
   `cmd.exe` with pipes. Sessions are keyed by chat + workspace in `sessionStorage`, survive panel
   close/tab switches (scrollback is replayed), and are reaped after 30 idle minutes. The toolbar has
-  copy, paste, clear, restart and reconnect; Ctrl/Cmd+Shift+C/V copy and paste. `TERM=xterm-256color`,
-  `COLORTERM=truecolor` and `FORCE_COLOR=3` are set on spawn.
+  copy, paste, clear, restart and reconnect; Ctrl/Cmd+Shift+C/V copy and paste. Copy takes the selection
+  when there is one and otherwise the whole scrollback, captures the selection on `pointerdown` (xterm
+  clears it when the click lands outside the terminal) and uses `copyText()` for the `execCommand`
+  fallback. `TERM=xterm-256color`, `COLORTERM=truecolor` and `FORCE_COLOR=3` are set on spawn.
 * **Artifacts** lists stored assets as type-icon cards. Opening one enters the same focused mode as
   Slides: the panel head is hidden, the panel keeps the full-panel width, and only the artifact viewer
   remains with a **Back** button (Escape also returns) that goes back to the artifact list. `show_artifact_to_user`

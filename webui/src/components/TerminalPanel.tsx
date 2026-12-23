@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { WebLinksAddon } from "@xterm/addon-web-links";
-import { ClipboardPaste, Copy, PlugZap, RotateCcw, Trash2 } from "lucide-react";
+import { Check, ClipboardPaste, Copy, PlugZap, RotateCcw, Trash2 } from "lucide-react";
+import { copyText } from "../lib/clipboard.ts";
 import "@xterm/xterm/css/xterm.css";
 
 const TERMINAL_THEME = {
@@ -72,6 +73,16 @@ function shortPath(path: string): string {
   return `…/${parts.slice(-2).join("/")}`;
 }
 
+/** Every line of the scrollback, so "copy logs" works without a selection. */
+function bufferText(term: Terminal): string {
+  const buffer = term.buffer.active;
+  const lines: string[] = [];
+  for (let index = 0; index < buffer.length; index += 1) {
+    lines.push(buffer.getLine(index)?.translateToString(true) ?? "");
+  }
+  return lines.join("\n").replace(/\s+$/, "");
+}
+
 export function TerminalPanel({ sessionId, workspace }: { sessionId: string; workspace: string }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const termRef = useRef<Terminal | null>(null);
@@ -80,6 +91,34 @@ export function TerminalPanel({ sessionId, workspace }: { sessionId: string; wor
   const [status, setStatus] = useState<Status>("connecting");
   const [shell, setShell] = useState("shell");
   const [cwd, setCwd] = useState(workspace);
+  const [copied, setCopied] = useState(false);
+  const selectionRef = useRef("");
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const copyLogsRef = useRef<() => void>(() => {});
+
+  const copyLogs = useCallback(async () => {
+    const term = termRef.current;
+    if (!term) return;
+    const text = selectionRef.current || term.getSelection() || bufferText(term);
+    selectionRef.current = "";
+    if (text.trim() && (await copyText(text))) {
+      setCopied(true);
+      if (copiedTimer.current) clearTimeout(copiedTimer.current);
+      copiedTimer.current = setTimeout(() => setCopied(false), 1400);
+    }
+    term.focus();
+  }, []);
+
+  useEffect(() => {
+    copyLogsRef.current = () => void copyLogs();
+  }, [copyLogs]);
+
+  useEffect(
+    () => () => {
+      if (copiedTimer.current) clearTimeout(copiedTimer.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!workspace) return;
@@ -202,8 +241,7 @@ export function TerminalPanel({ sessionId, workspace }: { sessionId: string; wor
       const key = event.key.toLowerCase();
       const modifier = event.ctrlKey || event.metaKey;
       if (modifier && event.shiftKey && key === "c") {
-        const selection = term.getSelection();
-        if (selection) void navigator.clipboard.writeText(selection).catch(() => {});
+        copyLogsRef.current();
         return false;
       }
       if (modifier && event.shiftKey && key === "v") {
@@ -268,12 +306,6 @@ export function TerminalPanel({ sessionId, workspace }: { sessionId: string; wor
     termRef.current?.focus();
   }, []);
 
-  const copySelection = useCallback(() => {
-    const selection = termRef.current?.getSelection();
-    if (selection) void navigator.clipboard.writeText(selection).catch(() => {});
-    termRef.current?.focus();
-  }, []);
-
   const paste = useCallback(() => {
     void navigator.clipboard
       .readText()
@@ -291,8 +323,17 @@ export function TerminalPanel({ sessionId, workspace }: { sessionId: string; wor
           {shortPath(cwd)}
         </span>
         <div className="terminal-actions">
-          <button type="button" className="icon-btn" onClick={copySelection} title="Copy selection">
-            <Copy size={13} />
+          <button
+            type="button"
+            className={`icon-btn${copied ? " terminal-copied" : ""}`}
+            onPointerDown={() => {
+              selectionRef.current = termRef.current?.getSelection() ?? "";
+            }}
+            onClick={() => void copyLogs()}
+            title="Copy logs (selection, or the whole output)"
+            aria-label="Copy logs"
+          >
+            {copied ? <Check size={13} /> : <Copy size={13} />}
           </button>
           <button type="button" className="icon-btn" onClick={paste} title="Paste">
             <ClipboardPaste size={13} />

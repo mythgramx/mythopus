@@ -80,6 +80,10 @@
   color: var(--ok);
 }
 
+.terminal-copied {
+  color: var(--ok);
+}
+
 .terminal-host {
   flex: 1;
   min-height: 0;
