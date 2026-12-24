@@ -37,7 +37,7 @@
   border: 1px solid rgba(61, 220, 132, 0.25);
   border-radius: 9px;
   background: rgba(61, 220, 132, 0.08);
-  color: #b9f5d1;
+  color: var(--ok-text);
   font-size: 12px;
 }
 

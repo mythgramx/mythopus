@@ -5,8 +5,8 @@
   padding: 10px 12px;
   border: 1px solid #4a2424;
   border-radius: 10px;
-  background: #1a0f0f;
-  color: #f2b8b8;
+  background: rgba(255, 95, 86, 0.08);
+  color: var(--danger-text);
   font-size: 12px;
   line-height: 1.5;
   white-space: pre-wrap;
@@ -16,7 +16,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: #8fd18f;
+  color: var(--ok-text);
   font-size: 11.5px;
   white-space: nowrap;
 }
@@ -153,9 +153,9 @@
 }
 
 .connector-badge.connected {
-  color: #9adf9a;
-  border-color: #264a26;
-  background: #0e170e;
+  color: var(--ok-text);
+  border-color: var(--ok-line);
+  background: rgba(61, 220, 132, 0.08);
 }
 
 .connector-description {
@@ -276,12 +276,12 @@
 }
 
 .connector-connect-card.connected {
-  border-color: #264a26;
-  background: #0e170e;
+  border-color: var(--ok-line);
+  background: rgba(61, 220, 132, 0.08);
 }
 
 .connector-connect-card.failed {
-  border-color: #4a2424;
+  border-color: var(--danger-line);
 }
 
 .connector-connect-body {
@@ -329,7 +329,7 @@
   width: 26px;
   height: 26px;
   border-radius: 999px;
-  color: #9adf9a;
+  color: var(--ok-text);
   border: 1px solid #264a26;
 }
 
@@ -341,7 +341,7 @@
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: rgba(0, 0, 0, 0.72);
+  background: var(--scrim);
 }
 
 .connector-auth-dialog {
@@ -355,7 +355,7 @@
   border: 1px solid var(--line-strong);
   border-radius: 14px;
   background: var(--surface);
-  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
+  box-shadow: var(--shadow-md);
 }
 
 .connector-auth-head {

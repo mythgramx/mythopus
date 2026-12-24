@@ -114,12 +114,12 @@
   align-items: center;
   gap: 8px;
   padding-top: 2px;
-  color: #f2f2f2;
+  color: var(--fg);
   user-select: none;
 }
 
 .assistant-brand-logo {
-  color: #f2f2f2;
+  color: var(--fg);
   flex: none;
 }
 
@@ -422,7 +422,7 @@
   border: 1px solid var(--line-strong);
   border-radius: 12px;
   background: var(--surface-2);
-  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.82);
+  box-shadow: var(--shadow-xl);
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -525,9 +525,9 @@
   border-radius: 50%;
   overflow: hidden;
   background:
-    radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.22), transparent 55%),
-    #0a0a0a;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+    radial-gradient(circle at 35% 30%, var(--ring), transparent 55%),
+    var(--orb-base);
+  box-shadow: inset 0 0 0 1px var(--ring);
   animation:
     working-bounce 0.85s ease-in-out infinite,
     working-ring 0.85s ease-out infinite;
@@ -575,13 +575,13 @@
   white-space: nowrap;
   background: linear-gradient(
     100deg,
-    #7a7a7a 0%,
-    #ffffff 18%,
-    #9a9a9a 34%,
-    #ffffff 50%,
-    #7a7a7a 66%,
-    #ffffff 84%,
-    #7a7a7a 100%
+    var(--shine-1) 0%,
+    var(--shine-4) 18%,
+    var(--shine-3) 34%,
+    var(--shine-4) 50%,
+    var(--shine-1) 66%,
+    var(--shine-4) 84%,
+    var(--shine-1) 100%
   );
   background-size: 200% 100%;
   -webkit-background-clip: text;

@@ -4,9 +4,10 @@ import { FitAddon } from "@xterm/addon-fit";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import { Check, ClipboardPaste, Copy, PlugZap, RotateCcw, Trash2 } from "lucide-react";
 import { copyText } from "../lib/clipboard.ts";
+import { useTheme } from "../lib/theme.ts";
 import "@xterm/xterm/css/xterm.css";
 
-const TERMINAL_THEME = {
+const TERMINAL_DARK_THEME = {
   background: "#000000",
   foreground: "#ededed",
   cursor: "#ededed",
@@ -28,6 +29,32 @@ const TERMINAL_THEME = {
   brightMagenta: "#d8a8ff",
   brightCyan: "#7ee7ee",
   brightWhite: "#ffffff",
+};
+
+/* Light terminals follow the same convention as GitHub's: "white" is the muted foreground and
+   "brightWhite" is the strongest ink, so ANSI output stays readable on a pale background. */
+const TERMINAL_LIGHT_THEME = {
+  background: "#fbfbfb",
+  foreground: "#24292f",
+  cursor: "#24292f",
+  cursorAccent: "#fbfbfb",
+  selectionBackground: "rgba(17, 17, 17, 0.14)",
+  black: "#24292f",
+  red: "#a52a22",
+  green: "#0b6b3a",
+  yellow: "#6f4e08",
+  blue: "#0b4f9c",
+  magenta: "#6b3fa0",
+  cyan: "#0d6663",
+  white: "#6e6e6e",
+  brightBlack: "#6f6f6f",
+  brightRed: "#c0362c",
+  brightGreen: "#137a45",
+  brightYellow: "#8a6512",
+  brightBlue: "#14539a",
+  brightMagenta: "#7d4bb8",
+  brightCyan: "#0f7a78",
+  brightWhite: "#111111",
 };
 
 type Status = "connecting" | "connected" | "exited" | "error";
@@ -84,6 +111,7 @@ function bufferText(term: Terminal): string {
 }
 
 export function TerminalPanel({ sessionId, workspace }: { sessionId: string; workspace: string }) {
+  const { theme } = useTheme();
   const hostRef = useRef<HTMLDivElement>(null);
   const termRef = useRef<Terminal | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
@@ -113,6 +141,13 @@ export function TerminalPanel({ sessionId, workspace }: { sessionId: string; wor
     copyLogsRef.current = () => void copyLogs();
   }, [copyLogs]);
 
+  // Switching the app theme repaints the live terminal without dropping the session.
+  useEffect(() => {
+    if (termRef.current) {
+      termRef.current.options.theme = theme === "light" ? TERMINAL_LIGHT_THEME : TERMINAL_DARK_THEME;
+    }
+  }, [theme]);
+
   useEffect(
     () => () => {
       if (copiedTimer.current) clearTimeout(copiedTimer.current);
@@ -134,7 +169,7 @@ export function TerminalPanel({ sessionId, workspace }: { sessionId: string; wor
       lineHeight: 1.22,
       letterSpacing: 0,
       scrollback: 8000,
-      theme: TERMINAL_THEME,
+      theme: theme === "light" ? TERMINAL_LIGHT_THEME : TERMINAL_DARK_THEME,
       macOptionIsMeta: true,
       rightClickSelectsWord: true,
     });

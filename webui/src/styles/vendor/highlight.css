@@ -53,3 +53,49 @@
   font-weight: 600;
 }
 
+
+/* Light theme: deeper versions of the same hues so code keeps its contrast on white. */
+[data-theme="light"] .hljs-comment,
+[data-theme="light"] .hljs-quote {
+  color: #6e6e6e;
+}
+[data-theme="light"] .hljs-keyword,
+[data-theme="light"] .hljs-selector-tag,
+[data-theme="light"] .hljs-literal,
+[data-theme="light"] .hljs-doctag,
+[data-theme="light"] .hljs-formula {
+  color: #6b3fa0;
+}
+[data-theme="light"] .hljs-string,
+[data-theme="light"] .hljs-regexp,
+[data-theme="light"] .hljs-addition,
+[data-theme="light"] .hljs-attribute,
+[data-theme="light"] .hljs-meta .hljs-string {
+  color: #1f6b35;
+}
+[data-theme="light"] .hljs-number,
+[data-theme="light"] .hljs-variable,
+[data-theme="light"] .hljs-template-variable,
+[data-theme="light"] .hljs-type,
+[data-theme="light"] .hljs-selector-class,
+[data-theme="light"] .hljs-selector-attr,
+[data-theme="light"] .hljs-selector-pseudo {
+  color: #9a4a05;
+}
+[data-theme="light"] .hljs-title,
+[data-theme="light"] .hljs-section,
+[data-theme="light"] .hljs-title.class_,
+[data-theme="light"] .hljs-title.function_ {
+  color: #0b4f9c;
+}
+[data-theme="light"] .hljs-built_in,
+[data-theme="light"] .hljs-symbol,
+[data-theme="light"] .hljs-bullet,
+[data-theme="light"] .hljs-attr {
+  color: #0d6663;
+}
+[data-theme="light"] .hljs-name,
+[data-theme="light"] .hljs-tag,
+[data-theme="light"] .hljs-deletion {
+  color: #a52a22;
+}

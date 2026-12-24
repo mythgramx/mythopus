@@ -1,4 +1,9 @@
-/* Mythopus — monochrome dark interface. */
+/* Mythopus — monochrome interface, dark by default with a full light theme.
+ *
+ * Both themes use the same token names so a component never branches on the theme. Dark is the
+ * original palette; light inverts the layering (page is grey, surfaces are white) and darkens the
+ * status colours so text keeps its contrast on white.
+ */
 
 :root {
   color-scheme: dark;
@@ -13,15 +18,86 @@
   --faint: #808080;
   --hover: rgba(255, 255, 255, 0.07);
   --active: rgba(255, 255, 255, 0.12);
+  --wash: rgba(255, 255, 255, 0.025);
+  --ring: rgba(255, 255, 255, 0.1);
   --btn: #ededed;
+  --btn-fg: #000000;
+  --btn-hover: #ffffff;
+  --selection-fg: #000000;
+  --scrim: rgba(0, 0, 0, 0.66);
   --danger: #ff5f56;
   --warn: #d8b45a;
   --ok: #3ddc84;
+  --danger-text: #ff8f87;
+  --warn-text: #e3b341;
+  --ok-text: #7ddc9a;
+  --info-text: #9bd9fe;
+  --danger-line: #4a2424;
+  --warn-line: #4a3a1e;
+  --ok-line: #264a26;
+  --info-line: #24344a;
+  --shine-1: #8c8c8c;
+  --shine-2: #f5f5f5;
+  --shine-3: #a8a8a8;
+  --shine-4: #ffffff;
+  --orb-base: #0a0a0a;
+  --term-bg: #000000;
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --shadow-sm: 0 10px 30px rgba(0, 0, 0, 0.55);
+  --shadow-md: 0 16px 44px rgba(0, 0, 0, 0.6);
+  --shadow-lg: 0 20px 56px rgba(0, 0, 0, 0.75);
+  --shadow-xl: 0 24px 80px rgba(0, 0, 0, 0.8);
+  --shadow-2xl: 0 30px 100px rgba(0, 0, 0, 0.85);
   --radius: 16px;
   --radius-sm: 8px;
   --ui-scale: 1;
   --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
   --sans: Geist, Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f4f4f4;
+  --surface: #ffffff;
+  --surface-2: #ffffff;
+  --surface-3: #f1f1f1;
+  --line: #e5e5e5;
+  --line-strong: #d5d5d5;
+  --fg: #111111;
+  --muted: #545454;
+  --faint: #6f6f6f;
+  --hover: rgba(17, 17, 17, 0.05);
+  --active: rgba(17, 17, 17, 0.09);
+  --wash: rgba(17, 17, 17, 0.02);
+  --ring: rgba(17, 17, 17, 0.08);
+  --btn: #111111;
+  --btn-fg: #ffffff;
+  --btn-hover: #000000;
+  --selection-fg: #ffffff;
+  --scrim: rgba(20, 20, 20, 0.38);
+  --danger: #b4342b;
+  --warn: #7a5a10;
+  --ok: #0f7a45;
+  --danger-text: #a52a22;
+  --warn-text: #6f4e08;
+  --ok-text: #0b6b3a;
+  --info-text: #14539a;
+  --danger-line: #f0c9c5;
+  --warn-line: #e8d7b3;
+  --ok-line: #bfe3cc;
+  --info-line: #c7d9f2;
+  --shine-1: #9a9a9a;
+  --shine-2: #1a1a1a;
+  --shine-3: #b0b0b0;
+  --shine-4: #000000;
+  --orb-base: #ffffff;
+  --term-bg: #fbfbfb;
+  --shadow-xs: 0 1px 2px rgba(15, 15, 15, 0.08);
+  --shadow-sm: 0 6px 20px rgba(15, 15, 15, 0.08);
+  --shadow-md: 0 12px 32px rgba(15, 15, 15, 0.1);
+  --shadow-lg: 0 18px 48px rgba(15, 15, 15, 0.12);
+  --shadow-xl: 0 24px 64px rgba(15, 15, 15, 0.14);
+  --shadow-2xl: 0 30px 90px rgba(15, 15, 15, 0.16);
 }
 
 @media (min-width: 1280px) {

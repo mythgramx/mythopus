@@ -16,13 +16,13 @@
 }
 
 .acp-badge.ok {
-  border-color: #244a2f;
-  color: #7ddc9a;
+  border-color: var(--ok-line);
+  color: var(--ok-text);
 }
 
 .acp-badge.warn {
-  border-color: #4a3a1e;
-  color: #e0c07a;
+  border-color: var(--warn-line);
+  color: var(--warn-text);
 }
 
 .acp-facts {

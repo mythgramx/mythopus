@@ -109,12 +109,12 @@
 }
 
 .tool-add {
-  color: #7bc47f;
+  color: var(--ok-text);
   font-weight: 500;
 }
 
 .tool-del {
-  color: #e06c75;
+  color: var(--danger-text);
   font-weight: 500;
 }
 
@@ -123,20 +123,20 @@
 }
 
 .tool-failed {
-  color: #ff8f87;
+  color: var(--danger-text);
   font-size: 10.5px;
 }
 
 .tool.active .tool-shine {
   background: linear-gradient(
     100deg,
-    #8c8c8c 0%,
-    #f5f5f5 18%,
-    #a8a8a8 34%,
-    #ffffff 50%,
-    #a8a8a8 66%,
-    #f5f5f5 82%,
-    #8c8c8c 100%
+    var(--shine-1) 0%,
+    var(--shine-2) 18%,
+    var(--shine-3) 34%,
+    var(--shine-4) 50%,
+    var(--shine-3) 66%,
+    var(--shine-2) 82%,
+    var(--shine-1) 100%
   );
   background-size: 220% 100%;
   -webkit-background-clip: text;
@@ -180,13 +180,13 @@
   font-family: var(--mono);
   font-size: 11.5px;
   line-height: 1.55;
-  color: #b9b9b9;
+  color: var(--muted);
   white-space: pre-wrap;
   word-break: break-word;
 }
 
 .tool-output-error {
-  color: #ffb3ae;
+  color: var(--danger-text);
 }
 
 @keyframes tool-reveal {
@@ -281,13 +281,13 @@
 .timeline.active .timeline-label {
   background: linear-gradient(
     100deg,
-    #8c8c8c 0%,
-    #f5f5f5 18%,
-    #a8a8a8 34%,
-    #ffffff 50%,
-    #a8a8a8 66%,
-    #f5f5f5 82%,
-    #8c8c8c 100%
+    var(--shine-1) 0%,
+    var(--shine-2) 18%,
+    var(--shine-3) 34%,
+    var(--shine-4) 50%,
+    var(--shine-3) 66%,
+    var(--shine-2) 82%,
+    var(--shine-1) 100%
   );
   background-size: 220% 100%;
   -webkit-background-clip: text;
@@ -360,7 +360,7 @@
   border: 1px solid var(--line-strong);
   color: var(--fg);
   font-size: 12px;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6);
+  box-shadow: var(--shadow-sm);
   z-index: 6;
 }
 

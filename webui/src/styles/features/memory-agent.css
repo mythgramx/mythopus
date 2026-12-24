@@ -11,8 +11,8 @@
   width: 6px;
   height: 6px;
   border-radius: 999px;
-  background: #7ad4a8;
-  box-shadow: 0 0 0 2px #000;
+  background: var(--ok);
+  box-shadow: 0 0 0 2px var(--bg);
   animation: memory-agent-pulse 1.6s ease-in-out infinite;
 }
 
@@ -33,7 +33,7 @@
   display: grid;
   place-items: center;
   padding: 28px;
-  background: rgba(0, 0, 0, 0.66);
+  background: var(--scrim);
   backdrop-filter: blur(2px);
 }
 
@@ -45,7 +45,7 @@
   border: 1px solid var(--line-strong);
   border-radius: 16px;
   background: var(--surface-2);
-  box-shadow: 0 30px 100px rgba(0, 0, 0, 0.85);
+  box-shadow: var(--shadow-2xl);
   overflow: hidden;
 }
 
@@ -81,7 +81,7 @@
   border: 1px solid var(--line-strong);
   border-radius: 999px;
   background: var(--surface-3);
-  color: #7ad4a8;
+  color: var(--ok-text);
   font-size: 10px;
   letter-spacing: 0.02em;
 }

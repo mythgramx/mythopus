@@ -11,7 +11,7 @@
   border: 1px solid var(--line-strong);
   border-radius: 14px;
   background: var(--surface-2);
-  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.8);
+  box-shadow: var(--shadow-xl);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -253,7 +253,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #3a3a3a;
+  background: var(--line-strong);
   flex: none;
 }
 
@@ -263,7 +263,7 @@
 }
 
 .dot.idle {
-  background: #3a3a3a;
+  background: var(--line-strong);
 }
 
 .dot.error {

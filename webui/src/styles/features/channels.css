@@ -13,7 +13,7 @@
   padding: 14px;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: #0a0a0a;
+  background: var(--surface-2);
 }
 
 .channel-card-head {
@@ -109,7 +109,7 @@
 }
 
 .channel-message.error {
-  color: #f0a0a0;
+  color: var(--danger-text);
   background: rgba(248, 113, 113, .06);
   border-color: rgba(248, 113, 113, .18);
 }
@@ -191,7 +191,7 @@
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 12px;
-  background: #0a0a0a;
+  background: var(--surface-2);
 }
 
 .channels-help-grid strong { display: block; font-size: 12.5px; font-weight: 500; margin-bottom: 5px; }
@@ -234,7 +234,7 @@
   padding: 14px;
   border: 1px solid var(--line);
   border-radius: 11px;
-  background: #0a0a0a;
+  background: var(--surface-2);
   color: var(--muted);
   cursor: pointer;
   font: inherit;
@@ -242,7 +242,7 @@
 
 .channel-kind:hover {
   border-color: var(--line-strong);
-  background: #0f0f0f;
+  background: var(--surface-3);
 }
 
 .channel-kind strong { color: var(--fg); font-size: 13px; font-weight: 500; }
@@ -257,7 +257,7 @@
   overflow-y: auto;
 }
 
-.channel-form .field > span em { color: #f87171; font-style: normal; }
+.channel-form .field > span em { color: var(--danger-text); font-style: normal; }
 
 .channel-workspace-row {
   display: flex;
@@ -274,7 +274,7 @@
   color: var(--muted);
 }
 
-.channel-toggle input { accent-color: #ededed; }
+.channel-toggle input { accent-color: var(--fg); }
 
 .channel-embed {
   display: flex;
@@ -283,7 +283,7 @@
   padding: 10px;
   border: 1px solid var(--line);
   border-radius: 9px;
-  background: #0a0a0a;
+  background: var(--surface-2);
 }
 
 .channel-embed > span { font-size: 11.5px; color: var(--muted); }
@@ -303,7 +303,7 @@
 
 .channel-form-error {
   font-size: 12px;
-  color: #f0a0a0;
+  color: var(--danger-text);
   background: rgba(248, 113, 113, .06);
   border: 1px solid rgba(248, 113, 113, .18);
   border-radius: 8px;
@@ -373,3 +373,11 @@
   .channels-grid { grid-template-columns: 1fr; }
   .channel-form-actions { flex-wrap: wrap; }
 }
+
+/* Brand tints are pastel for the black shell; light mode needs deeper hues to stay legible. */
+[data-theme="light"] .channel-icon.telegram { color: #1d7fc4; }
+[data-theme="light"] .channel-icon.whatsapp { color: #12855b; }
+[data-theme="light"] .channel-icon.wechat { color: #4a8a0c; }
+[data-theme="light"] .channel-icon.discord { color: #4b4d9e; }
+[data-theme="light"] .channel-icon.slack { color: #9c3a6b; }
+[data-theme="light"] .channel-icon.webchat { color: #4a4a4a; }

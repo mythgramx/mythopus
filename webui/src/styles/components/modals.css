@@ -7,7 +7,7 @@
   display: grid;
   place-items: center;
   padding: 24px;
-  background: rgba(0, 0, 0, 0.6);
+  background: var(--scrim);
   backdrop-filter: blur(2px);
 }
 
@@ -17,7 +17,7 @@
   border: 1px solid var(--line-strong);
   border-radius: 14px;
   background: var(--surface-2);
-  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.8);
+  box-shadow: var(--shadow-xl);
 }
 
 .confirm-title {

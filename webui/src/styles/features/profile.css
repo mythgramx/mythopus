@@ -102,7 +102,7 @@
   border: 1px solid var(--line-strong);
   border-radius: 14px;
   background: var(--surface-2);
-  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.8);
+  box-shadow: var(--shadow-xl);
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -606,7 +606,7 @@
   display: grid;
   place-items: center;
   padding: 20px;
-  background: rgba(0, 0, 0, 0.78);
+  background: var(--scrim);
   backdrop-filter: blur(6px);
 }
 
@@ -620,7 +620,7 @@
   border: 1px solid var(--line-strong);
   border-radius: 18px;
   background: var(--surface-2);
-  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.8);
+  box-shadow: var(--shadow-xl);
   text-align: center;
 }
 
@@ -674,7 +674,7 @@
 .profile-activity {
   --activity-cell: clamp(9px, 1.1vw, 14px);
   --activity-gap: clamp(3px, 0.3vw, 4px);
-  --activity-empty: #0d1410;
+  --activity-empty: var(--surface-3);
   --activity-1: #173a27;
   --activity-2: #1f5a3b;
   --activity-3: #2f8053;
@@ -683,7 +683,7 @@
   flex-direction: column;
   gap: 16px;
   padding: 18px 20px 16px;
-  border: 1px solid #1e2c24;
+  border: 1px solid var(--line);
   border-radius: 14px;
   background: var(--surface-2);
 }
@@ -883,4 +883,13 @@
 
 .profile-activity-scale > span:last-child {
   margin-left: 2px;
+}
+
+/* Light activity scale: the same four steps, tinted for a pale surface. */
+[data-theme="light"] .profile-activity {
+  --activity-empty: #ececec;
+  --activity-1: #cfe8d8;
+  --activity-2: #a3d5b5;
+  --activity-3: #4f9e70;
+  --activity-4: #1a7a45;
 }

@@ -36,6 +36,8 @@ import {
   Info,
   Layers,
   Loader2,
+  Monitor,
+  Moon,
   Copy,
   Plug,
   Plus,
@@ -45,11 +47,13 @@ import {
   Search,
   SlidersHorizontal,
   Sparkles,
+  Sun,
   Trash2,
   Volume2,
   Upload,
   X,
 } from "lucide-react";
+import { useTheme, type ThemeMode } from "../lib/theme.ts";
 import { AcpAgentsSettings } from "../components/AcpAgentsSettings.tsx";
 import { FailoverSettings } from "../components/FailoverSettings.tsx";
 import { ModesSettings } from "../components/ModesSettings.tsx";
@@ -99,6 +103,12 @@ const SEARCH_PROVIDER_OPTIONS: { id: SearchProvider; label: string; badge: strin
     badge: "API key",
     description: "Google results, including image results, through SerpAPI.",
   },
+];
+
+const THEME_OPTIONS: { id: ThemeMode; label: string; icon: typeof Sun }[] = [
+  { id: "light", label: "Light", icon: Sun },
+  { id: "dark", label: "Dark", icon: Moon },
+  { id: "system", label: "System", icon: Monitor },
 ];
 
 const SEARCH_KEY_FIELDS: Record<string, { provider: string; label: string; placeholder: string }> = {
@@ -369,9 +379,9 @@ function ModelRow({
         <span className="model-meta">
           {model.source === "manual" ? <span className="badge">manual</span> : null}
           {incomplete ? <span className="badge warn">metadata</span> : null}
-          {model.contextWindow ? <span>{formatTokens(model.contextWindow)} ctx</span> : <span style={{ color: "#d8b45a" }}>ctx ?</span>}
-          {model.maxOutput ? <span>{formatTokens(model.maxOutput)} out</span> : <span style={{ color: "#d8b45a" }}>out ?</span>}
-          {model.vision ? <span>vision</span> : missingVision ? <span style={{ color: "#d8b45a" }}>vision ?</span> : null}
+          {model.contextWindow ? <span>{formatTokens(model.contextWindow)} ctx</span> : <span style={{ color: "var(--warn-text)" }}>ctx ?</span>}
+          {model.maxOutput ? <span>{formatTokens(model.maxOutput)} out</span> : <span style={{ color: "var(--warn-text)" }}>out ?</span>}
+          {model.vision ? <span>vision</span> : missingVision ? <span style={{ color: "var(--warn-text)" }}>vision ?</span> : null}
           {model.inputPrice != null ? <span>{formatPrice(model.inputPrice)}/M</span> : null}
         </span>
         <button
@@ -755,6 +765,7 @@ interface SettingsNavItem {
 
 export function SettingsPage({ onChanged }: Props) {
   const navigate = useNavigate();
+  const { mode: themeMode, theme: resolvedTheme, setMode: setThemeMode } = useTheme();
   const [providers, setProviders] = useState<ProviderSummary[]>([]);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [meta, setMeta] = useState<{ datadir: string; defaultWorkspace: string; platform: string } | null>(null);
@@ -1647,6 +1658,41 @@ export function SettingsPage({ onChanged }: Props) {
                   <p>Defaults applied to new chats and requests.</p>
                 </div>
               </div>
+
+              <section className="settings-card">
+                <div className="settings-card-head">
+                  <div>
+                    <h3>Appearance</h3>
+                    <p>Light or dark. System follows your operating system and changes with it.</p>
+                  </div>
+                </div>
+                <div className="settings-card-body">
+                  <div className="settings-appearance">
+                    <div className="segmented" role="group" aria-label="Color theme">
+                      {THEME_OPTIONS.map((option) => {
+                        const Icon = option.icon;
+                        return (
+                          <button
+                            key={option.id}
+                            type="button"
+                            className={themeMode === option.id ? "active" : ""}
+                            aria-pressed={themeMode === option.id}
+                            onClick={() => setThemeMode(option.id)}
+                          >
+                            <Icon size={13} /> {option.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="hint">
+                      {themeMode === "system"
+                        ? `Following the system, currently ${resolvedTheme}.`
+                        : `Always ${themeMode}.`}{" "}
+                      The choice is stored in this browser.
+                    </p>
+                  </div>
+                </div>
+              </section>
 
               <section className="settings-card">
                 <div className="settings-card-head">

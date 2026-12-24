@@ -47,7 +47,7 @@
 .speech-card.playing .speech-play {
   background: var(--btn);
   border-color: transparent;
-  color: #000;
+  color: var(--btn-fg);
 }
 
 .speech-body {
@@ -254,7 +254,7 @@
   overflow: auto;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: #060606;
+  background: var(--surface-3);
   color: var(--muted);
   font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace);
   font-size: 11px;
@@ -322,7 +322,7 @@
   height: 16px;
   border-radius: 50%;
   border: 1px solid var(--line-strong);
-  color: #000;
+  color: var(--btn-fg);
 }
 
 .voice-radio.checked {

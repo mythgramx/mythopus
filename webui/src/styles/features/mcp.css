@@ -111,7 +111,7 @@
 }
 
 .mcp-card:focus-visible {
-  outline: 2px solid #3a3a3a;
+  outline: 2px solid var(--line-strong);
   outline-offset: 2px;
 }
 
@@ -177,7 +177,7 @@
   align-items: flex-start;
   gap: 6px;
   margin: 0;
-  color: #d99a92;
+  color: var(--danger-text);
   font-size: 11px;
   line-height: 1.45;
   max-height: 32px;
@@ -251,15 +251,15 @@
 }
 
 .mcp-status.ok {
-  color: #8fd18f;
+  color: var(--ok-text);
 }
 
 .mcp-status.warn {
-  color: #e3b341;
+  color: var(--warn-text);
 }
 
 .mcp-status.bad {
-  color: #f0857d;
+  color: var(--danger-text);
 }
 
 @keyframes mcp-pulse {
@@ -278,7 +278,7 @@
   flex: none;
   border-radius: 9px;
   border: 1px solid var(--line);
-  background: #0f0f0f;
+  background: var(--surface-2);
   object-fit: contain;
 }
 
@@ -328,7 +328,7 @@ img.mcp-logo {
   border: 1px solid var(--line-strong);
   border-radius: 11px;
   background: var(--surface-2);
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.7);
+  box-shadow: var(--shadow-lg);
 }
 
 .mcp-menu button {
@@ -365,12 +365,12 @@ img.mcp-logo {
 }
 
 .mcp-menu button.danger {
-  color: #f0857d;
+  color: var(--danger-text);
 }
 
 .mcp-menu button.danger:hover {
   background: rgba(248, 81, 73, 0.1);
-  color: #ff9d94;
+  color: var(--danger-text);
 }
 
 /* Dialogs */
@@ -382,7 +382,7 @@ img.mcp-logo {
   display: grid;
   place-items: center;
   padding: 24px;
-  background: rgba(0, 0, 0, 0.62);
+  background: var(--scrim);
   backdrop-filter: blur(2px);
 }
 
@@ -394,7 +394,7 @@ img.mcp-logo {
   border: 1px solid var(--line-strong);
   border-radius: 16px;
   background: var(--surface-2);
-  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.8);
+  box-shadow: var(--shadow-xl);
   overflow: hidden;
 }
 
@@ -455,7 +455,7 @@ img.mcp-logo {
   gap: 12px;
   padding: 13px 20px;
   border-top: 1px solid var(--line);
-  background: #0a0a0a;
+  background: var(--surface-2);
 }
 
 .mcp-dialog-hint {
@@ -518,7 +518,7 @@ img.mcp-logo {
 }
 
 .mcp-field-error {
-  color: #f0857d !important;
+  color: var(--danger-text) !important;
 }
 
 .mcp-config-input {
@@ -585,7 +585,7 @@ img.mcp-logo {
 }
 
 .mcp-auth-option.active {
-  border-color: #3a3a3a;
+  border-color: var(--line-strong);
   background: var(--surface-2);
 }
 
@@ -720,10 +720,10 @@ img.mcp-logo {
   align-items: flex-start;
   gap: 10px;
   padding: 11px 12px;
-  border: 1px solid #4a2424;
+  border: 1px solid var(--danger-line);
   border-radius: 10px;
-  background: #1a0f0f;
-  color: #f2b8b8;
+  background: rgba(255, 95, 86, 0.08);
+  color: var(--danger-text);
 }
 
 .mcp-alert strong {
@@ -746,9 +746,9 @@ img.mcp-logo {
 }
 
 .mcp-alert.info {
-  border-color: #24344a;
-  background: #0f1420;
-  color: #b9cdee;
+  border-color: var(--info-line);
+  background: rgba(59, 130, 246, 0.1);
+  color: var(--info-text);
 }
 
 .mcp-alert svg {
@@ -906,13 +906,13 @@ img.mcp-logo {
 }
 
 .mcp-dialog .btn.danger {
-  border-color: #4a2424;
-  color: #f0857d;
+  border-color: var(--danger-line);
+  color: var(--danger-text);
 }
 
 .mcp-dialog .btn.danger:hover {
   background: rgba(248, 81, 73, 0.1);
-  color: #ff9d94;
+  color: var(--danger-text);
 }
 
 /* Settings → MCP tab */
@@ -973,7 +973,7 @@ img.mcp-logo {
 }
 
 .mcp-connect-card.failed {
-  border-color: #4a2424;
+  border-color: var(--danger-line);
 }
 
 .mcp-connect-body {
@@ -1030,7 +1030,7 @@ img.mcp-logo {
   flex: none;
   border-radius: 8px;
   background: rgba(61, 220, 132, 0.1);
-  color: #8fd18f;
+  color: var(--ok-text);
 }
 
 @media (max-width: 760px) {

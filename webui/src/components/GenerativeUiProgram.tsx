@@ -5,7 +5,8 @@ import { ChevronDown, TriangleAlert } from "lucide-react";
 import { copyText } from "../lib/clipboard.ts";
 import { library } from "../lib/generative-ui/library.ts";
 import { loadUiState, saveUiState } from "../lib/generative-ui/state.ts";
-import { generativeUiTheme } from "../lib/generative-ui/theme.ts";
+import { generativeUiDarkTheme, generativeUiLightTheme } from "../lib/generative-ui/theme.ts";
+import { useTheme } from "../lib/theme.ts";
 
 interface Props {
   /** The OpenUI Lang program, as it streams. */
@@ -73,6 +74,7 @@ function UiFallback({ code, reason }: { code: string; reason: string }) {
  * message, `@OpenUrl` opens a guarded http(s) tab, `@CopyToClipboard` copies.
  */
 export function GenerativeUiProgram({ code, streaming, onSendMessage, onOpenUrl, stateKey }: Props) {
+  const { theme } = useTheme();
   const [errors, setErrors] = useState<OpenUIError[]>([]);
   const lastErrorKey = useRef("");
   // Read once per program: hydrating on every render would fight the user's input.
@@ -125,7 +127,7 @@ export function GenerativeUiProgram({ code, streaming, onSendMessage, onOpenUrl,
 
   return (
     <div className={`genui${streaming ? " is-streaming" : ""}`} data-generative-ui>
-      <ThemeProvider mode="dark" darkTheme={generativeUiTheme}>
+      <ThemeProvider mode={theme} lightTheme={generativeUiLightTheme} darkTheme={generativeUiDarkTheme}>
         <UiBoundary resetKey={code}>
           <Renderer
             response={code}

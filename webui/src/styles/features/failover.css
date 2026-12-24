@@ -41,7 +41,7 @@
   border: 1px solid var(--line-strong);
   border-radius: 11px;
   background: var(--surface-2);
-  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.75);
+  box-shadow: var(--shadow-lg);
 }
 
 .combo-search {

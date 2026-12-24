@@ -31,8 +31,8 @@
   padding: 10px 12px;
   border: 1px solid #244a2f;
   border-radius: 10px;
-  background: #0d1510;
-  color: #7ddc9a;
+  background: rgba(61, 220, 132, 0.08);
+  color: var(--ok-text);
   font-size: 13px;
 }
 
@@ -87,13 +87,13 @@
 }
 
 .acp-status.ok {
-  border-color: #244a2f;
-  color: #7ddc9a;
+  border-color: var(--ok-line);
+  color: var(--ok-text);
 }
 
 .acp-status.err {
-  border-color: #4a2323;
-  color: #e08a8a;
+  border-color: var(--danger-line);
+  color: var(--danger-text);
 }
 
 .acp-version {
@@ -119,7 +119,7 @@
 
 .acp-agent-error {
   overflow: hidden;
-  color: #e08a8a;
+  color: var(--danger-text);
   font-size: 11.5px;
   white-space: nowrap;
   text-overflow: ellipsis;

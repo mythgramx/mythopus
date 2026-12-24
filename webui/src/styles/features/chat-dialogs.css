@@ -177,6 +177,6 @@
 
 .btn.confirming {
   background: rgba(255, 95, 86, 0.18);
-  color: #ffb3ae;
+  color: var(--danger-text);
 }
 

@@ -112,12 +112,12 @@ button.chip:hover {
 
 .btn.primary {
   background: var(--btn);
-  color: #000;
+  color: var(--btn-fg);
   border-color: transparent;
 }
 
 .btn.primary:hover {
-  background: #fff;
+  background: var(--btn-hover);
 }
 
 .btn.danger {
@@ -154,9 +154,9 @@ button.chip:hover {
   height: 20px;
   margin: 0;
   padding: 0;
-  border: 1px solid #3f3f3f;
+  border: 1px solid var(--line-strong);
   border-radius: 999px;
-  background: #2a2a2a;
+  background: var(--surface-3);
   cursor: pointer;
   transition: background 0.15s ease, border-color 0.15s ease;
 }
@@ -169,13 +169,13 @@ button.chip:hover {
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: #a8a8a8;
+  background: var(--faint);
   transition: transform 0.15s ease, background 0.15s ease;
 }
 
 .switch:hover:not(:disabled) {
-  border-color: #565656;
-  background: #313131;
+  border-color: var(--line-strong);
+  background: var(--active);
 }
 
 .switch:checked {
@@ -184,13 +184,13 @@ button.chip:hover {
 }
 
 .switch:checked::after {
-  background: #0a0a0a;
+  background: var(--bg);
   transform: translateX(14px);
 }
 
 .switch:checked:hover:not(:disabled) {
-  background: #fff;
-  border-color: #fff;
+  background: var(--btn-hover);
+  border-color: var(--btn-hover);
 }
 
 .switch:disabled {
@@ -199,7 +199,7 @@ button.chip:hover {
 }
 
 .switch:focus-visible {
-  outline: 2px solid rgba(237, 237, 237, 0.4);
+  outline: 2px solid var(--faint);
   outline-offset: 2px;
 }
 
@@ -268,8 +268,8 @@ button.chip:hover {
   overscroll-behavior: contain;
   border: 1px solid var(--line-strong);
   border-radius: 10px;
-  background: #101010;
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.7);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
   animation: select-menu-in 120ms ease-out;
 }
 
