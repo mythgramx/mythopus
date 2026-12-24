@@ -370,21 +370,17 @@ export function Sidebar({ sessions, settings, profiles, activeProfile, refreshPr
           onClick={(e) => {
             e.stopPropagation();
             const rect = e.currentTarget.getBoundingClientRect();
-            const app = document.querySelector(".app");
-            const scale = app ? Number(getComputedStyle(app).zoom) || 1 : 1;
             const railRect = e.currentTarget.closest(".rail")?.getBoundingClientRect();
             const menuWidth = 380;
             const menuHeight = 490;
-            const availableWidth = window.innerWidth / scale;
-            const availableHeight = window.innerHeight / scale;
-            const preferredLeft = ((railRect?.right ?? rect.right) + 8) / scale;
+            const preferredLeft = (railRect?.right ?? rect.right) + 8;
             const left =
-              preferredLeft + menuWidth <= availableWidth - 12 / scale
+              preferredLeft + menuWidth <= window.innerWidth - 12
                 ? preferredLeft
-                : Math.max(12 / scale, (availableWidth - menuWidth) / 2);
+                : Math.max(12, (window.innerWidth - menuWidth) / 2);
             const top = Math.max(
-              12 / scale,
-              Math.min(rect.top / scale - 8, availableHeight - menuHeight - 12 / scale),
+              12,
+              Math.min(rect.top - 8, window.innerHeight - menuHeight - 12),
             );
             setChatMenu({ session, top, left });
           }}

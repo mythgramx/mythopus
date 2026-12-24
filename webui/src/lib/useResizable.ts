@@ -74,11 +74,6 @@ export function resetSidebarWidths(keys: readonly string[] = Object.values(SIDEB
   window.dispatchEvent(new CustomEvent(SIDEBAR_WIDTHS_RESET_EVENT, { detail: { keys } }));
 }
 
-function appScale(): number {
-  const app = document.querySelector<HTMLElement>(".app");
-  return (app && Number(getComputedStyle(app).zoom)) || 1;
-}
-
 export function useResizable({ storageKey, defaultWidth, minWidth, maxWidth, edge, label }: Options) {
   const [width, setWidth] = useState(() => clamp(storedWidth(storageKey, defaultWidth), minWidth, maxWidth));
   const [custom, setCustom] = useState(() => hasStoredWidth(storageKey));
@@ -141,7 +136,7 @@ export function useResizable({ storageKey, defaultWidth, minWidth, maxWidth, edg
     if (event.pointerType === "mouse" && event.button !== 0) return;
     event.preventDefault();
     const panel = event.currentTarget.parentElement;
-    const visualWidth = panel ? panel.getBoundingClientRect().width / appScale() : widthRef.current;
+    const visualWidth = panel ? panel.getBoundingClientRect().width : widthRef.current;
     startRef.current = { x: event.clientX, width: visualWidth };
     movedRef.current = false;
     setResizing(true);
@@ -157,7 +152,7 @@ export function useResizable({ storageKey, defaultWidth, minWidth, maxWidth, edg
     const start = startRef.current;
     if (!start) return;
     event.preventDefault();
-    const delta = (event.clientX - start.x) / appScale();
+    const delta = event.clientX - start.x;
     if (delta === 0) return;
     movedRef.current = true;
     apply(edge === "left" ? start.width + delta : start.width - delta);
@@ -183,7 +178,7 @@ export function useResizable({ storageKey, defaultWidth, minWidth, maxWidth, edg
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     const step = event.shiftKey ? 32 : 16;
     const panel = event.currentTarget.parentElement;
-    const current = panel ? panel.getBoundingClientRect().width / appScale() : widthRef.current;
+    const current = panel ? panel.getBoundingClientRect().width : widthRef.current;
     let next: number | null = null;
     if (event.key === "ArrowLeft") next = edge === "left" ? current - step : current + step;
     if (event.key === "ArrowRight") next = edge === "left" ? current + step : current - step;
