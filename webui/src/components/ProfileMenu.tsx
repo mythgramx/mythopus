@@ -62,17 +62,15 @@ export function ProfileMenu({ variant, profiles, activeProfile, onCreate, onEdit
       return;
     }
     const rect = trigger.getBoundingClientRect();
-    const app = document.querySelector(".app");
-    const scale = app ? Number(getComputedStyle(app).zoom) || 1 : 1;
     const width = 330;
-    const availableWidth = window.innerWidth / scale;
+    const availableWidth = window.innerWidth;
     if (variant === "rail") {
-      const left = Math.max(12 / scale, Math.min((rect.right + 8) / scale, availableWidth - width - 12 / scale));
-      setPosition({ left, bottom: Math.max(12 / scale, (window.innerHeight - rect.bottom) / scale) });
+      const left = Math.max(12, Math.min(rect.right + 8, availableWidth - width - 12));
+      setPosition({ left, bottom: Math.max(12, window.innerHeight - rect.bottom) });
     } else {
       setPosition({
-        left: Math.max(12 / scale, Math.min(rect.left / scale, availableWidth - width - 12 / scale)),
-        bottom: (window.innerHeight - rect.top) / scale + 8,
+        left: Math.max(12, Math.min(rect.left, availableWidth - width - 12)),
+        bottom: window.innerHeight - rect.top + 8,
       });
     }
     setOpen(true);

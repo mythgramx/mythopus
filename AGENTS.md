@@ -2729,11 +2729,6 @@ Multi-agent, Board · Automations · Artifacts, Slides, Design · Channels · Co
 and Settings. Do not add a new destination outside a group.
 The workspace and model pickers are centered overlays (`.picker-overlay` / `.picker-shell`).
 
-`--ui-scale` scales the whole `.app` with CSS `zoom`: `1` below 1280px, then `1.08` / `1.14` / `1.18`
-at 1280 / 1600 / 1920, and `1.3` at 2560. Keep `.app` at `width/height: 100%` — `zoom` already divides
-the computed box, so do not divide percentages again or the app leaves a blank strip. Fixed overlays
-live inside `.app`, so they scale and remain centered with the rest of the UI.
-
 ---
 
 ## 9. Data reference

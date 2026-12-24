@@ -173,10 +173,6 @@ export function AppSelect({
         setOpen(false);
         return;
       }
-      const rootScale = Number.parseFloat(
-        getComputedStyle(document.documentElement).getPropertyValue("--ui-scale"),
-      );
-      const scale = Number.isFinite(rootScale) && rootScale > 0 ? rootScale : 1;
       const margin = 12;
       const gap = 6;
       const maxWidth = Math.max(160, window.innerWidth - margin * 2);
@@ -186,24 +182,11 @@ export function AppSelect({
       const down = below >= 180 || below >= above;
       const maxHeight = Math.min(320, Math.max(120, down ? below : above));
       const left = Math.min(Math.max(rect.left, margin), window.innerWidth - width - margin);
-      // The menu lives outside .app, so undo the app zoom for position values and re-apply it with zoom.
       setPlacement(down ? "down" : "up");
       setMenuStyle(
         down
-          ? {
-              zoom: scale,
-              left: left / scale,
-              width: width / scale,
-              maxHeight: maxHeight / scale,
-              top: (rect.bottom + gap) / scale,
-            }
-          : {
-              zoom: scale,
-              left: left / scale,
-              width: width / scale,
-              maxHeight: maxHeight / scale,
-              bottom: (window.innerHeight - rect.top + gap) / scale,
-            },
+          ? { left, width, maxHeight, top: rect.bottom + gap }
+          : { left, width, maxHeight, bottom: window.innerHeight - rect.top + gap },
       );
     };
     update();
