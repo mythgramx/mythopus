@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Bot } from "lucide-react";
+import { Archive, Bot, Moon, Sun } from "lucide-react";
 import { api } from "../lib/api.ts";
+import { useTheme } from "../lib/theme.ts";
 import { isMobileInput } from "../lib/device.ts";
 import { clearDraft, homeDraftKey, usePersistentDraft } from "../lib/drafts.ts";
 import type {
@@ -27,6 +28,7 @@ interface Props {
 
 export function Home({ settings, sidebarOpen, onOpenSettings, refreshSessions, refreshSettings }: Props) {
   const navigate = useNavigate();
+  const { theme, toggle: toggleTheme } = useTheme();
   const mobileInput = useRef(isMobileInput()).current;
   const draftKey = homeDraftKey(settings?.profileId);
   const [text, setText] = usePersistentDraft(draftKey);
@@ -124,6 +126,20 @@ export function Home({ settings, sidebarOpen, onOpenSettings, refreshSessions, r
           <VersionBadge />
         </div>
       )}
+
+      <div className="home-actions">
+        <button className="home-action" onClick={() => navigate("/archive")} title="Archive" aria-label="Archive">
+          <Archive size={17} />
+        </button>
+        <button
+          className="home-action"
+          onClick={toggleTheme}
+          title={theme === "dark" ? "Switch to the light theme" : "Switch to the dark theme"}
+          aria-label={theme === "dark" ? "Switch to the light theme" : "Switch to the dark theme"}
+        >
+          {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
+        </button>
+      </div>
 
       <div className="home-inner">
         <div className="hero">

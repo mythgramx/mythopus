@@ -27,6 +27,7 @@ import {
   Brain,
   Cable,
   Check,
+  ChevronLeft,
   ChevronRight,
   Database,
   ExternalLink,
@@ -774,6 +775,24 @@ export function SettingsPage({ onChanged }: Props) {
     const requested = searchParams.get("tab");
     return SETTINGS_TABS.includes(requested as SettingsTab) ? (requested as SettingsTab) : "models";
   });
+  // The settings menu collapses to an icon rail; the choice survives a reload.
+  const [navCollapsed, setNavCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("mythopus.settings.nav.collapsed") === "1";
+    } catch {
+      return false;
+    }
+  });
+  // Every category starts collapsed, exactly like the main sidebar.
+  const [openSettingsCategory, setOpenSettingsCategory] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("mythopus.settings.nav.collapsed", navCollapsed ? "1" : "0");
+    } catch {
+      // Private mode: keep the in-memory state only.
+    }
+  }, [navCollapsed]);
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState({ name: "", baseUrl: "", apiKey: "" });
@@ -1435,9 +1454,17 @@ export function SettingsPage({ onChanged }: Props) {
     setTimeout(() => setAcpCopied(null), 2000);
   };
 
-  const settingsNavGroups: { key: string; items: SettingsNavItem[] }[] = [
+  // Four collapsible categories cover every settings tab. The rail shows one icon per category.
+  const settingsNavCategories: {
+    key: string;
+    label: string;
+    icon: ReactNode;
+    items: SettingsNavItem[];
+  }[] = [
     {
-      key: "model",
+      key: "assistant",
+      label: "Assistant",
+      icon: <Layers size={17} />,
       items: [
         { id: "models", label: "Models", icon: <Layers size={17} />, count: providers.length },
         { id: "modes", label: "Modes", icon: <Sparkles size={17} /> },
@@ -1447,25 +1474,19 @@ export function SettingsPage({ onChanged }: Props) {
     },
     {
       key: "context",
+      label: "Context",
+      icon: <Gauge size={17} />,
       items: [
         { id: "context", label: "Context", icon: <Gauge size={17} /> },
         { id: "memory", label: "Memory", icon: <Brain size={17} /> },
       ],
     },
     {
-      key: "reliability",
-      items: [
-        { id: "retries", label: "Retries", icon: <RotateCcw size={17} /> },
-        { id: "failover", label: "Failover", icon: <ArrowLeftRight size={17} /> },
-      ],
-    },
-    {
-      key: "search",
-      items: [{ id: "search", label: "Search", icon: <Search size={17} /> }],
-    },
-    {
       key: "integrations",
+      label: "Integrations",
+      icon: <Plug size={17} />,
       items: [
+        { id: "search", label: "Search", icon: <Search size={17} /> },
         {
           id: "connectors",
           label: "Connectors",
@@ -1475,23 +1496,21 @@ export function SettingsPage({ onChanged }: Props) {
         { id: "mcp", label: "MCP", icon: <McpIcon size={19} />, count: mcpData?.counts.connected },
         { id: "acp", label: "ACP", icon: <Cable size={17} /> },
         { id: "acp-agents", label: "ACP agents", icon: <Bot size={17} /> },
+        { id: "voice", label: "Voice", icon: <Volume2 size={17} /> },
       ],
     },
     {
-      key: "voice",
-      items: [{ id: "voice", label: "Voice", icon: <Volume2 size={17} /> }],
-    },
-    {
-      key: "data",
+      key: "system",
+      label: "System",
+      icon: <HardDrive size={17} />,
       items: [
+        { id: "retries", label: "Retries", icon: <RotateCcw size={17} /> },
+        { id: "failover", label: "Failover", icon: <ArrowLeftRight size={17} /> },
         { id: "storage", label: "Storage", icon: <HardDrive size={17} /> },
         { id: "backup", label: "Backup", icon: <ArchiveRestore size={17} /> },
         { id: "data", label: "Data", icon: <Database size={17} /> },
+        { id: "about", label: "About", icon: <Info size={17} /> },
       ],
-    },
-    {
-      key: "about",
-      items: [{ id: "about", label: "About", icon: <Info size={17} /> }],
     },
   ];
 
@@ -1508,29 +1527,96 @@ export function SettingsPage({ onChanged }: Props) {
         </div>
       </header>
 
-      <div className="settings-layout">
+      <div className={`settings-layout${navCollapsed ? " nav-collapsed" : ""}`}>
         <nav className="settings-nav" aria-label="Settings sections">
-          {settingsNavGroups.map((group, index) => (
-            <div className="settings-nav-group" key={group.key}>
-              {index > 0 && <span className="settings-nav-divider" aria-hidden="true" />}
-              {group.items.map((item) => (
-                <button
-                  key={item.id}
-                  className={`settings-nav-item${tab === item.id ? " active" : ""}`}
-                  onClick={() => setTab(item.id)}
-                  aria-current={tab === item.id ? "page" : undefined}
-                >
-                  {item.icon}
-                  <span>{item.label}</span>
-                  {item.count !== undefined ? <span className="settings-nav-count">{item.count}</span> : null}
-                </button>
-              ))}
+          {navCollapsed ? (
+            <div className="settings-rail">
+              {settingsNavCategories.map((category) => {
+                const active = category.items.some((item) => item.id === tab);
+                return (
+                  <button
+                    key={category.key}
+                    className={`settings-rail-btn${active ? " active" : ""}`}
+                    title={category.label}
+                    aria-label={`${category.label} — open category`}
+                    onClick={() => {
+                      setOpenSettingsCategory(category.key);
+                      setNavCollapsed(false);
+                    }}
+                  >
+                    {category.icon}
+                  </button>
+                );
+              })}
+              <div className="settings-rail-spacer" />
+              <button
+                className="settings-rail-btn"
+                title="Expand settings menu"
+                aria-label="Expand settings menu"
+                onClick={() => setNavCollapsed(false)}
+              >
+                <ChevronRight size={17} />
+              </button>
             </div>
-          ))}
-          <div className="settings-nav-foot">
-            <VersionBadge />
-            <span>{providers.length} providers</span>
-          </div>
+          ) : (
+            <>
+              <div className="settings-nav-head">
+                <span>Sections</span>
+                <button
+                  className="settings-nav-collapse"
+                  title="Collapse settings menu"
+                  aria-label="Collapse settings menu"
+                  onClick={() => setNavCollapsed(true)}
+                >
+                  <ChevronLeft size={16} />
+                </button>
+              </div>
+              <div className="settings-nav-scroll">
+                {settingsNavCategories.map((category) => {
+                  const isOpen = openSettingsCategory === category.key;
+                  const active = category.items.some((item) => item.id === tab);
+                  return (
+                    <div className="settings-nav-group" key={category.key}>
+                      <button
+                        className={`settings-nav-category${active ? " has-active" : ""}`}
+                        onClick={() => setOpenSettingsCategory(isOpen ? null : category.key)}
+                        aria-expanded={isOpen}
+                        aria-controls={`settings-category-${category.key}`}
+                      >
+                        {category.icon}
+                        <span className="settings-nav-category-label">{category.label}</span>
+                        <ChevronRight
+                          size={15}
+                          className={`settings-nav-chevron${isOpen ? " open" : ""}`}
+                          aria-hidden="true"
+                        />
+                      </button>
+                      {isOpen && (
+                        <div className="settings-nav-items" id={`settings-category-${category.key}`}>
+                          {category.items.map((item) => (
+                            <button
+                              key={item.id}
+                              className={`settings-nav-item${tab === item.id ? " active" : ""}`}
+                              onClick={() => setTab(item.id)}
+                              aria-current={tab === item.id ? "page" : undefined}
+                            >
+                              {item.icon}
+                              <span>{item.label}</span>
+                              {item.count !== undefined ? <span className="settings-nav-count">{item.count}</span> : null}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="settings-nav-foot">
+                <VersionBadge />
+                <span>{providers.length} providers</span>
+              </div>
+            </>
+          )}
         </nav>
 
         <main className="settings-main">

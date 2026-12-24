@@ -34,34 +34,55 @@
   .topbar-title {
     max-width: 38vw;
   }
-  .settings-layout {
+  .settings-layout,
+  .settings-layout.nav-collapsed {
     grid-template-columns: 1fr;
   }
   .settings-nav {
     flex-direction: row;
-    align-items: center;
-    gap: 4px;
+    align-items: flex-start;
+    gap: 6px;
     padding: 8px 12px;
     border-right: 0;
     border-bottom: 1px solid var(--line);
     overflow-x: auto;
   }
-  .settings-nav-foot {
+  .settings-nav-head,
+  .settings-nav-foot,
+  .settings-nav-divider {
     display: none;
   }
-  .settings-nav-group {
+  .settings-nav-scroll {
     flex-direction: row;
-    align-items: center;
-    gap: 4px;
+    align-items: flex-start;
+    gap: 6px;
+    overflow: visible;
   }
-  .settings-nav-divider {
-    width: 1px;
-    height: 18px;
-    margin: 0 4px;
+  .settings-nav-group {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+  }
+  .settings-nav-category {
+    width: auto;
+    height: 30px;
+    padding: 0 10px;
+  }
+  .settings-nav-items {
+    margin: 2px 0 0;
+    padding-left: 0;
+    border-left: 0;
   }
   .settings-nav-item {
     flex: none;
-    height: 32px;
+    height: 30px;
+  }
+  .settings-rail {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    height: auto;
   }
   .settings-main {
     padding: 20px 16px 40px;

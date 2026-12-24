@@ -4,7 +4,12 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 210px minmax(0, 1fr);
+  grid-template-columns: 232px minmax(0, 1fr);
+  transition: grid-template-columns 0.18s ease;
+}
+
+.settings-layout.nav-collapsed {
+  grid-template-columns: 60px minmax(0, 1fr);
 }
 
 .settings-nav {
@@ -14,7 +19,151 @@
   padding: 16px 12px;
   border-right: 1px solid var(--line);
   background: var(--surface-2);
+  min-height: 0;
+  overflow: hidden;
+}
+
+.settings-nav-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 4px 8px;
+}
+
+.settings-nav-head > span {
+  font-size: 12px;
+  color: var(--faint);
+}
+
+.settings-nav-collapse {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  color: var(--muted);
+  transition: background 0.12s, color 0.12s;
+}
+
+.settings-nav-collapse:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+
+.settings-nav-collapse:focus-visible,
+.settings-rail-btn:focus-visible,
+.settings-nav-category:focus-visible {
+  outline: 1px solid var(--line-strong);
+  outline-offset: 1px;
+}
+
+.settings-nav-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+/* Category dropdown: header row, rotating chevron and the indented tab list. */
+.settings-nav-category {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 9px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  transition: background 0.12s, color 0.12s;
+}
+
+.settings-nav-category:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+
+.settings-nav-category.has-active,
+.settings-nav-category[aria-expanded="true"] {
+  color: var(--fg);
+}
+
+.settings-nav-category[aria-expanded="true"] {
+  background: var(--hover);
+}
+
+.settings-nav-category > svg:first-child {
+  flex: none;
+}
+
+.settings-nav-category-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-nav-chevron {
+  flex: none;
+  margin-left: auto;
+  color: var(--faint);
+  transition: transform 0.16s ease;
+}
+
+.settings-nav-chevron.open {
+  transform: rotate(90deg);
+}
+
+.settings-nav-items {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 2px 0 4px 18px;
+  padding-left: 8px;
+  border-left: 1px solid var(--line);
+}
+
+/* Collapsed menu: icon rail, one button per category plus an expand control. */
+.settings-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+}
+
+.settings-rail-spacer {
+  flex: 1;
+}
+
+.settings-rail-btn {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 9px;
+  color: var(--muted);
+  transition: background 0.12s, color 0.12s;
+}
+
+.settings-rail-btn:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+
+.settings-rail-btn.active {
+  background: var(--active);
+  color: var(--fg);
 }
 
 .settings-nav-group {
@@ -61,6 +210,13 @@
 
 .settings-nav-item.active svg {
   opacity: 1;
+}
+
+.settings-nav-item > span:not(.settings-nav-count) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .settings-nav-count {
