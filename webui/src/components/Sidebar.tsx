@@ -8,8 +8,7 @@ import { useResizable, SIDEBAR_WIDTH_DEFAULTS, SIDEBAR_WIDTH_KEYS } from "../lib
 import { ChatMenu } from "./ChatMenu.tsx";
 import { ProfileDialog } from "./ProfileDialog.tsx";
 import { ProfileMenu } from "./ProfileMenu.tsx";
-import { Archive, BookOpen, Bot, Boxes, Brain, CalendarClock, Ellipsis, MessageSquare, MessagesSquare, Moon, Palette, PanelLeft, Pin, Plug, Plus, Presentation, Settings, Sparkles, SquareKanban, Sun, UserRound, Users, X } from "lucide-react";
-import { useTheme } from "../lib/theme.ts";
+import { BookOpen, Bot, Boxes, Brain, CalendarClock, ChevronRight, Ellipsis, MessageSquare, MessagesSquare, Palette, PanelLeft, Pin, Plug, Plus, Presentation, Settings, Sparkles, SquareKanban, UserRound, Users, X } from "lucide-react";
 import { McpIcon } from "./McpIcon.tsx";
 import { Logo } from "./Logo.tsx";
 
@@ -34,8 +33,10 @@ interface NavItem {
   onClick: () => void;
 }
 
-interface NavGroup {
+interface NavCategory {
   key: string;
+  label: string;
+  icon: (size: number) => ReactNode;
   items: NavItem[];
 }
 
@@ -54,11 +55,12 @@ export function Sidebar({ sessions, settings, profiles, activeProfile, refreshPr
   const location = useLocation();
   const setOpen = onOpenChange;
   const { restart, overlay } = useProfileRestart();
-  const { theme, toggle: toggleTheme } = useTheme();
   const [createOpen, setCreateOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<SessionSummary | null>(null);
   const [chatMenu, setChatMenu] = useState<{ session: SessionSummary; top: number; left: number } | null>(null);
+  // Every category starts collapsed; clicking a category header (or its rail icon) opens one.
+  const [openCategory, setOpenCategory] = useState<string | null>(null);
   const [, setNow] = useState(Date.now());
   const { width: railWidth, custom: railCustom, resizing, handleProps: resizeHandleProps } = useResizable({
     storageKey: SIDEBAR_WIDTH_KEYS.global,
@@ -183,12 +185,6 @@ export function Sidebar({ sessions, settings, profiles, activeProfile, refreshPr
     void restart(profile).catch(() => {});
   };
 
-  const openArchive = () => {
-    setOpen(false);
-    setChatMenu(null);
-    navigate("/archive");
-  };
-
   const openMemory = () => {
     setOpen(false);
     setChatMenu(null);
@@ -273,9 +269,13 @@ export function Sidebar({ sessions, settings, profiles, activeProfile, refreshPr
     navigate("/mcp");
   };
 
-  const navGroups: NavGroup[] = [
+  // The rail shows one icon per category; the expanded sidebar turns each category into a
+  // collapsible dropdown. Four categories cover every destination above the footer utilities.
+  const navCategories: NavCategory[] = [
     {
       key: "context",
+      label: "Context",
+      icon: (size) => <Brain size={size} />,
       items: [
         { path: "/memory", label: "Memory", icon: (size) => <Brain size={size} />, onClick: openMemory },
         { path: "/knowledge", label: "Knowledge", icon: (size) => <BookOpen size={size} />, onClick: openKnowledge },
@@ -284,6 +284,8 @@ export function Sidebar({ sessions, settings, profiles, activeProfile, refreshPr
     },
     {
       key: "agents",
+      label: "Agents",
+      icon: (size) => <Users size={size} />,
       items: [
         {
           path: "/custom-agents",
@@ -293,30 +295,29 @@ export function Sidebar({ sessions, settings, profiles, activeProfile, refreshPr
         },
         { path: "/sub-agents", label: "Sub-agents", icon: (size) => <Bot size={size} />, onClick: openSubAgents },
         { path: "/multi-agent", label: "Multi-agent", icon: (size) => <Users size={size} />, onClick: openMultiAgent },
-        { path: "/kanban", label: "Board", icon: (size) => <SquareKanban size={size} />, onClick: openKanban },
       ],
     },
     {
-      key: "automations",
+      key: "workspace",
+      label: "Workspace",
+      icon: (size) => <Boxes size={size} />,
       items: [
+        { path: "/kanban", label: "Board", icon: (size) => <SquareKanban size={size} />, onClick: openKanban },
         {
           path: "/automations",
           label: "Automations",
           icon: (size) => <CalendarClock size={size} />,
           onClick: openAutomations,
         },
-      ],
-    },
-    {
-      key: "assets",
-      items: [
         { path: "/artifacts", label: "Artifacts", icon: (size) => <Boxes size={size} />, onClick: openArtifacts },
         { path: "/slides", label: "Slides", icon: (size) => <Presentation size={size} />, onClick: openSlides },
         { path: "/designs", label: "Design", icon: (size) => <Palette size={size} />, onClick: openDesigns },
       ],
     },
     {
-      key: "channels",
+      key: "integrations",
+      label: "Integrations",
+      icon: (size) => <Plug size={size} />,
       items: [
         {
           path: "/channels",
@@ -324,11 +325,6 @@ export function Sidebar({ sessions, settings, profiles, activeProfile, refreshPr
           icon: (size) => <MessagesSquare size={size} />,
           onClick: openChannels,
         },
-      ],
-    },
-    {
-      key: "integrations",
-      items: [
         { path: "/connectors", label: "Connectors", icon: (size) => <Plug size={size} />, onClick: openConnectors },
         { path: "/mcp", label: "MCP", icon: (size) => <McpIcon size={size + 3} />, onClick: openMcp },
       ],
@@ -413,44 +409,33 @@ export function Sidebar({ sessions, settings, profiles, activeProfile, refreshPr
           <Plus size={19} />
         </button>
 
-        {navGroups.map((group, index) => (
-          <div className="rail-group" key={group.key}>
-            {index > 0 && <span className="rail-divider" aria-hidden="true" />}
-            {group.items.map((item) => (
+        <div className="rail-group" role="group" aria-label="Workspace categories">
+          {navCategories.map((category) => {
+            const active = category.items.some((item) => location.pathname === item.path);
+            return (
               <button
-                key={item.path}
-                className={`rail-btn${location.pathname === item.path ? " active" : ""}`}
-                data-label={item.label}
-                aria-label={item.label}
-                aria-current={location.pathname === item.path ? "page" : undefined}
-                onClick={item.onClick}
+                key={category.key}
+                className={`rail-btn${active ? " active" : ""}`}
+                data-label={category.label}
+                aria-label={`${category.label} — open category`}
+                aria-expanded={open && openCategory === category.key}
+                onClick={() => {
+                  // A rail icon opens the category it represents, so the sidebar never lands
+                  // on an expanded panel with every dropdown still closed.
+                  setOpenCategory(category.key);
+                  setOpen(true);
+                }}
               >
-                {item.icon(19)}
+                {category.icon(19)}
               </button>
-            ))}
-          </div>
-        ))}
+            );
+          })}
+        </div>
 
         <div className="rail-spacer" />
 
         <button className="rail-btn" data-label="Open sidebar" aria-label="Open sidebar" onClick={() => setOpen(true)}>
           <PanelLeft size={19} />
-        </button>
-        <button
-          className="rail-btn"
-          data-label={theme === "dark" ? "Light theme" : "Dark theme"}
-          aria-label={theme === "dark" ? "Switch to the light theme" : "Switch to the dark theme"}
-          onClick={toggleTheme}
-        >
-          {theme === "dark" ? <Sun size={19} /> : <Moon size={19} />}
-        </button>
-        <button
-          className={`rail-btn${location.pathname === "/archive" ? " active" : ""}`}
-          data-label="Archive"
-          aria-label="Archive"
-          onClick={openArchive}
-        >
-          <Archive size={19} />
         </button>
         <button
           className={`rail-btn${location.pathname === "/settings" ? " active" : ""}`}
@@ -489,21 +474,42 @@ export function Sidebar({ sessions, settings, profiles, activeProfile, refreshPr
         </button>
 
         <nav className="sidebar-nav" aria-label="Workspace">
-          {navGroups.map((group, index) => (
-            <div className="sidebar-nav-group" key={group.key}>
-              {index > 0 && <span className="sidebar-nav-divider" aria-hidden="true" />}
-              {group.items.map((item) => (
+          {navCategories.map((category) => {
+            const isOpen = openCategory === category.key;
+            const active = category.items.some((item) => location.pathname === item.path);
+            return (
+              <div className={`sidebar-nav-group${isOpen ? " open" : ""}`} key={category.key}>
                 <button
-                  key={item.path}
-                  className={`sidebar-action${location.pathname === item.path ? " active" : ""}`}
-                  onClick={item.onClick}
-                  aria-current={location.pathname === item.path ? "page" : undefined}
+                  className={`sidebar-action sidebar-category${active ? " has-active" : ""}`}
+                  onClick={() => setOpenCategory(isOpen ? null : category.key)}
+                  aria-expanded={isOpen}
+                  aria-controls={`sidebar-category-${category.key}`}
                 >
-                  {item.icon(19)} {item.label}
+                  {category.icon(19)}
+                  <span className="sidebar-category-label">{category.label}</span>
+                  <ChevronRight
+                    size={15}
+                    className={`sidebar-category-chevron${isOpen ? " open" : ""}`}
+                    aria-hidden="true"
+                  />
                 </button>
-              ))}
-            </div>
-          ))}
+                {isOpen && (
+                  <div className="sidebar-category-items" id={`sidebar-category-${category.key}`}>
+                    {category.items.map((item) => (
+                      <button
+                        key={item.path}
+                        className={`sidebar-action sidebar-subaction${location.pathname === item.path ? " active" : ""}`}
+                        onClick={item.onClick}
+                        aria-current={location.pathname === item.path ? "page" : undefined}
+                      >
+                        {item.icon(17)} {item.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </nav>
 
         <div className="sidebar-section-row">
@@ -530,13 +536,6 @@ export function Sidebar({ sessions, settings, profiles, activeProfile, refreshPr
         <div className="sidebar-footer">
           <button className="sidebar-action" onClick={() => setOpen(false)}>
             <PanelLeft size={19} /> Collapse sidebar
-          </button>
-          <button className="sidebar-action" onClick={toggleTheme}>
-            {theme === "dark" ? <Sun size={19} /> : <Moon size={19} />}{" "}
-            {theme === "dark" ? "Light theme" : "Dark theme"}
-          </button>
-          <button className={`sidebar-action${location.pathname === "/archive" ? " active" : ""}`} onClick={openArchive}>
-            <Archive size={19} /> Archive
           </button>
           <button className={`sidebar-action${location.pathname === "/settings" ? " active" : ""}`} onClick={openSettings}>
             <Settings size={19} /> Settings

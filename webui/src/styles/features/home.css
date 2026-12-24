@@ -27,6 +27,37 @@
   user-select: none;
 }
 
+/* Archive and theme controls live in the Home page's top-right corner. */
+.home-actions {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  z-index: 2;
+}
+
+.home-action {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--muted);
+  transition: background 0.12s, color 0.12s;
+}
+
+.home-action:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+
+.home-action:focus-visible {
+  outline: 1px solid var(--line-strong);
+  outline-offset: 1px;
+}
+
 .home-inner {
   width: 100%;
   max-width: 720px;
