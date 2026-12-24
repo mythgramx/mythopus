@@ -316,7 +316,7 @@
   background: var(--surface-2);
   border: 1px solid var(--line-strong);
   border-radius: 14px;
-  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.8);
+  box-shadow: var(--shadow-xl);
 }
 
 .model-picker-head {

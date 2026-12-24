@@ -8,7 +8,7 @@
   padding: 0;
   border: 0;
   border-bottom: 1px solid var(--line);
-  background: #0a0a0a;
+  background: var(--surface-2);
   overflow: hidden;
 }
 
@@ -42,9 +42,9 @@
   align-items: center;
   gap: 6px;
   padding: 5px 9px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid var(--line-strong);
   border-radius: 7px;
-  background: rgba(0, 0, 0, 0.72);
+  background: var(--scrim);
   color: #fff;
   font-size: 11px;
   opacity: 0;
@@ -98,7 +98,7 @@
   width: 100%;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: #0a0a0a;
+  background: var(--surface-2);
   overflow: hidden;
 }
 

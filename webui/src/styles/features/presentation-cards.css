@@ -80,7 +80,7 @@
 }
 
 .slide-card-open:hover {
-  border-color: #3a3a3a;
+  border-color: var(--line-strong);
   background: var(--hover);
 }
 
@@ -91,7 +91,7 @@
     z-index: 30;
     width: min(94vw, 340px);
     max-width: 94vw;
-    box-shadow: -24px 0 60px rgba(0, 0, 0, 0.7);
+    box-shadow: var(--shadow-lg);
   }
 
   .side-panel.full,

@@ -5,7 +5,7 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  background: #000;
+  background: var(--term-bg);
 }
 
 .terminal-toolbar {
@@ -89,7 +89,7 @@
   min-height: 0;
   padding: 8px 4px 6px 10px;
   overflow: hidden;
-  background: #000;
+  background: var(--term-bg);
 }
 
 .terminal-host .xterm {
@@ -106,7 +106,7 @@
 }
 
 .terminal-host .xterm-viewport::-webkit-scrollbar-thumb {
-  background: #2a2a2a;
+  background: var(--line-strong);
   border-radius: 8px;
 }
 

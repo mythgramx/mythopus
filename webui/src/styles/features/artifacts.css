@@ -197,7 +197,7 @@
 .asset-preview-body {
   position: relative;
   min-height: 0;
-  background: #050505;
+  background: var(--surface-3);
 }
 
 .asset-preview.full {
@@ -254,7 +254,7 @@
   border: 1px solid var(--line);
   border-radius: 10px;
   overflow: hidden;
-  background: #0a0a0a;
+  background: var(--surface-2);
 }
 
 .artifact-slide-view {
@@ -444,7 +444,7 @@
   border: 1px solid var(--line-strong);
   border-radius: 7px;
   background: rgba(10, 10, 10, 0.82);
-  color: var(--fg);
+  color: #fff;
   font-size: 10.5px;
   opacity: 0;
   transform: translateY(2px);
@@ -495,7 +495,7 @@
 }
 
 .asset-card-title:hover {
-  color: #fff;
+  color: var(--fg);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -560,7 +560,7 @@
   border: 1px solid var(--line-strong);
   border-radius: 14px;
   background: var(--surface-3);
-  box-shadow: 0 32px 120px rgba(0, 0, 0, 0.85);
+  box-shadow: var(--shadow-2xl);
 }
 
 .artifact-modal .asset-preview.full {

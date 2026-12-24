@@ -120,7 +120,7 @@
 .markdown-body code {
   font-family: var(--mono);
   font-size: 12.5px;
-  background: rgba(255, 255, 255, 0.07);
+  background: var(--hover);
   padding: 0.18em 0.38em;
   border-radius: 5px;
 }
@@ -203,7 +203,7 @@
   padding: 0;
   font-size: 12.5px;
   line-height: 1.6;
-  color: #d4d4d4;
+  color: var(--fg);
 }
 
 .markdown-body table {

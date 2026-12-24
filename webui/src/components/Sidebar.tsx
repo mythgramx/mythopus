@@ -8,7 +8,8 @@ import { useResizable, SIDEBAR_WIDTH_DEFAULTS, SIDEBAR_WIDTH_KEYS } from "../lib
 import { ChatMenu } from "./ChatMenu.tsx";
 import { ProfileDialog } from "./ProfileDialog.tsx";
 import { ProfileMenu } from "./ProfileMenu.tsx";
-import { Archive, BookOpen, Bot, Boxes, Brain, CalendarClock, Ellipsis, MessageSquare, MessagesSquare, Palette, PanelLeft, Pin, Plug, Plus, Presentation, Settings, Sparkles, SquareKanban, UserRound, Users, X } from "lucide-react";
+import { Archive, BookOpen, Bot, Boxes, Brain, CalendarClock, Ellipsis, MessageSquare, MessagesSquare, Moon, Palette, PanelLeft, Pin, Plug, Plus, Presentation, Settings, Sparkles, SquareKanban, Sun, UserRound, Users, X } from "lucide-react";
+import { useTheme } from "../lib/theme.ts";
 import { McpIcon } from "./McpIcon.tsx";
 import { Logo } from "./Logo.tsx";
 
@@ -53,6 +54,7 @@ export function Sidebar({ sessions, settings, profiles, activeProfile, refreshPr
   const location = useLocation();
   const setOpen = onOpenChange;
   const { restart, overlay } = useProfileRestart();
+  const { theme, toggle: toggleTheme } = useTheme();
   const [createOpen, setCreateOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<SessionSummary | null>(null);
@@ -439,6 +441,14 @@ export function Sidebar({ sessions, settings, profiles, activeProfile, refreshPr
           <PanelLeft size={19} />
         </button>
         <button
+          className="rail-btn"
+          data-label={theme === "dark" ? "Light theme" : "Dark theme"}
+          aria-label={theme === "dark" ? "Switch to the light theme" : "Switch to the dark theme"}
+          onClick={toggleTheme}
+        >
+          {theme === "dark" ? <Sun size={19} /> : <Moon size={19} />}
+        </button>
+        <button
           className={`rail-btn${location.pathname === "/archive" ? " active" : ""}`}
           data-label="Archive"
           aria-label="Archive"
@@ -524,6 +534,10 @@ export function Sidebar({ sessions, settings, profiles, activeProfile, refreshPr
         <div className="sidebar-footer">
           <button className="sidebar-action" onClick={() => setOpen(false)}>
             <PanelLeft size={19} /> Collapse sidebar
+          </button>
+          <button className="sidebar-action" onClick={toggleTheme}>
+            {theme === "dark" ? <Sun size={19} /> : <Moon size={19} />}{" "}
+            {theme === "dark" ? "Light theme" : "Dark theme"}
           </button>
           <button className={`sidebar-action${location.pathname === "/archive" ? " active" : ""}`} onClick={openArchive}>
             <Archive size={19} /> Archive

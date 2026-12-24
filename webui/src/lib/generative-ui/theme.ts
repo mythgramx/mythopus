@@ -3,12 +3,23 @@ import type { Theme } from "@openuidev/intelligent-ui-library";
 const SANS = 'Geist, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif';
 const MONO = 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace';
 
+const FONTS = {
+  fontBody: SANS,
+  fontHeading: SANS,
+  fontLabel: SANS,
+  fontNumbers: SANS,
+  fontCode: MONO,
+  intelligentFont: SANS,
+  intelligentMono: MONO,
+};
+
 /**
- * Generated UI uses Mythopus's palette, not the library's: same black shell, same
- * #121212 surfaces, same hairlines. Charts keep the library palette, which reads well on
- * black and is the only place a generated answer may use colour freely.
+ * Generated UI uses Mythopus's palette, not the library's: same shell, same surfaces, same
+ * hairlines. Charts keep the library palette, which is the only place a generated answer may use
+ * colour freely. Both themes are full objects so switching never falls back to the library default.
  */
-export const generativeUiTheme: Theme = {
+export const generativeUiDarkTheme: Theme = {
+  ...FONTS,
   background: "transparent",
   foreground: "#ededed",
   popoverBackground: "#101010",
@@ -35,13 +46,6 @@ export const generativeUiTheme: Theme = {
   interactiveAccentDisabled: "#3a3a3a",
   chatUserResponseBg: "#121212",
   chatUserResponseText: "#ededed",
-  fontBody: SANS,
-  fontHeading: SANS,
-  fontLabel: SANS,
-  fontNumbers: SANS,
-  fontCode: MONO,
-  intelligentFont: SANS,
-  intelligentMono: MONO,
   intelligentCanvas: "transparent",
   intelligentSurface: "#121212",
   intelligentSurfaceStrong: "#161616",
@@ -75,4 +79,67 @@ export const generativeUiTheme: Theme = {
   intelligentPurpleSoft: "rgba(163, 113, 247, 0.14)",
   intelligentPink: "#db61a2",
   intelligentPinkSoft: "rgba(219, 97, 162, 0.14)",
+};
+
+export const generativeUiLightTheme: Theme = {
+  ...FONTS,
+  background: "transparent",
+  foreground: "#111111",
+  popoverBackground: "#ffffff",
+  elevatedLight: "#fbfbfb",
+  elevated: "#ffffff",
+  elevatedStrong: "#f7f7f7",
+  elevatedIntense: "#f0f0f0",
+  sunk: "#f4f4f4",
+  highlightSubtle: "#f6f6f6",
+  highlight: "#efefef",
+  highlightStrong: "#e7e7e7",
+  overlay: "rgba(20, 20, 20, 0.38)",
+  textNeutralPrimary: "#111111",
+  textNeutralSecondary: "#545454",
+  textNeutralTertiary: "#6f6f6f",
+  textNeutralLink: "#111111",
+  borderDefault: "#e5e5e5",
+  borderInteractive: "#d5d5d5",
+  borderInteractiveEmphasis: "#bcbcbc",
+  borderInteractiveSelected: "#a3a3a3",
+  interactiveAccentDefault: "#111111",
+  interactiveAccentHover: "#000000",
+  interactiveAccentPressed: "#2a2a2a",
+  interactiveAccentDisabled: "#d0d0d0",
+  chatUserResponseBg: "#ffffff",
+  chatUserResponseText: "#111111",
+  intelligentCanvas: "transparent",
+  intelligentSurface: "#ffffff",
+  intelligentSurfaceStrong: "#f7f7f7",
+  intelligentHover: "#f3f3f3",
+  intelligentPressed: "#ececec",
+  intelligentInk: "#111111",
+  intelligentInkHover: "#000000",
+  intelligentOnInk: "#ffffff",
+  intelligentMuted: "#545454",
+  intelligentFaint: "#6f6f6f",
+  intelligentBorder: "#e5e5e5",
+  intelligentBorderStrong: "#d5d5d5",
+  intelligentRangeTrack: "#e0e0e0",
+  intelligentRangeThumb: "#111111",
+  intelligentFocus: "#9a9a9a",
+  intelligentGlass: "rgba(17, 17, 17, 0.03)",
+  intelligentGlassHover: "rgba(17, 17, 17, 0.06)",
+  intelligentGlassRing: "rgba(17, 17, 17, 0.08)",
+  intelligentGlassRingHover: "rgba(17, 17, 17, 0.14)",
+  intelligentShadow: "0 18px 48px rgba(15, 15, 15, 0.12)",
+  intelligentShadowSm: "0 8px 20px rgba(15, 15, 15, 0.1)",
+  intelligentInfo: "#14539a",
+  intelligentInfoSoft: "rgba(20, 83, 154, 0.1)",
+  intelligentSuccess: "#0b6b3a",
+  intelligentSuccessSoft: "rgba(11, 107, 58, 0.1)",
+  intelligentWarning: "#6f4e08",
+  intelligentWarningSoft: "rgba(111, 78, 8, 0.1)",
+  intelligentDanger: "#a52a22",
+  intelligentDangerSoft: "rgba(165, 42, 34, 0.1)",
+  intelligentPurple: "#6b3fa0",
+  intelligentPurpleSoft: "rgba(107, 63, 160, 0.1)",
+  intelligentPink: "#a02a63",
+  intelligentPinkSoft: "rgba(160, 42, 99, 0.1)",
 };

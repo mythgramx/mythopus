@@ -53,7 +53,7 @@
 }
 
 .format-option.active {
-  border-color: #ededed;
+  border-color: var(--fg);
   background: var(--surface-2);
 }
 
@@ -80,7 +80,7 @@
 .asset-progress-bar {
   position: absolute;
   inset: 0 auto 0 0;
-  background: rgba(255, 255, 255, 0.14);
+  background: var(--active);
   transition: width 0.18s ease;
 }
 

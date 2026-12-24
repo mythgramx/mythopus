@@ -63,7 +63,7 @@
 }
 
 .subagent-tool-option input {
-  accent-color: #ededed;
+  accent-color: var(--fg);
 }
 
 .subagent-tool-name {

@@ -378,7 +378,7 @@ export function PromptBox({
               <span key={a.id} className="attachment" title={a.path}>
                 <Paperclip size={14} />
                 <span>{a.name}</span>
-                <span style={{ color: "#5c5c5c" }}>{formatBytes(a.size)}</span>
+                <span style={{ color: "var(--faint)" }}>{formatBytes(a.size)}</span>
                 <button onClick={() => setAttachments((prev) => prev.filter((x) => x.id !== a.id))} title="Remove">
                   ×
                 </button>

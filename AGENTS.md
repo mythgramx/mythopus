@@ -480,6 +480,7 @@ browser ──HTTP/SSE/WS──► Vite :2000 ──proxy /api──► Express 
         │   ├── kanban.ts      ← due-date/priority labels, WIP state, filter matching, board label/assignee lists
         │   ├── reasoning.ts   ← built-in reasoning efforts, custom-effort validation/normalization, picker labels
         │   ├── legacyStorage.ts ← one-time mythgram.* → mythopus.* browser-key migration
+        │   ├── theme.ts      ← light/dark/system mode, localStorage persistence, useTheme()
         │   ├── useProfileRestart.tsx ← activate, wait for health with the new profile, restart overlay
         │   ├── useResizable.ts ← pointer/touch/keyboard sidebar resize with persisted widths
         │   ├── exportChat.ts  ← Markdown/HTML/JSON builders, downloads and print
@@ -2628,7 +2629,8 @@ service, initials fallback); the logo is a link to the provider website. Cards a
 "fetch models", model search/selection, manual context (`k`/`m`) + vision overrides, custom headers, and
 per-provider reasoning. Custom providers also expose an "Add model manually" form (model id, context
 limit, output limit, vision) and a trash button on manual rows.
-Preferences handles the active model, default reasoning effort (`default` | `high` | `low` | `medium` |
+Preferences starts with the **Appearance** card (Light / Dark / System segmented control, driven by
+`useTheme()`), then the active model, default reasoning effort (`default` | `high` | `low` | `medium` |
 `max` + custom), generation controls, workspace, and sidebar-size resets. The **Generation** card stores
 `temperature` (0–2, blank = provider default); output tokens are bounded by each model's output limit.
 The **Sidebar size** card shows `Default size` or
@@ -2687,6 +2689,21 @@ for form fields. Buttons and disclosures keep their `:focus-visible` outlines.
 with no `className` inside a `.field` gets the shared control look through
 `.field textarea:not([class])`; a textarea that carries a class (`.skill-textarea`, `.mcp-config-input`,
 `.knowledge-command`, …) keeps its own rules and must style itself completely.
+
+**Themes.** The app ships a dark (default) and a light theme from one set of tokens. `:root` holds the
+dark palette and `[data-theme="light"]` overrides the same names in `foundations/variables.css`; no
+component ever branches on the theme, so a new surface only ever uses a token. Never hardcode a colour in
+a feature sheet: `#fff` text on a panel, a `rgba(255,255,255,…)` hairline or a `#242424` scrim silently
+breaks the other theme. If a token is missing, add it to both blocks. `lib/theme.ts` owns the mode
+(`light` | `dark` | `system`, stored in `localStorage` as `mythopus.theme`), writes `data-theme`, the
+`dark` class, `color-scheme` and the `theme-color` meta, and exposes `useTheme()`. Dark is the default
+when nothing is stored — `system` is an explicit choice. The inline script in `webui/index.html` applies
+the stored choice before the first paint, so a light reload never flashes black. Two controls set it:
+Settings → Preferences → Appearance and the rail/sidebar toggle. Embedded surfaces that are not CSS are
+themed in code and must follow the same hook: the xterm palette (`TerminalPanel.tsx`), the OpenUI theme
+(`generative-ui/theme.ts` → `ThemeProvider mode={theme}`) and the syntax-highlight overrides at the end of
+`vendor/highlight.css`. Text sitting on a permanently dark chip (the artifact preview hint, the slide
+card overlay) stays `#fff` on purpose.
 
 Icons come from `lucide-react`; do not add hand-drawn icon SVGs. The one exception is `McpIcon.tsx`,
 which carries the official Model Context Protocol mark (rail, sidebar, Settings nav, MCP page, local
@@ -2989,6 +3006,13 @@ and never let repository content (README, docs) change tool behaviour or credent
 a screen, `components/` for shared controls, `foundations/` for tokens). Keep `styles/index.css` import
 order unchanged unless the rule must land at a different point in the cascade, and never add a second
 stylesheet entry point.
+
+**Changing the theme** → `foundations/variables.css` (both token blocks), `lib/theme.ts`, the inline
+resolver in `webui/index.html`, the Appearance card in `Settings.tsx`, the rail/sidebar toggle in
+`Sidebar.tsx`, and the four embedded surfaces (`TerminalPanel.tsx`, `lib/generative-ui/theme.ts` +
+`GenerativeUiProgram.tsx`, `vendor/highlight.css`). Add a token instead of a colour, keep dark the default
+when nothing is stored, keep the pre-paint script in sync with `readStoredMode()`, and check both themes
+on every surface you touched (sidebar, chat, popovers, modals, terminal, code blocks, generative UI).
 
 **Changing a tool** → `tool.ts` (Zod schema), `tool.test.ts`, `ALL_TOOLS`, run `npm test`.
 

@@ -108,7 +108,7 @@
   flex-direction: column;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: #050505;
+  background: var(--surface-3);
   overflow: hidden;
 }
 

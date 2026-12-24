@@ -59,7 +59,7 @@
 }
 
 .prompt-workspace:focus-visible {
-  outline: 2px solid rgba(237, 237, 237, 0.4);
+  outline: 2px solid var(--faint);
   outline-offset: 2px;
 }
 
@@ -175,7 +175,7 @@
   border: 1px solid var(--line-strong);
   border-radius: 11px;
   background: var(--surface-2);
-  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.75);
+  box-shadow: var(--shadow-lg);
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -267,13 +267,13 @@
 }
 
 .voice-btn:focus-visible {
-  outline: 2px solid rgba(237, 237, 237, 0.4);
+  outline: 2px solid var(--faint);
   outline-offset: 2px;
 }
 
 .voice-btn.listening {
   background: rgba(248, 113, 113, 0.12);
-  color: #fca5a5;
+  color: var(--danger-text);
   animation: voice-listening 1.4s ease-out infinite;
 }
 
@@ -302,12 +302,12 @@
   border: 0;
   border-radius: 50%;
   background: var(--btn);
-  color: #000;
+  color: var(--btn-fg);
   transition: background 0.15s, color 0.15s, opacity 0.15s;
 }
 
 .send-btn:hover:not(:disabled) {
-  background: #fff;
+  background: var(--btn-hover);
 }
 
 .send-btn.stop {
@@ -324,7 +324,7 @@
 }
 
 .send-btn.stop:focus-visible {
-  outline-color: #f9a875;
+  outline-color: var(--warn-text);
 }
 
 .stop-pebble-turn {
@@ -484,8 +484,8 @@
 }
 
 .send-btn:disabled {
-  background: #242424;
-  color: #6b6b6b;
+  background: var(--line-strong);
+  color: var(--faint);
   cursor: not-allowed;
 }
 
@@ -626,3 +626,25 @@
   color: var(--fg);
 }
 
+
+/* The workspace name keeps its moving sheen, but light mode needs deeper ink to stay readable. */
+[data-theme="light"] .prompt-workspace-name {
+  background-image: linear-gradient(
+    100deg,
+    #7a4a2a 0%,
+    #8f3f5c 10%,
+    #6b3f8a 22%,
+    #3f4f8f 36%,
+    #6b3f8a 50%,
+    #8f3f5c 64%,
+    #7a4a2a 78%,
+    #8f3f5c 90%,
+    #7a4a2a 100%
+  );
+  filter: none;
+}
+
+/* A single hairline shadow separates the composer from the grey page in light mode. */
+[data-theme="light"] .prompt {
+  box-shadow: var(--shadow-sm);
+}
