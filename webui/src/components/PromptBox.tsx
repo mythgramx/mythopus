@@ -352,8 +352,6 @@ export function PromptBox({
           if (!(e.target as HTMLElement).closest(".add-menu-wrap")) setAddMenuOpen(false);
         }}
       >
-        {contextPalette && <PromptContextChips items={attachedContext} onRemove={palette.remove} />}
-
         {attachments.length > 0 && (
           <div className="attachments">
             {attachments.map((a) => (
@@ -369,27 +367,31 @@ export function PromptBox({
           </div>
         )}
 
-        <textarea
-          ref={textarea}
-          value={value}
-          placeholder={placeholder ?? "Give the agent a task…  Type / to attach context or @ to reference a file"}
-          onChange={(e) => {
-            onChange(e.target.value);
-            palette.detect(e.target.value, e.target.selectionStart);
-          }}
-          onKeyDown={(e) => {
-            if (palette.onKeyDown(e)) return;
-            if (e.key === "Enter" && !e.shiftKey && !mobileInput) {
-              e.preventDefault();
-              submit();
-            }
-          }}
-          onKeyUp={(e) => {
-            if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "Home" || e.key === "End") {
-              palette.detect(value, e.currentTarget.selectionStart);
-            }
-          }}
-        />
+        <div className="prompt-field" onClick={() => textarea.current?.focus()}>
+          {contextPalette && <PromptContextChips items={attachedContext} onRemove={palette.remove} />}
+
+          <textarea
+            ref={textarea}
+            value={value}
+            placeholder={placeholder ?? "Give the agent a task…  Type / to attach context or @ to reference a file"}
+            onChange={(e) => {
+              onChange(e.target.value);
+              palette.detect(e.target.value, e.target.selectionStart);
+            }}
+            onKeyDown={(e) => {
+              if (palette.onKeyDown(e)) return;
+              if (e.key === "Enter" && !e.shiftKey && !mobileInput) {
+                e.preventDefault();
+                submit();
+              }
+            }}
+            onKeyUp={(e) => {
+              if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "Home" || e.key === "End") {
+                palette.detect(value, e.currentTarget.selectionStart);
+              }
+            }}
+          />
+        </div>
 
         {palette.menu}
 

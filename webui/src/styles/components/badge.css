@@ -1,7 +1,9 @@
-/* Frosted accent pill: the product version badge and the composer's active-mode badge. */
+/* Frosted accent pill: the version badge, the active-mode badge and the `/` `@` tokens the user
+   types into the composer. */
 
 .version-badge,
-.mode-badge {
+.mode-badge,
+.pc-chip {
   display: inline-flex;
   align-items: center;
   height: 21px;
@@ -64,4 +66,16 @@
 
 .mode-badge:hover .mode-badge-x {
   opacity: 1;
+}
+
+/* `/` context and `@` file references sit inside the composer field, so they wear the same pill
+   flat: a token in the text flow must not cast the label's outer glow. */
+
+.pc-chip {
+  gap: 4px;
+  padding: 0 4px 0 7px;
+  border: 0;
+  font-family: inherit;
+  box-shadow: none;
+  transition: background 0.15s;
 }
