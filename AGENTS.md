@@ -1938,6 +1938,13 @@ stored in the event log so a refresh, a retry and an export keep it.
   Settings → **Custom instructions** (`InstructionsSettings.tsx`) lists, searches, creates, edits and
   deletes them. They are **not** injected automatically — they are attached with `/` (that is the
   difference from memory files, which are sent with the first request).
+* **Chips.** A selection is a `.pc-chip` pill inside the composer field (`PromptBox` wraps the chips and
+  the textarea in `.prompt-field`, a wrapping flex row). The tokens and the text share the first line —
+  chips first, then the caret — so an attachment reads as part of the prompt instead of a strip above it;
+  the textarea keeps its own column and wraps under. The pills share the accent-pill rule in
+  `components/badge.css` with the version and mode badges (accent tint, `--info-text` ink) but carry no
+  border and no shadow, so they read as typed tokens rather than controls. `.pc-chip-name` clips at
+  180px, `.pc-chip-kind` is the small kind suffix, and the `×` is the only control.
 * **UI.** `PromptContext.tsx` exports `usePromptContextPalette()` (trigger detection for `/` and `@`,
   searchable two-step menu, workspace file list, keyboard navigation, `selections` for the send),
   `PromptContextChips`, `PromptContextIcon` and
