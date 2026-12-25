@@ -7,51 +7,6 @@
   width: 100%;
 }
 
-.prompt-mode-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  align-self: flex-start;
-  max-width: 100%;
-  margin: 0 4px 8px;
-  padding: 3px 5px 3px 7px;
-  border: 1px solid var(--line-strong);
-  border-radius: 6px;
-  background: var(--surface-2);
-  color: var(--fg);
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 1.2;
-}
-
-.prompt-mode-tag svg {
-  flex: none;
-}
-
-.prompt-mode-tag span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.prompt-mode-tag button {
-  display: grid;
-  place-items: center;
-  width: 16px;
-  height: 16px;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--faint);
-  cursor: pointer;
-}
-
-.prompt-mode-tag button:hover {
-  background: var(--hover);
-  color: var(--fg);
-}
-
 .task-mode-chip {
   cursor: pointer;
 }

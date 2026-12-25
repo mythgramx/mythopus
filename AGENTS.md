@@ -1805,8 +1805,11 @@ user-created instruction set plus the custom agent that should run with it.
   button with its icon above the name (white, `--mode-name`), and the row scrolls horizontally when the
   modes outgrow the box. Mode icons are always drawn at full ink (`--mode-icon-ink`, white on dark, black
   on light — never dimmed with `opacity`), so the active mode is marked by a 2px bar under its name
-  instead. Selecting a mode shows a tag inside the box, activates its agent, and clearing
-  the tag releases the agent; a chat therefore only displays the active-mode tag. Settings → **Modes**
+  instead. Selecting a mode shows a `.mode-badge` pill in the composer's action row, immediately left of
+  the voice button, and activates its agent; the badge reuses the version pill from
+  `styles/components/badge.css` (same frosted accent tint and `--info-text` ink, which is `#9bd9fe` dark /
+  `#14539a` light), draws the mode glyph in that same ink and clears the mode when clicked. A chat
+  therefore shows only that badge, never the row. Settings → **Modes**
   (`ModesSettings.tsx`) creates, edits, deletes and pins modes, with `ModeIconPicker.tsx` offering the
   searchable full Lucide catalogue (`lucide-react/dynamic`, one lazy chunk per icon), SVG paste, an
   upload and the colour row — a selected **Default** (theme ink) pill plus eight preset dots;

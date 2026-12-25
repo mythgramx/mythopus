@@ -352,24 +352,6 @@ export function PromptBox({
           if (!(e.target as HTMLElement).closest(".add-menu-wrap")) setAddMenuOpen(false);
         }}
       >
-        {modeId && onModeSelect && (
-          <div className="prompt-mode-tag" title={selectedMode?.description || "Active mode"}>
-            <ModeIcon icon={selectedMode?.icon} color={selectedMode?.iconColor} size={13} />
-            <span>{selectedMode?.name ?? "Deleted mode"}</span>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onModeSelect(null);
-              }}
-              title="Clear mode"
-              aria-label="Clear mode"
-            >
-              <X size={11} />
-            </button>
-          </div>
-        )}
-
         {contextPalette && <PromptContextChips items={attachedContext} onRemove={palette.remove} />}
 
         {attachments.length > 0 && (
@@ -516,6 +498,22 @@ export function PromptBox({
               >
                 <ListPlus size={15} />
                 <span>Add to queue</span>
+              </button>
+            )}
+            {modeId && onModeSelect && (
+              <button
+                type="button"
+                className="mode-badge"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onModeSelect(null);
+                }}
+                title={`${selectedMode?.description || selectedMode?.name || "Mode"} — click to remove`}
+                aria-label={`Remove ${selectedMode?.name ?? "mode"} mode`}
+              >
+                <ModeIcon icon={selectedMode?.icon} color="var(--info-text)" size={13} />
+                <span>{selectedMode?.name ?? "Deleted mode"}</span>
+                <X className="mode-badge-x" size={11} />
               </button>
             )}
             <button

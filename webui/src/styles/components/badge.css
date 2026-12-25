@@ -1,6 +1,7 @@
-/* Version badge: a frosted pill tinted with the product accent. */
+/* Frosted accent pill: the product version badge and the composer's active-mode badge. */
 
-.version-badge {
+.version-badge,
+.mode-badge {
   display: inline-flex;
   align-items: center;
   height: 21px;
@@ -21,4 +22,42 @@
     0 4px 14px rgba(155, 217, 254, 0.16);
   backdrop-filter: blur(14px) saturate(160%);
   -webkit-backdrop-filter: blur(14px) saturate(160%);
+}
+
+/* The mode badge is a control: it shows the active mode and removes it when clicked. */
+
+.mode-badge {
+  gap: 5px;
+  max-width: 168px;
+  padding: 0 7px 0 6px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.mode-badge:hover {
+  border-color: rgba(155, 217, 254, 0.75);
+  background: rgba(155, 217, 254, 0.34);
+}
+
+.mode-badge:focus-visible {
+  outline: 1px solid rgba(155, 217, 254, 0.9);
+  outline-offset: 2px;
+}
+
+.mode-badge > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mode-badge-x {
+  flex: none;
+  opacity: 0.65;
+  transition: opacity 0.15s;
+}
+
+.mode-badge:hover .mode-badge-x {
+  opacity: 1;
 }
