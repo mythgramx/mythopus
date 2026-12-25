@@ -291,7 +291,8 @@ browser ──HTTP/SSE/WS──► Vite :2000 ──proxy /api──► Express 
 │   ├── failover/failover.test.ts ← normalize, round-trip, combo order, quarantine skip and cooldown expiry
 │   ├── modes/
 │   │   ├── types.ts           ← ModeRecord / ModeView (instructions + custom agent + pinned)
-│   │   ├── store.ts           ← modes.json CRUD, one pinned mode, custom-agent validation
+│   │   ├── store.ts           ← modes.json CRUD, one pinned mode, custom-agent + icon validation
+│   │   ├── icon.ts            ← mode icon spec (lucide:/svg:/img:), SVG safety, icon colour rules
 │   │   ├── prompt.ts          ← modeContextText(): the instructions injected when a mode activates
 │   │   └── modes.test.ts      ← CRUD, pinning, agent validation, session activation, replay
 │   ├── instructions/index.ts  ← custom-instructions registry (.mythopus/instructions/instructions.json) + CRUD
@@ -422,7 +423,9 @@ browser ──HTTP/SSE/WS──► Vite :2000 ──proxy /api──► Express 
         │   ├── AppSelect.tsx  ← application dropdown (portal listbox, keyboard) used instead of native `<select>`
         │   ├── Messages.tsx   ← turn-grouped messages, Mythopus brand, Working indicator, inline tool rows, turn actions, search focus
         │   ├── RetryStatus.tsx ← live retry card, per-turn retry history and the composer status strip
-        │   ├── ModesSettings.tsx ← Settings → Modes: create/edit/delete/pin a mode and choose its agent
+        │   ├── ModesSettings.tsx ← Settings → Modes: create/edit/delete/pin a mode, choose its agent and icon
+        │   ├── ModeIcon.tsx   ← renders one mode icon (lucide lazy chunk, sanitized SVG, uploaded image)
+        │   ├── ModeIconPicker.tsx ← icon editor: searchable Lucide catalogue, SVG paste, upload, colour picker
         │   ├── SpeechCard.tsx ← generated-voice player: play/pause, seek, download, voice + clip metadata
         │   ├── VoiceSettings.tsx ← Settings → Voice: install, voices, catalogue download, delivery sliders, test
         │   ├── ContextDashboard.tsx ← context icon + mini dashboard: usage ring, tokens, model/provider/workspace, conversation counts
@@ -477,6 +480,7 @@ browser ──HTTP/SSE/WS──► Vite :2000 ──proxy /api──► Express 
         │   ├── device.ts      ← coarse-pointer / mobile user-agent detection for input behavior
         │   ├── drafts.ts      ← localStorage-backed Home/chat prompt drafts, scoped per profile
         │   ├── limits.ts      ← `128k` / `1m` / `200000` token-limit parsing shared by Settings and the model picker
+        │   ├── modeIcon.ts    ← mode icon spec parse/encode + SVG sanitizing + icon colour helpers
         │   ├── kanban.ts      ← due-date/priority labels, WIP state, filter matching, board label/assignee lists
         │   ├── reasoning.ts   ← built-in reasoning efforts, custom-effort validation/normalization, picker labels
         │   ├── legacyStorage.ts ← one-time mythgram.* → mythopus.* browser-key migration
@@ -1774,10 +1778,20 @@ user-created instruction set plus the custom agent that should run with it.
     allow-list could remove the three tools, `Agent.allowedToolsFor()` unions `SWARM_TOOLS`
     (`list_sub_agents`, `create_sub_agent`, `call_sub_agents`) back in whenever the mode is swarm.
 * **Storage.** `.mythopus/modes/modes.json` is a versioned registry (`{version, updatedAt, modes}`)
-  with `{id, name, description, instructions, agent, pinned, createdAt, updatedAt}`. `src/modes/store.ts`
-  validates names/instructions, requires an existing custom agent, rejects duplicate names
-  case-insensitively, and keeps at most one pinned mode. `listModes()` sorts pinned first, then by
-  creation. `ModeView.agentAvailable` is false when the custom agent was deleted.
+  with `{id, name, description, instructions, agent, icon, iconColor, pinned, createdAt, updatedAt}`.
+  `src/modes/store.ts` validates names/instructions/icons, requires an existing custom agent, rejects
+  duplicate names case-insensitively, and keeps at most one pinned mode. `listModes()` sorts pinned first,
+  then by creation. `ModeView.agentAvailable` is false when the custom agent was deleted.
+* **Icon.** `icon` is a tagged string validated by `src/modes/icon.ts`: `""` (no icon),
+  `lucide:<kebab-name>`, `svg:<markup>` (pasted or uploaded SVG) or `img:<data url>` (uploaded raster,
+  under 100 KB). SVG is rejected when it contains script, style, embedded objects, external references or
+  `on*` handlers — the backend validates on write and the browser sanitizes again in `ModeIcon.tsx`
+  (the registry is a plain file the agent can edit). `iconColor` is a hex/rgb()/named CSS colour, or
+  empty for the **adaptive default**: `--mode-icon-ink`, white on dark and black on light. White
+  (`white`, `#fff`, `#ffffff`, `rgb(255,255,255)`) and the aliases `auto`/`default`/`theme` are
+  normalized to that empty value, because white ink was the old hardcoded default and disappears on the
+  light background. The colour is applied as `currentColor`, so Lucide glyphs, `currentColor` SVGs and
+  single-colour pasted SVGs all follow it.
 * **Activation.** `POST /api/sessions` accepts `taskMode` and `modeId`; `PATCH /api/sessions/:id`
   accepts both. `sessionManager.create/update` stores them, sets `custom_agent` to the mode's agent,
   and clears it when the mode is removed and still owns that agent. `resolveOptions()` re-reads the mode
@@ -1786,10 +1800,17 @@ user-created instruction set plus the custom agent that should run with it.
   `mode_context` event and appends the mode block to that user message. `AgentSession.modeContextId`
   prevents repeating it until the mode changes; it is reset on clear/abort recovery. `eventsToConversation()`
   re-appends the block on replay/retry, so the summary agent and a retry see the same input.
-* **UI.** `PromptBox.tsx` has the task-mode chip (Default / Plan first / Ask / Swarm) and a row of mode blocks
-  under the prompt. Selecting a mode shows a tag inside the box, activates its agent, and clearing the
-  tag releases the agent. Settings → **Modes** (`ModesSettings.tsx`) creates, edits, deletes and pins
-  modes; `features/modes.css` owns both surfaces.
+* **UI.** `PromptBox.tsx` has the task-mode chip (Default / Plan first / Ask / Swarm) and, on Home only,
+  an inline mode row under the prompt box (`modesRow` is false in a chat): each mode is a borderless
+  button with its icon above the name (white, `--mode-name`), and the row scrolls horizontally when the
+  modes outgrow the box. Mode icons are always drawn at full ink (`--mode-icon-ink`, white on dark, black
+  on light — never dimmed with `opacity`), so the active mode is marked by a 2px bar under its name
+  instead. Selecting a mode shows a tag inside the box, activates its agent, and clearing
+  the tag releases the agent; a chat therefore only displays the active-mode tag. Settings → **Modes**
+  (`ModesSettings.tsx`) creates, edits, deletes and pins modes, with `ModeIconPicker.tsx` offering the
+  searchable full Lucide catalogue (`lucide-react/dynamic`, one lazy chunk per icon), SVG paste, an
+  upload and the colour row — a selected **Default** (theme ink) pill plus eight preset dots;
+  `features/modes.css` owns every surface.
 * **API.** `GET /api/modes`, `POST /api/modes`, `PATCH /api/modes/:id`, `DELETE /api/modes/:id`;
   `POST /api/sessions` and `PATCH /api/sessions/:id` accept `taskMode` / `modeId`.
 * **Tests.** `src/modes/modes.test.ts` (CRUD, pinning, validation, session activation, replay) and
@@ -2146,8 +2167,8 @@ writes the board with eight native tools. It is a normal page in the rail (**Boa
 | Method | Path | Purpose |
 | --- | --- | --- |
 | `GET` | `/api/modes` | modes + store dir/registry path + count |
-| `POST` | `/api/modes` | create `{name, description?, instructions, agent, pinned?}` |
-| `PATCH` | `/api/modes/:id` | update any of name/description/instructions/agent/pinned |
+| `POST` | `/api/modes` | create `{name, description?, instructions, agent, icon?, iconColor?, pinned?}` |
+| `PATCH` | `/api/modes/:id` | update any of name/description/instructions/agent/icon/iconColor/pinned |
 | `DELETE` | `/api/modes/:id` | delete the mode (chats keep their current agent) |
 
 ### Profiles
@@ -3074,11 +3095,13 @@ app out, keep `discardPartial` honest, and keep the text-only adaptation for ima
 (`taskMode`, `modeId`, `modeContextId`, `mode_context` event/replay, snapshot), `src/agents/agent.ts`
 (Ask passes no tools and refuses calls; Plan instructions; `allowedToolsFor()` keeps the swarm tools when
 a custom agent narrows the toolset; mode injection), `src/server/routes/modes.ts`,
-`src/server/routes/sessions.ts`, `PromptBox.tsx`, `Home.tsx`, `Chat.tsx`, `ModesSettings.tsx`, the
-Settings tab, `types.ts`/`api.ts`/`stream.ts`, and `features/modes.css`. Keep Ask genuinely tool-free at
-both the spec and execution layers, keep Plan before mutation, keep Swarm's three delegation tools in the
-spec list, keep one pinned mode, keep a mode tied to a real custom agent, and run `npm test` plus
-`npm run build`.
+`src/server/routes/sessions.ts`, `PromptBox.tsx`, `Home.tsx`, `Chat.tsx`, `ModesSettings.tsx`,
+`ModeIcon.tsx`, `ModeIconPicker.tsx`, `src/modes/icon.ts` + `webui/src/lib/modeIcon.ts` (the two halves of
+icon validation), the Settings tab, `types.ts`/`api.ts`/`stream.ts`, and `features/modes.css`. Keep Ask
+genuinely tool-free at both the spec and execution layers, keep Plan before mutation, keep Swarm's three
+delegation tools in the spec list, keep one pinned mode, keep a mode tied to a real custom agent, keep the
+mode row on Home only, keep icon markup validated on the server and sanitized again before rendering, and
+run `npm test` plus `npm run build`.
 
 **Changing prompt context or custom instructions** → `src/promptcontext/index.ts` (catalogue, rendering,
 selection validation, the `file` kind and its workspace guard), `src/promptcontext/files.ts` (workspace

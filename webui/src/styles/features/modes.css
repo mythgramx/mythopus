@@ -26,7 +26,6 @@
 
 .prompt-mode-tag svg {
   flex: none;
-  color: var(--muted);
 }
 
 .prompt-mode-tag span {
@@ -78,86 +77,394 @@
   display: none;
 }
 
+/* Mode row under the Home prompt box: icon over name, no container, horizontal scroll. */
+
 .prompt-modes {
   display: flex;
-  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 14px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 14px auto 0;
+  padding: 2px 2px 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+  scroll-snap-type: x proximity;
+}
+
+.prompt-modes::-webkit-scrollbar {
+  height: 6px;
+}
+
+.prompt-modes::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.prompt-modes::-webkit-scrollbar-thumb {
+  border-radius: 99px;
+  background: var(--line-strong);
+}
+
+.mode-chip {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 0 2px;
-}
-
-.mode-block {
-  display: inline-flex;
-  align-items: stretch;
-  min-width: 0;
-  height: 21px;
-  border: 1px solid var(--line);
-  border-radius: 5px;
-  background: var(--surface-2);
-  overflow: hidden;
-  transition: border-color 0.12s, background 0.12s;
-}
-
-.mode-block:hover {
-  border-color: var(--line-strong);
-  background: var(--surface-3);
-}
-
-.mode-block.active {
-  border-color: var(--faint);
-  background: var(--surface-3);
-}
-
-.mode-block-main {
-  min-width: 0;
-  max-width: 150px;
-  padding: 0 6px;
+  gap: 6px;
+  max-width: 104px;
+  padding: 2px 4px 3px;
   border: 0;
+  border-radius: 9px;
   background: transparent;
-  color: var(--faint);
   font: inherit;
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0.01em;
-  line-height: 19px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   cursor: pointer;
+  scroll-snap-align: start;
+  transition: transform 0.12s;
 }
 
-.mode-block:hover .mode-block-main,
-.mode-block.active .mode-block-main {
-  color: var(--fg);
+.mode-chip:active {
+  transform: scale(0.96);
 }
 
-.mode-pin {
-  display: grid;
-  place-items: center;
-  width: 17px;
-  padding: 0;
-  border: 0;
-  border-left: 1px solid var(--line);
-  background: transparent;
-  color: var(--faint);
-  cursor: pointer;
+.mode-chip:focus-visible {
+  outline: 1px solid var(--line-strong);
+  outline-offset: 2px;
+}
+
+/* The icon is drawn in the full ink colour; the active mode is marked by the bar under the name. */
+.mode-chip::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 14px;
+  height: 2px;
+  margin-left: -7px;
+  border-radius: 99px;
+  background: var(--mode-icon-ink);
   opacity: 0;
-  transition: opacity 0.12s, color 0.12s, background 0.12s;
+  transition: opacity 0.12s;
 }
 
-.mode-block:hover .mode-pin,
-.mode-block.pinned .mode-pin,
-.mode-block.active .mode-pin {
+.mode-chip.active::after {
   opacity: 1;
 }
 
-.mode-pin:hover {
-  background: var(--hover);
+.mode-chip-name {
+  max-width: 96px;
+  overflow: hidden;
+  color: var(--mode-name);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mode-chip.active .mode-chip-name {
+  font-weight: 600;
+}
+
+/* Mode icons: Lucide glyph, sanitized inline SVG or an uploaded image. */
+
+.mode-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+}
+
+.mode-icon > svg,
+.mode-icon-svg svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.mode-icon-svg {
+  overflow: hidden;
+}
+
+.mode-icon-svg [fill]:not([fill="none"]) {
+  fill: currentColor;
+}
+
+.mode-icon-svg [stroke]:not([stroke="none"]) {
+  stroke: currentColor;
+}
+
+.mode-icon-image {
+  object-fit: contain;
+  border-radius: 4px;
+}
+
+/* An empty iconColor follows the theme: white ink on dark, black on light. */
+.mode-icon-auto {
+  color: var(--mode-icon-ink);
+}
+
+.mode-icon-default {
+  opacity: 1;
+}
+
+.mode-settings-icon {
+  color: var(--mode-icon-ink);
+}
+
+/* Settings -> Modes -> icon editor */
+
+.mode-icon-field > .mode-icon-editor {
+  width: 100%;
+}
+
+.mode-icon-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.mode-icon-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mode-icon-preview {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+}
+
+.mode-icon-head-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mode-icon-head-text strong {
+  color: var(--fg);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.mode-icon-head-text span {
+  color: var(--faint);
+  font-size: 11.5px;
+}
+
+.mode-icon-remove {
+  flex: none;
+  height: 28px;
+  padding: 0 9px;
+  font-size: 11.5px;
+}
+
+.mode-icon-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mode-color-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 9px 3px 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.mode-color-picker input[type="color"] {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.mode-color-picker code {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.mode-color-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.mode-color-default {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px 2px 5px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.mode-color-default:hover {
+  border-color: var(--line-strong);
   color: var(--fg);
 }
 
-.mode-block.pinned .mode-pin {
+.mode-color-default.active {
+  border-color: var(--fg);
   color: var(--fg);
+}
+
+.mode-color-default-dot {
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--fg);
+}
+
+.mode-color-dot {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.mode-color-dot.active {
+  outline: 2px solid var(--fg);
+  outline-offset: 1px;
+}
+
+.mode-color-row .hint {
+  margin-left: 2px;
+}
+
+.mode-icon-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mode-icon-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--faint);
+}
+
+.mode-icon-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: 12.5px;
+}
+
+.mode-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(32px, 1fr));
+  gap: 4px;
+  max-height: 172px;
+  overflow-y: auto;
+  padding: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+.mode-icon-cell {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+  transition: border-color 0.12s, color 0.12s, background 0.12s;
+}
+
+.mode-icon-cell:hover {
+  border-color: var(--line-strong);
+  color: var(--fg);
+}
+
+.mode-icon-cell.active {
+  border-color: var(--faint);
+  background: var(--surface-3);
+  color: var(--fg);
+}
+
+.mode-icon-grid-foot,
+.mode-icon-panel-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mode-icon-grid-foot .btn,
+.mode-icon-panel-foot .btn {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 11.5px;
+}
+
+.mode-icon-svg-input {
+  min-height: 92px;
+  resize: vertical;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.mode-icon-upload .hint {
+  margin: 0;
+}
+
+.mode-icon-error {
+  padding: 7px 9px;
+  border: 1px solid var(--danger-line);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  color: var(--danger-text);
+  font-size: 11.5px;
 }
 
 /* Settings -> Modes */

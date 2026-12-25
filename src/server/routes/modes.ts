@@ -21,8 +21,8 @@ modesRouter.get("/", async (_req, res, next) => {
 
 modesRouter.post("/", async (req, res, next) => {
   try {
-    const { name, description, instructions, agent, pinned } = req.body ?? {};
-    const mode = await createMode({ name, description, instructions, agent, pinned });
+    const { name, description, instructions, agent, icon, iconColor, pinned } = req.body ?? {};
+    const mode = await createMode({ name, description, instructions, agent, icon, iconColor, pinned });
     res.status(201).json({ mode, modes: await listModes() });
   } catch (err) {
     res.status(400).json({ error: (err as Error).message });
@@ -31,8 +31,16 @@ modesRouter.post("/", async (req, res, next) => {
 
 modesRouter.patch("/:id", async (req, res, next) => {
   try {
-    const { name, description, instructions, agent, pinned } = req.body ?? {};
-    const mode = await updateMode(req.params.id, { name, description, instructions, agent, pinned });
+    const { name, description, instructions, agent, icon, iconColor, pinned } = req.body ?? {};
+    const mode = await updateMode(req.params.id, {
+      name,
+      description,
+      instructions,
+      agent,
+      icon,
+      iconColor,
+      pinned,
+    });
     res.json({ mode, modes: await listModes() });
   } catch (err) {
     res.status(400).json({ error: (err as Error).message });

@@ -5,6 +5,7 @@ import { Mutex } from "../util/async.ts";
 import { newId } from "../util/ids.ts";
 import { createLogger } from "../util/logger.ts";
 import { readJson, writeJson } from "../util/store.ts";
+import { safeIconColor, safeModeIcon, validateIconColor, validateModeIcon } from "./icon.ts";
 import type { ModeRecord, ModeView } from "./types.ts";
 
 const log = createLogger("modes");
@@ -75,6 +76,8 @@ function normalizeRecord(value: unknown): ModeRecord | null {
     description: typeof raw.description === "string" ? raw.description.trim().slice(0, MAX_DESCRIPTION) : "",
     instructions: instructions.slice(0, MAX_INSTRUCTIONS),
     agent,
+    icon: safeModeIcon(raw.icon),
+    iconColor: safeIconColor(raw.iconColor),
     pinned: raw.pinned === true,
     createdAt: typeof raw.createdAt === "number" ? raw.createdAt : now,
     updatedAt: typeof raw.updatedAt === "number" ? raw.updatedAt : now,
@@ -171,6 +174,8 @@ export async function createMode(input: {
   description?: string;
   instructions: string;
   agent: string;
+  icon?: string;
+  iconColor?: string;
   pinned?: boolean;
 }): Promise<ModeView> {
   return lock.run(async () => {
@@ -178,6 +183,8 @@ export async function createMode(input: {
     const description = validateDescription(input.description);
     const instructions = validateInstructions(input.instructions);
     const agent = await validateAgent(input.agent);
+    const icon = validateModeIcon(input.icon);
+    const iconColor = validateIconColor(input.iconColor);
     await ensureStoreUnlocked();
     const registry = await readRegistry();
     if (registry.modes.some((mode) => mode.name.toLowerCase() === name.toLowerCase())) {
@@ -190,6 +197,8 @@ export async function createMode(input: {
       description,
       instructions,
       agent,
+      icon,
+      iconColor,
       pinned: input.pinned === true,
       createdAt: now,
       updatedAt: now,
@@ -209,6 +218,8 @@ export async function updateMode(
     description?: string;
     instructions?: string;
     agent?: string;
+    icon?: string;
+    iconColor?: string;
     pinned?: boolean;
   },
 ): Promise<ModeView> {
@@ -230,6 +241,8 @@ export async function updateMode(
     const instructions =
       patch.instructions === undefined ? existing.instructions : validateInstructions(patch.instructions);
     const agent = patch.agent === undefined ? existing.agent : await validateAgent(patch.agent);
+    const icon = patch.icon === undefined ? existing.icon : validateModeIcon(patch.icon);
+    const iconColor = patch.iconColor === undefined ? existing.iconColor : validateIconColor(patch.iconColor);
     const pinned = patch.pinned === undefined ? existing.pinned : patch.pinned;
     if (pinned) for (const mode of registry.modes) if (mode.id !== id) mode.pinned = false;
     registry.modes[index] = {
@@ -238,6 +251,8 @@ export async function updateMode(
       description,
       instructions,
       agent,
+      icon,
+      iconColor,
       pinned,
       updatedAt: Date.now(),
     };

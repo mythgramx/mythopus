@@ -416,11 +416,21 @@ export const api = {
     description?: string;
     instructions: string;
     agent: string;
+    icon?: string;
+    iconColor?: string;
     pinned?: boolean;
   }) => request<{ mode: Mode; modes: Mode[] }>("/modes", { method: "POST", body: JSON.stringify(body) }),
   updateMode: (
     id: string,
-    body: { name?: string; description?: string; instructions?: string; agent?: string; pinned?: boolean },
+    body: {
+      name?: string;
+      description?: string;
+      instructions?: string;
+      agent?: string;
+      icon?: string;
+      iconColor?: string;
+      pinned?: boolean;
+    },
   ) => request<{ mode: Mode; modes: Mode[] }>(`/modes/${encodeURIComponent(id)}`, {
     method: "PATCH",
     body: JSON.stringify(body),
