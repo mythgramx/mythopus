@@ -456,12 +456,6 @@
   gap: 12px;
 }
 
-.mode-instructions {
-  min-height: 150px;
-  resize: vertical;
-  line-height: 1.55;
-}
-
 .mode-settings-list {
   display: flex;
   flex-direction: column;

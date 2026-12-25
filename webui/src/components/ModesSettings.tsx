@@ -208,7 +208,6 @@ export function ModesSettings() {
             <label className="field">
               <span>Agent instructions</span>
               <textarea
-                className="mode-instructions"
                 value={draft.instructions}
                 onChange={(event) => setDraft({ ...draft, instructions: event.target.value })}
                 placeholder="When this mode is active, start by reading the diff, then..."
