@@ -98,16 +98,6 @@ export function Home({ settings, sidebarOpen, onOpenSettings, refreshSessions, r
     else if (previous?.agent && previous.agent === agent) setAgent("");
   };
 
-  const pinMode = async (mode: Mode) => {
-    setError(null);
-    try {
-      const res = await api.updateMode(mode.id, { pinned: !mode.pinned });
-      setModes(res.modes);
-    } catch (err) {
-      setError((err as Error).message);
-    }
-  };
-
   const changeModel = async (nextProviderId: string, nextModelId: string) => {
     setError(null);
     try {
@@ -191,7 +181,6 @@ export function Home({ settings, sidebarOpen, onOpenSettings, refreshSessions, r
           modes={modes}
           modeId={modeId}
           onModeSelect={selectMode}
-          onPinMode={(mode) => void pinMode(mode)}
           onOpenSettings={onOpenSettings}
           uploadSession="unsorted"
           autoFocus
@@ -200,13 +189,9 @@ export function Home({ settings, sidebarOpen, onOpenSettings, refreshSessions, r
 
         {error && <div className="error-box">{error}</div>}
 
-        <div className="prompt-hint">
-          {busy
-            ? "Starting session…"
-            : mobileInput
-              ? "Tap send to submit"
-              : "Enter to send · Shift+Enter for a new line"}
-        </div>
+        {(busy || !mobileInput) && (
+          <div className="prompt-hint">{busy ? "Starting session…" : "Enter to send · Shift+Enter for a new line"}</div>
+        )}
       </div>
     </div>
   );

@@ -16,6 +16,10 @@
   --fg: #ededed;
   --muted: #a1a1a1;
   --faint: #808080;
+  /* Mode names under the prompt box read as white on the dark shell. */
+  --mode-name: #ffffff;
+  /* Adaptive mode icons: white on dark, black on light. */
+  --mode-icon-ink: #ffffff;
   --hover: rgba(255, 255, 255, 0.07);
   --active: rgba(255, 255, 255, 0.12);
   --wash: rgba(255, 255, 255, 0.025);
@@ -63,6 +67,8 @@
   --line: #e5e5e5;
   --line-strong: #d5d5d5;
   --fg: #111111;
+  --mode-name: #0d0d0d;
+  --mode-icon-ink: #000000;
   --muted: #545454;
   --faint: #6f6f6f;
   --hover: rgba(17, 17, 17, 0.05);

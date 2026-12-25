@@ -7,6 +7,10 @@ export interface Mode {
   description: string;
   instructions: string;
   agent: string;
+  /** Tagged icon spec: "" | "lucide:<name>" | "svg:<markup>" | "img:<data url>". */
+  icon: string;
+  /** CSS colour applied to the icon; empty follows the theme (white on dark, black on light). */
+  iconColor: string;
   pinned: boolean;
   agentAvailable: boolean;
   createdAt: number;

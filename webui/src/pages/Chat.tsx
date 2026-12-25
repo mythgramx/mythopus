@@ -537,16 +537,6 @@ export function Chat({ id, embedded = false, settings, onOpenSettings, refreshSe
     }
   };
 
-  const pinMode = async (mode: Mode) => {
-    setError(null);
-    try {
-      const res = await api.updateMode(mode.id, { pinned: !mode.pinned });
-      setModes(res.modes);
-    } catch (err) {
-      setError((err as Error).message);
-    }
-  };
-
   const changeModel = async (providerId: string, modelId: string) => {
     if (!id) return;
     setError(null);
@@ -945,7 +935,7 @@ export function Chat({ id, embedded = false, settings, onOpenSettings, refreshSe
             modes={isTeamChat ? [] : modes}
             modeId={isTeamChat ? null : stream?.modeId ?? null}
             onModeSelect={isTeamChat ? undefined : (modeId) => void changeMode(modeId)}
-            onPinMode={isTeamChat ? undefined : (mode) => void pinMode(mode)}
+            modesRow={false}
             onOpenSettings={onOpenSettings}
             uploadSession={activeSessionId}
             contextPalette={!isTeamChat}

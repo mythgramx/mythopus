@@ -102,6 +102,105 @@ test("requires an existing custom agent and real instructions", async () => {
   );
 });
 
+test("stores a mode icon and colour, and defaults the colour to the theme", async () => {
+  const plain = await createMode({ name: "Plain icon", instructions: "Do work", agent: "writer" });
+  assert.equal(plain.icon, "");
+  assert.equal(plain.iconColor, "");
+
+  const lucide = await createMode({
+    name: "Lucide icon",
+    instructions: "Do work",
+    agent: "writer",
+    icon: "lucide:sparkles",
+    iconColor: "#9bd9fe",
+  });
+  assert.equal(lucide.icon, "lucide:sparkles");
+  assert.equal(lucide.iconColor, "#9bd9fe");
+
+  const svg = await createMode({
+    name: "Pasted svg",
+    instructions: "Do work",
+    agent: "writer",
+    icon: 'svg:<svg viewBox="0 0 24 24"><path d="M4 4h16v16H4z" /></svg>',
+    iconColor: "coral",
+  });
+  assert.match(svg.icon, /^svg:<svg viewBox=/);
+  assert.equal(svg.iconColor, "coral");
+
+  // White used to be the default colour and is invisible in the light theme, so it means "theme ink".
+  for (const white of ["white", "#fff", "#ffffff", "rgb(255, 255, 255)"]) {
+    const themed = await createMode({
+      name: `White ${white}`,
+      instructions: "Do work",
+      agent: "writer",
+      icon: "lucide:sparkles",
+      iconColor: white,
+    });
+    assert.equal(themed.iconColor, "");
+  }
+
+  const image =
+    "img:data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+  const uploaded = await createMode({
+    name: "Uploaded icon",
+    instructions: "Do work",
+    agent: "writer",
+    icon: image,
+  });
+  assert.equal(uploaded.icon, image);
+
+  const updated = await updateMode(lucide.id, { iconColor: "#ff5f56" });
+  assert.equal(updated.iconColor, "#ff5f56");
+  assert.equal(updated.icon, "lucide:sparkles");
+  assert.equal((await updateMode(updated.id, { icon: "" })).icon, "");
+
+  for (const alias of ["", "auto", "default", "theme", undefined]) {
+    const mode = await createMode({
+      name: `Auto ${String(alias)}`,
+      instructions: "Do work",
+      agent: "writer",
+      iconColor: alias,
+    });
+    assert.equal(mode.iconColor, "");
+  }
+  assert.equal((await updateMode(updated.id, { iconColor: "auto" })).iconColor, "");
+});
+
+test("rejects an unsafe or malformed mode icon", async () => {
+  await assert.rejects(
+    () =>
+      createMode({
+        name: "Script icon",
+        instructions: "Do work",
+        agent: "writer",
+        icon: 'svg:<svg viewBox="0 0 24 24"><script>alert(1)</script></svg>',
+      }),
+    /script, style|not a valid|unsupported/i,
+  );
+  await assert.rejects(
+    () =>
+      createMode({
+        name: "Handler icon",
+        instructions: "Do work",
+        agent: "writer",
+        icon: 'svg:<svg viewBox="0 0 24 24" onload="alert(1)"><path d="M0 0h1" /></svg>',
+      }),
+    /script, style|not a valid|unsupported/i,
+  );
+  await assert.rejects(
+    () => createMode({ name: "Bad name", instructions: "Do work", agent: "writer", icon: "lucide:../evil" }),
+    /valid Lucide icon name/i,
+  );
+  await assert.rejects(
+    () => createMode({ name: "Bad markup", instructions: "Do work", agent: "writer", icon: "svg:<div>x</div>" }),
+    /svg|starts with/i,
+  );
+  await assert.rejects(
+    () => createMode({ name: "Bad colour", instructions: "Do work", agent: "writer", iconColor: "url(x)" }),
+    /valid icon colour/i,
+  );
+});
+
 test("deletes a mode", async () => {
   const mode = await createMode({ name: "Temporary", instructions: "Temporary", agent: "writer" });
   await deleteMode(mode.id);

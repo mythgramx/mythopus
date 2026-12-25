@@ -19,13 +19,12 @@ import {
   MessageCircle,
   Network,
   Paperclip,
-  Pin,
-  Sparkles,
   Square,
   X,
 } from "lucide-react";
 import { AppSelect } from "./AppSelect.tsx";
 import { ComboPicker } from "./ComboPicker.tsx";
+import { ModeIcon } from "./ModeIcon.tsx";
 import { ModelPicker } from "./ModelPicker.tsx";
 import { Logo } from "./Logo.tsx";
 import { PromptContextChips, usePromptContextPalette } from "./PromptContext.tsx";
@@ -54,7 +53,8 @@ interface Props {
   modes?: Mode[];
   modeId?: string | null;
   onModeSelect?: (modeId: string | null) => void;
-  onPinMode?: (mode: Mode) => void;
+  /** Show the mode row under the box. Home does; a chat picks its mode when it is created. */
+  modesRow?: boolean;
   onOpenSettings: () => void;
   uploadSession: string;
   placeholder?: string;
@@ -89,7 +89,7 @@ export function PromptBox({
   modes = [],
   modeId = null,
   onModeSelect,
-  onPinMode,
+  modesRow = true,
   onOpenSettings,
   uploadSession,
   placeholder,
@@ -354,7 +354,7 @@ export function PromptBox({
       >
         {modeId && onModeSelect && (
           <div className="prompt-mode-tag" title={selectedMode?.description || "Active mode"}>
-            <Sparkles size={12} />
+            <ModeIcon icon={selectedMode?.icon} color={selectedMode?.iconColor} size={13} />
             <span>{selectedMode?.name ?? "Deleted mode"}</span>
             <button
               type="button"
@@ -565,39 +565,24 @@ export function PromptBox({
         </div>
       </div>
 
-      {modes.length > 0 && onModeSelect && (
+      {modesRow && modes.length > 0 && onModeSelect && (
         <div className="prompt-modes" role="group" aria-label="Modes">
-          {modes.map((mode) => (
-            <div
-              key={mode.id}
-              className={`mode-block${mode.id === modeId ? " active" : ""}${mode.pinned ? " pinned" : ""}`}
-            >
+          {modes.map((mode) => {
+            const active = mode.id === modeId;
+            return (
               <button
+                key={mode.id}
                 type="button"
-                className="mode-block-main"
-                onClick={() => onModeSelect(mode.id === modeId ? null : mode.id)}
+                className={`mode-chip${active ? " active" : ""}${mode.pinned ? " pinned" : ""}`}
+                onClick={() => onModeSelect(active ? null : mode.id)}
                 title={mode.description || `Use ${mode.name}`}
-                aria-pressed={mode.id === modeId}
+                aria-pressed={active}
               >
-                {mode.name}
+                <ModeIcon className="mode-chip-icon" icon={mode.icon} color={mode.iconColor} size={22} />
+                <span className="mode-chip-name">{mode.name}</span>
               </button>
-              {onPinMode && (
-                <button
-                  type="button"
-                  className="mode-pin"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onPinMode(mode);
-                  }}
-                  title={mode.pinned ? "Unpin mode" : "Pin mode first"}
-                  aria-label={mode.pinned ? `Unpin ${mode.name}` : `Pin ${mode.name} first`}
-                  aria-pressed={mode.pinned}
-                >
-                  <Pin size={9} fill={mode.pinned ? "currentColor" : "none"} />
-                </button>
-              )}
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 

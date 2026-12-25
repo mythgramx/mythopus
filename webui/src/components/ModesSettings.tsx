@@ -3,6 +3,9 @@ import { useNavigate } from "react-router-dom";
 import { Bot, Pencil, Pin, Plus, Sparkles, Trash2, X } from "lucide-react";
 import { api } from "../lib/api.ts";
 import { AppSelect } from "./AppSelect.tsx";
+import { ModeIcon } from "./ModeIcon.tsx";
+import { ModeIconPicker } from "./ModeIconPicker.tsx";
+import { AUTO_ICON_COLOR } from "../lib/modeIcon.ts";
 import { confirmAction } from "../lib/confirm.tsx";
 import type { CustomAgent, Mode } from "../lib/types.ts";
 
@@ -12,9 +15,19 @@ interface Draft {
   description: string;
   instructions: string;
   agent: string;
+  icon: string;
+  iconColor: string;
 }
 
-const EMPTY_DRAFT: Draft = { id: null, name: "", description: "", instructions: "", agent: "" };
+const EMPTY_DRAFT: Draft = {
+  id: null,
+  name: "",
+  description: "",
+  instructions: "",
+  agent: "",
+  icon: "",
+  iconColor: AUTO_ICON_COLOR,
+};
 
 export function ModesSettings() {
   const navigate = useNavigate();
@@ -50,6 +63,8 @@ export function ModesSettings() {
       description: mode.description,
       instructions: mode.instructions,
       agent: mode.agent,
+      icon: mode.icon ?? "",
+      iconColor: mode.iconColor || AUTO_ICON_COLOR,
     });
   };
 
@@ -63,6 +78,8 @@ export function ModesSettings() {
         description: draft.description,
         instructions: draft.instructions,
         agent: draft.agent,
+        icon: draft.icon,
+        iconColor: draft.iconColor,
       };
       const res = draft.id ? await api.updateMode(draft.id, body) : await api.createMode(body);
       setModes(res.modes);
@@ -167,6 +184,15 @@ export function ModesSettings() {
                 maxLength={300}
               />
             </label>
+            <div className="field mode-icon-field">
+              <span>Icon</span>
+              <ModeIconPicker
+                icon={draft.icon}
+                color={draft.iconColor}
+                onChange={(icon) => setDraft({ ...draft, icon })}
+                onColorChange={(iconColor) => setDraft({ ...draft, iconColor })}
+              />
+            </div>
             <label className="field">
               <span>Agent</span>
               <AppSelect
@@ -231,8 +257,9 @@ export function ModesSettings() {
                   >
                     <Pin size={14} fill={mode.pinned ? "currentColor" : "none"} />
                   </button>
-                  <div className="mode-page-body">
+                  <div className="mode-settings-main">
                     <div className="mode-settings-name">
+                      <ModeIcon className="mode-settings-icon" icon={mode.icon} color={mode.iconColor} size={15} />
                       {mode.name}
                       {mode.pinned && <span className="badge">pinned</span>}
                       {!mode.agentAvailable && <span className="badge warn">agent missing</span>}
