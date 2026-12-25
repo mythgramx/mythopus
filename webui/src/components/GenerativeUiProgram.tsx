@@ -1,11 +1,11 @@
-import { Component, useCallback, useEffect, useRef, useState, type ErrorInfo, type ReactNode } from "react";
+import { Component, useCallback, useEffect, useMemo, useRef, useState, type ErrorInfo, type ReactNode } from "react";
 import { Renderer, type ActionEvent, type OpenUIError } from "@openuidev/react-lang";
 import { ThemeProvider } from "@openuidev/intelligent-ui-library";
 import { ChevronDown, TriangleAlert } from "lucide-react";
 import { copyText } from "../lib/clipboard.ts";
 import { library } from "../lib/generative-ui/library.ts";
 import { loadUiState, saveUiState } from "../lib/generative-ui/state.ts";
-import { generativeUiDarkTheme, generativeUiLightTheme } from "../lib/generative-ui/theme.ts";
+import { generativeUiTheme } from "../lib/generative-ui/theme.ts";
 import { useTheme } from "../lib/theme.ts";
 
 interface Props {
@@ -74,8 +74,9 @@ function UiFallback({ code, reason }: { code: string; reason: string }) {
  * message, `@OpenUrl` opens a guarded http(s) tab, `@CopyToClipboard` copies.
  */
 export function GenerativeUiProgram({ code, streaming, onSendMessage, onOpenUrl, stateKey }: Props) {
-  const { theme } = useTheme();
+  const { theme, paletteId } = useTheme();
   const [errors, setErrors] = useState<OpenUIError[]>([]);
+  const themeForPalette = useMemo(() => generativeUiTheme(theme), [theme, paletteId]);
   const lastErrorKey = useRef("");
   // Read once per program: hydrating on every render would fight the user's input.
   const [initialState] = useState(() => (stateKey ? loadUiState(stateKey) : undefined));
@@ -127,7 +128,7 @@ export function GenerativeUiProgram({ code, streaming, onSendMessage, onOpenUrl,
 
   return (
     <div className={`genui${streaming ? " is-streaming" : ""}`} data-generative-ui>
-      <ThemeProvider mode={theme} lightTheme={generativeUiLightTheme} darkTheme={generativeUiDarkTheme}>
+      <ThemeProvider mode={theme} lightTheme={themeForPalette} darkTheme={themeForPalette}>
         <UiBoundary resetKey={code}>
           <Renderer
             response={code}

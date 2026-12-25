@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { api, formatPrice, formatTokens } from "../lib/api.ts";
 import { AppSelect } from "../components/AppSelect.tsx";
@@ -40,6 +40,7 @@ import {
   Monitor,
   Moon,
   Copy,
+  Pencil,
   Plug,
   Plus,
   RefreshCw,
@@ -54,8 +55,16 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { useTheme, type ThemeMode } from "../lib/theme.ts";
+import {
+  THEME_COLLECTIONS,
+  palettesForCollection,
+  useTheme,
+  type ThemeCollection,
+  type ThemeMode,
+  type ThemePalette,
+} from "../lib/theme.ts";
 import { AcpAgentsSettings } from "../components/AcpAgentsSettings.tsx";
+import { CustomThemeDialog } from "../components/CustomThemeDialog.tsx";
 import { FailoverSettings } from "../components/FailoverSettings.tsx";
 import { ModesSettings } from "../components/ModesSettings.tsx";
 import { InstructionsSettings } from "../components/InstructionsSettings.tsx";
@@ -764,9 +773,87 @@ interface SettingsNavItem {
   count?: number;
 }
 
+function ThemeTile({
+  palette,
+  active,
+  onSelect,
+  onEdit,
+}: {
+  palette: ThemePalette;
+  active: boolean;
+  onSelect: (id: string) => void;
+  onEdit?: (id: string) => void;
+}) {
+  return (
+    <div className="theme-tile-wrap">
+      <button
+        type="button"
+        className={`theme-tile${active ? " active" : ""}`}
+        aria-pressed={active}
+        title={palette.description}
+        onClick={() => onSelect(palette.id)}
+      >
+        <span
+          className="theme-tile-preview"
+          data-palette={palette.id}
+          data-theme={palette.mode}
+          style={palette.tokens as CSSProperties | undefined}
+        >
+          <span className="theme-tile-surface">
+            <span className="theme-tile-line" />
+            <span className="theme-tile-line short" />
+            <span className="theme-tile-accent" />
+          </span>
+        </span>
+        <span className="theme-tile-text">
+          <strong>{palette.name}</strong>
+          <span>{palette.description}</span>
+        </span>
+        {active && (
+          <span className="theme-tile-check">
+            <Check size={12} />
+          </span>
+        )}
+      </button>
+      {onEdit && (
+        <button
+          type="button"
+          className="theme-tile-edit"
+          title={`Edit ${palette.name}`}
+          aria-label={`Edit ${palette.name}`}
+          onClick={(event) => {
+            event.stopPropagation();
+            onEdit(palette.id);
+          }}
+        >
+          <Pencil size={12} />
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function SettingsPage({ onChanged }: Props) {
   const navigate = useNavigate();
-  const { mode: themeMode, theme: resolvedTheme, setMode: setThemeMode } = useTheme();
+  const { mode: themeMode, theme: resolvedTheme, palette, paletteId, setMode: setThemeMode, setPalette } = useTheme();
+  const [themeCollection, setThemeCollection] = useState<ThemeCollection>(() => palette.collection);
+  const [customEditor, setCustomEditor] = useState<{ id: string | null } | null>(null);
+  const collectionPalettes = palettesForCollection(themeCollection);
+  const selectThemeMode = (next: ThemeMode) => {
+    if (next !== "system" && palette.collection !== themeCollection) {
+      const target = palettesForCollection(themeCollection).find((item) => item.mode === next);
+      if (target) {
+        setPalette(target.id);
+        return;
+      }
+      if (themeCollection === "custom") {
+        setThemeCollection("core");
+        setThemeMode(next);
+        return;
+      }
+    }
+    setThemeMode(next);
+  };
   const [providers, setProviders] = useState<ProviderSummary[]>([]);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [meta, setMeta] = useState<{ datadir: string; defaultWorkspace: string; platform: string } | null>(null);
@@ -1749,7 +1836,7 @@ export function SettingsPage({ onChanged }: Props) {
                 <div className="settings-card-head">
                   <div>
                     <h3>Appearance</h3>
-                    <p>Light or dark. System follows your operating system and changes with it.</p>
+                    <p>Eighty built-in palettes across seven collections, plus custom themes you build yourself. System follows your operating system and changes with it.</p>
                   </div>
                 </div>
                 <div className="settings-card-body">
@@ -1763,7 +1850,7 @@ export function SettingsPage({ onChanged }: Props) {
                             type="button"
                             className={themeMode === option.id ? "active" : ""}
                             aria-pressed={themeMode === option.id}
-                            onClick={() => setThemeMode(option.id)}
+                            onClick={() => selectThemeMode(option.id)}
                           >
                             <Icon size={13} /> {option.label}
                           </button>
@@ -1772,10 +1859,92 @@ export function SettingsPage({ onChanged }: Props) {
                     </div>
                     <p className="hint">
                       {themeMode === "system"
-                        ? `Following the system, currently ${resolvedTheme}.`
-                        : `Always ${themeMode}.`}{" "}
+                        ? `Following the system, currently ${resolvedTheme} · ${palette.name}.`
+                        : `${palette.name} · always ${themeMode}.`}{" "}
                       The choice is stored in this browser.
                     </p>
+                  </div>
+
+                  <div className="theme-collections" role="group" aria-label="Theme collections">
+                    {THEME_COLLECTIONS.map((collection) => (
+                      <button
+                        key={collection.id}
+                        type="button"
+                        className={`theme-collection${themeCollection === collection.id ? " active" : ""}`}
+                        aria-pressed={themeCollection === collection.id}
+                        onClick={() => setThemeCollection(collection.id)}
+                      >
+                        {collection.label}
+                        <span className="theme-collection-count">{palettesForCollection(collection.id).length}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <p className="theme-collection-note">
+                    {THEME_COLLECTIONS.find((collection) => collection.id === themeCollection)?.description}
+                  </p>
+
+                  <div className="theme-shelf">
+                    {themeCollection === "custom" && (
+                      <div className="theme-custom-bar">
+                        <div>
+                          <strong>Your palettes</strong>
+                          <p>
+                            Build a theme from the colours you like. Everything else is derived and contrast-checked, so it
+                            works in every surface of the app.
+                          </p>
+                        </div>
+                        <button className="btn primary" onClick={() => setCustomEditor({ id: null })}>
+                          <Plus size={14} /> New theme
+                        </button>
+                      </div>
+                    )}
+
+                    {themeCollection === "custom" && collectionPalettes.length === 0 && (
+                      <div className="theme-empty">
+                        <strong>No custom themes yet</strong>
+                        <span>Create one from the active theme's colours, then tune the seven anchors.</span>
+                      </div>
+                    )}
+
+                    {[
+                      {
+                        key: "dark",
+                        title: "Dark themes",
+                        icon: Moon,
+                        palettes: collectionPalettes.filter((item) => item.mode === "dark"),
+                      },
+                      {
+                        key: "light",
+                        title: "Light themes",
+                        icon: Sun,
+                        palettes: collectionPalettes.filter((item) => item.mode === "light"),
+                      },
+                    ].map((group) => {
+                      if (group.palettes.length === 0) return null;
+                      const Icon = group.icon;
+                      return (
+                        <div className="theme-row" key={group.key}>
+                          <div className="theme-row-head">
+                            <span className="theme-row-title">
+                              <Icon size={13} />
+                              {group.title}
+                            </span>
+                            <span className="theme-row-count">{group.palettes.length}</span>
+                          </div>
+                          <div className="theme-grid">
+                            {group.palettes.map((item) => (
+                              <ThemeTile
+                                key={item.id}
+                                palette={item}
+                                active={paletteId === item.id}
+                                onSelect={setPalette}
+                                onEdit={item.custom ? (id) => setCustomEditor({ id }) : undefined}
+                              />
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               </section>
@@ -3164,6 +3333,20 @@ export function SettingsPage({ onChanged }: Props) {
           )}
         </main>
       </div>
+
+      {customEditor && (
+        <CustomThemeDialog
+          key={customEditor.id ?? "new"}
+          editingId={customEditor.id}
+          seedMode={palette.mode}
+          onClose={() => setCustomEditor(null)}
+          onSaved={(id) => {
+            setCustomEditor(null);
+            setThemeCollection("custom");
+            setPalette(id);
+          }}
+        />
+      )}
 
       {pickerOpen && settings && (
         <div className="picker-overlay" onClick={() => setPickerOpen(false)}>

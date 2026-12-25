@@ -16,27 +16,27 @@
   .stream-word--hot {
     color: transparent;
     background-image:
-      radial-gradient(circle at 18% 24%, rgba(125, 211, 252, 0.95), transparent 44%),
-      radial-gradient(circle at 82% 22%, rgba(37, 99, 235, 0.95), transparent 46%),
-      radial-gradient(circle at 48% 86%, rgba(56, 189, 248, 0.9), transparent 48%),
-      linear-gradient(115deg, #1d4ed8 0%, #38bdf8 42%, #60a5fa 68%, #2563eb 100%);
+      radial-gradient(circle at 18% 24%, rgba(var(--accent-rgb), 0.95), transparent 44%),
+      radial-gradient(circle at 82% 22%, var(--info-text), transparent 46%),
+      radial-gradient(circle at 48% 86%, var(--ansi-cyan), transparent 48%),
+      linear-gradient(115deg, var(--accent) 0%, var(--ansi-cyan) 42%, var(--info-text) 68%, var(--accent) 100%);
     background-size: 200% 200%, 200% 200%, 200% 200%, 220% 100%;
     background-position: 0% 0%, 100% 0%, 50% 100%, 112% 0;
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
-    filter: drop-shadow(0 0 7px rgba(56, 189, 248, 0.35));
+    filter: drop-shadow(0 0 7px rgba(var(--accent-rgb), 0.35));
   }
 }
 
 @keyframes stream-mesh {
   0% {
     background-position: 0% 0%, 100% 0%, 50% 100%, 120% 0;
-    filter: drop-shadow(0 0 2px rgba(56, 189, 248, 0.12));
+    filter: drop-shadow(0 0 2px rgba(var(--accent-rgb), 0.12));
   }
   45% {
     background-position: 30% 34%, 68% 22%, 42% 72%, 48% 0;
-    filter: drop-shadow(0 0 9px rgba(56, 189, 248, 0.5));
+    filter: drop-shadow(0 0 9px rgba(var(--accent-rgb), 0.5));
   }
   100% {
     background-position: 62% 68%, 38% 44%, 28% 38%, -22% 0;

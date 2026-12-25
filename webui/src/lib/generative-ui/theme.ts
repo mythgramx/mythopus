@@ -143,3 +143,78 @@ export const generativeUiLightTheme: Theme = {
   intelligentPink: "#a02a63",
   intelligentPinkSoft: "rgba(160, 42, 99, 0.1)",
 };
+
+/**
+ * The active palette as an OpenUI theme.
+ *
+ * The two static objects above are the fallbacks; this reads the same CSS tokens the rest of the
+ * app uses, so a generated page follows every palette instead of only light/dark.
+ */
+export function generativeUiTheme(mode: "light" | "dark"): Theme {
+  const base = mode === "light" ? generativeUiLightTheme : generativeUiDarkTheme;
+  if (typeof document === "undefined") return base;
+  const styles = getComputedStyle(document.documentElement);
+  const read = (name: string, fallback: string | undefined) => styles.getPropertyValue(name).trim() || fallback;
+  return {
+    ...base,
+    background: "transparent",
+    foreground: read("--fg", base.foreground),
+    popoverBackground: read("--surface-3", base.popoverBackground),
+    elevatedLight: read("--surface-2", base.elevatedLight),
+    elevated: read("--surface", base.elevated),
+    elevatedStrong: read("--surface-3", base.elevatedStrong),
+    elevatedIntense: read("--surface-3", base.elevatedIntense),
+    sunk: read("--surface-2", base.sunk),
+    highlightSubtle: read("--surface-2", base.highlightSubtle),
+    highlight: read("--surface-3", base.highlight),
+    highlightStrong: read("--line", base.highlightStrong),
+    overlay: read("--scrim", base.overlay),
+    textNeutralPrimary: read("--fg", base.textNeutralPrimary),
+    textNeutralSecondary: read("--muted", base.textNeutralSecondary),
+    textNeutralTertiary: read("--faint", base.textNeutralTertiary),
+    textNeutralLink: read("--accent", base.textNeutralLink),
+    borderDefault: read("--line", base.borderDefault),
+    borderInteractive: read("--line-strong", base.borderInteractive),
+    borderInteractiveEmphasis: read("--line-strong", base.borderInteractiveEmphasis),
+    borderInteractiveSelected: read("--accent", base.borderInteractiveSelected),
+    interactiveAccentDefault: read("--btn", base.interactiveAccentDefault),
+    interactiveAccentHover: read("--btn-hover", base.interactiveAccentHover),
+    interactiveAccentPressed: read("--btn", base.interactiveAccentPressed),
+    interactiveAccentDisabled: read("--line-strong", base.interactiveAccentDisabled),
+    chatUserResponseBg: read("--surface-2", base.chatUserResponseBg),
+    chatUserResponseText: read("--fg", base.chatUserResponseText),
+    intelligentCanvas: "transparent",
+    intelligentSurface: read("--surface", base.intelligentSurface),
+    intelligentSurfaceStrong: read("--surface-3", base.intelligentSurfaceStrong),
+    intelligentHover: read("--surface-3", base.intelligentHover),
+    intelligentPressed: read("--line", base.intelligentPressed),
+    intelligentInk: read("--fg", base.intelligentInk),
+    intelligentInkHover: read("--mode-name", base.intelligentInkHover),
+    intelligentOnInk: read("--btn-fg", base.intelligentOnInk),
+    intelligentMuted: read("--muted", base.intelligentMuted),
+    intelligentFaint: read("--faint", base.intelligentFaint),
+    intelligentBorder: read("--line", base.intelligentBorder),
+    intelligentBorderStrong: read("--line-strong", base.intelligentBorderStrong),
+    intelligentRangeTrack: read("--line-strong", base.intelligentRangeTrack),
+    intelligentRangeThumb: read("--accent", base.intelligentRangeThumb),
+    intelligentFocus: read("--accent", base.intelligentFocus),
+    intelligentGlass: read("--hover", base.intelligentGlass),
+    intelligentGlassHover: read("--active", base.intelligentGlassHover),
+    intelligentGlassRing: read("--ring", base.intelligentGlassRing),
+    intelligentGlassRingHover: read("--accent-line", base.intelligentGlassRingHover),
+    intelligentShadow: read("--shadow-lg", base.intelligentShadow),
+    intelligentShadowSm: read("--shadow-sm", base.intelligentShadowSm),
+    intelligentInfo: read("--info-text", base.intelligentInfo),
+    intelligentInfoSoft: read("--accent-soft", base.intelligentInfoSoft),
+    intelligentSuccess: read("--ok-text", base.intelligentSuccess),
+    intelligentSuccessSoft: read("--ok-soft", base.intelligentSuccessSoft),
+    intelligentWarning: read("--warn-text", base.intelligentWarning),
+    intelligentWarningSoft: read("--warn-soft", base.intelligentWarningSoft),
+    intelligentDanger: read("--danger-text", base.intelligentDanger),
+    intelligentDangerSoft: read("--danger-soft", base.intelligentDangerSoft),
+    intelligentPurple: read("--ansi-magenta", base.intelligentPurple),
+    intelligentPurpleSoft: read("--accent-soft", base.intelligentPurpleSoft),
+    intelligentPink: read("--ansi-red", base.intelligentPink),
+    intelligentPinkSoft: read("--danger-soft", base.intelligentPinkSoft),
+  };
+}

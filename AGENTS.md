@@ -64,7 +64,7 @@ npm run dev                     # backend, tsx watch (does not start the UI)
 npm start                       # backend, no watch
 cd webui && npm run dev         # UI dev server on :2000 with /api proxy
 
-npm test                        # activity + tool + modes + task modes + terminal + custom-agent + context + failover + retry + composio + mcp + acp + search + scrape + memory + knowledge + teams (incl. CEO + prompts) + schedules + daemon + voice + channels + profiles + storage + instructions + prompt context + kanban + datadir + session suite  (565 tests)
+npm test                        # activity + tool + modes + task modes + terminal + custom-agent + context + failover + retry + composio + mcp + acp + search + scrape + memory + knowledge + teams (incl. CEO + prompts) + schedules + daemon + voice + channels + profiles + storage + instructions + prompt context + kanban + datadir + session suite  (586 tests)
 npm run acp                     # ACP agent over stdio (same as `npx --yes mythopus`)
 
 npm run daemon -- start         # supervisor + server detached (survives terminal close / crash / reboot)
@@ -424,6 +424,7 @@ browser ──HTTP/SSE/WS──► Vite :2000 ──proxy /api──► Express 
         │   ├── Messages.tsx   ← turn-grouped messages, Mythopus brand, Working indicator, inline tool rows, turn actions, search focus
         │   ├── RetryStatus.tsx ← live retry card, per-turn retry history and the composer status strip
         │   ├── ModesSettings.tsx ← Settings → Modes: create/edit/delete/pin a mode, choose its agent and icon
+        │   ├── CustomThemeDialog.tsx ← create/edit/delete a custom theme: seven colour anchors, live preview, contrast errors
         │   ├── ModeIcon.tsx   ← renders one mode icon (lucide lazy chunk, sanitized SVG, uploaded image)
         │   ├── ModeIconPicker.tsx ← icon editor: searchable Lucide catalogue, SVG paste, upload, colour picker
         │   ├── SpeechCard.tsx ← generated-voice player: play/pause, seek, download, voice + clip metadata
@@ -484,7 +485,10 @@ browser ──HTTP/SSE/WS──► Vite :2000 ──proxy /api──► Express 
         │   ├── kanban.ts      ← due-date/priority labels, WIP state, filter matching, board label/assignee lists
         │   ├── reasoning.ts   ← built-in reasoning efforts, custom-effort validation/normalization, picker labels
         │   ├── legacyStorage.ts ← one-time mythgram.* → mythopus.* browser-key migration
-        │   ├── theme.ts      ← light/dark/system mode, localStorage persistence, useTheme()
+        │   ├── theme.ts      ← 80-palette catalogue (7 built-in collections + custom), light/dark/system, per-side slots, useTheme()
+        │   ├── theme.test.ts ← 80 built-in palettes, 8 collection records, CSS + pre-paint parity, WCAG contrast floor
+        │   ├── customTheme.ts ← custom palette store: seven anchors → full token map, localStorage CRUD, change events
+        │   ├── customTheme.test.ts ← token contract, contrast guard, hex validation, store CRUD
         │   ├── useProfileRestart.tsx ← activate, wait for health with the new profile, restart overlay
         │   ├── useResizable.ts ← pointer/touch/keyboard sidebar resize with persisted widths
         │   ├── exportChat.ts  ← Markdown/HTML/JSON builders, downloads and print
@@ -498,7 +502,7 @@ browser ──HTTP/SSE/WS──► Vite :2000 ──proxy /api──► Express 
         │   └── types.ts       ← shared view types (MessageView, ToolCallView, SessionMeta, SearchResult, ExportPayload, …)
         └── styles/
             ├── index.css      ← single entry point; ordered @imports preserve the original cascade
-            ├── foundations/   ← variables.css (tokens), reset.css, layout.css
+            ├── foundations/   ← variables.css (default tokens), themes.css (80 palettes), reset.css, layout.css
             ├── components/    ← controls, modals, popovers, panel chrome
             ├── features/      ← one file per screen/feature (sidebar, chat, messages, settings, …)
             ├── utilities/     ← motion keyframes, responsive rules, reduced-motion switch
@@ -1178,10 +1182,11 @@ The Team plan wins once you pass three seats.
   Mythopus additions: `MapView` (OpenStreetMap embed, no key) and the `CopyToClipboard` action. It is the single
   source of truth for both the renderer and the prompt, and must stay free of CSS imports and browser globals so
   the generator can import it in Node.
-* **Theme** (`theme.ts`) — one `Theme` object holding Mythopus's palette (transparent background, `#121212`
-  surfaces, `#1f1f1f` hairlines, Geist type) so a generated page looks like the rest of the app instead of a
-  white card on black. The app is dark-only, so `ThemeProvider` is pinned to `mode="dark"`; charts keep the
-  library palette, which is the only place a generated answer may use colour freely.
+* **Theme** (`theme.ts`) — `generativeUiTheme(mode)` builds the OpenUI `Theme` from the live CSS tokens
+  (`--fg`, `--surface*`, `--line*`, `--accent*`, status and shadow tokens), with the static dark/light objects
+  as fallbacks, so a generated page follows every palette, not only light/dark. `GenerativeUiProgram` rebuilds
+  it per theme/palette and passes it to both `ThemeProvider` slots; charts keep the library palette, which is
+  the only place a generated answer may use colour freely.
 * **Splitting** (`segments.ts`) — `splitGenerativeSegments(text)` → `{kind:"text"}|{kind:"ui",code,closed}`.
   Handles ``` and ~~~ fences, CRLF, indented fences, a fence that starts after prose on the same line, and holds
   back a half-written opening tag while streaming so a partial fence never flashes as text. `Messages.tsx` runs
@@ -2721,20 +2726,72 @@ with no `className` inside a `.field` gets the shared control look through
 `.field textarea:not([class])`; a textarea that carries a class (`.skill-textarea`, `.mcp-config-input`,
 `.knowledge-command`, …) keeps its own rules and must style itself completely.
 
-**Themes.** The app ships a dark (default) and a light theme from one set of tokens. `:root` holds the
-dark palette and `[data-theme="light"]` overrides the same names in `foundations/variables.css`; no
-component ever branches on the theme, so a new surface only ever uses a token. Never hardcode a colour in
-a feature sheet: `#fff` text on a panel, a `rgba(255,255,255,…)` hairline or a `#242424` scrim silently
-breaks the other theme. If a token is missing, add it to both blocks. `lib/theme.ts` owns the mode
-(`light` | `dark` | `system`, stored in `localStorage` as `mythopus.theme`), writes `data-theme`, the
-`dark` class, `color-scheme` and the `theme-color` meta, and exposes `useTheme()`. Dark is the default
-when nothing is stored — `system` is an explicit choice. The inline script in `webui/index.html` applies
-the stored choice before the first paint, so a light reload never flashes black. Two controls set it:
-Settings → Preferences → Appearance and the rail/sidebar toggle. Embedded surfaces that are not CSS are
-themed in code and must follow the same hook: the xterm palette (`TerminalPanel.tsx`), the OpenUI theme
-(`generative-ui/theme.ts` → `ThemeProvider mode={theme}`) and the syntax-highlight overrides at the end of
-`vendor/highlight.css`. Text sitting on a permanently dark chip (the artifact preview hint, the slide
-card overlay) stays `#fff` on purpose.
+**Themes.** The app ships **80 built-in palettes in seven collections** from one set of tokens, plus
+**custom palettes the user builds in the browser**. `:root` and
+`[data-theme="light"]` in `foundations/variables.css` hold the default Midnight/Paper tokens; every other
+palette in `foundations/themes.css` overrides the same names through
+`[data-palette="<id>"][data-theme="<mode>"]`. A component never branches on the palette id, so a new
+surface only ever uses a token. Every catalogue row carries `collection: ThemeCollection`
+(`core | premium | elegant | beautiful | simple | impressive | attractive | custom`); `THEME_COLLECTIONS`
+in `lib/theme.ts` is the ordered metadata (label + one-line description) the gallery renders. The first
+seven collections are static; `custom` is filled from the browser's saved themes.
+
+- **Core** — 10 dark + 10 light. Dark: `midnight`, `obsidian`, `forest`, `ocean`, `dusk`, `ember`,
+  `wine`, `slate`, `sand`, `nebula`. Light: `paper`, `mist`, `sage`, `sky`, `lavender`, `cream`,
+  `blush`, `mint`, `clay`, `pearl`.
+- **Premium** — 5 + 5 researched palettes. Dark: `shinjuku`, `polaris`, `rosewood`, `sumi`, `moss`.
+  Light: `cortado`, `chantilly`, `solstice`, `atelier`, `glacier`.
+- **Elegant** — quiet luxury. Dark: `savile`, `ritz`, `mahogany`, `sapphire`, `juniper`. Light:
+  `belgravia`, `vellum`, `greige`, `alabaster`, `champagne`.
+- **Beautiful** — soft and atmospheric. Dark: `aurora`, `velvet`, `moonlit`, `orchid`, `sirene`. Light:
+  `peony`, `seafoam`, `wisteria`, `peach`, `starlight`.
+- **Simple** — near-monochrome. Dark: `ink`, `onyx`, `graphite`, `charcoal`, `stone`. Light: `chalk`,
+  `snow`, `fog`, `linen`, `ash`.
+- **Impressive** — cinematic contrast. Dark: `cobalt`, `crimson`, `abyss`, `solaris`, `phantom`. Light:
+  `signal`, `blueprint`, `voltage`, `limewire`, `sunburst`.
+- **Attractive** — warm and inviting. Dark: `mocha`, `teal`, `fig`, `olive`, `denim`. Light:
+  `apricot`, `rosewater`, `butter`, `lagoon`, `grape`.
+
+**Custom themes.** The Custom chip is a real collection backed by `lib/customTheme.ts`, not a static
+palette list. The editor (`components/CustomThemeDialog.tsx`) asks for seven anchors (`bg`, `surface`,
+`fg`, `accent`, `danger`, `warn`, `ok`) in a light or dark mode, shows a live preview, and can edit or
+delete an existing theme. `readCurrentColors()` seeds a new theme from the palette currently on screen.
+`deriveCustomTokens()` turns the anchors into the **same 64-token contract** every built-in palette has
+(surfaces, hairlines, status tints, accent chrome, terminal ANSI, syntax colours, shadows), so a custom
+theme needs no CSS block: `apply()` in `lib/theme.ts` writes the tokens inline and clears every custom
+token name before switching to a built-in. The body text (`fg`) must keep a 4.5:1 contrast ratio against
+`bg`, `surface` and `surface-3`; muted/faint/accent/status/button text is contrast-adjusted with WCAG
+floors. Custom themes live in `localStorage["mythopus.customThemes"]` (browser-local, like the theme
+choice itself; not in the datadir, profiles or backups), with at most 100 records, unique names against
+both built-ins and other custom themes, and a `custom-…` id. The inline pre-paint script parses the same
+array and applies the saved token map before React mounts; it deliberately cannot derive colours itself.
+The tile preview uses the inline tokens because no `[data-palette]` CSS exists for custom ids. Deleting
+the active custom theme falls back to that side's default built-in palette. The editor and store surface
+actionable errors when local storage is blocked, a colour is not six-digit hex, a name is taken, or the
+text contrast is too low.
+
+Never hardcode a colour in a feature sheet: `#fff` text on a panel, a `rgba(255,255,255,…)` hairline or a
+`#242424` scrim silently breaks the other palettes. Accent-driven chrome uses `--accent`, `--accent-rgb`
+(a triplet for `rgba(var(--accent-rgb), …)`), `--accent-soft`, `--accent-line`; terminal/syntax colours
+use the `--ansi-*` and `--code-*` tokens; status tints use `--danger-soft` / `--warn-soft` / `--ok-soft`.
+Adding a palette means a new block in both `themes.css` and the `THEME_PALETTES` catalogue
+(`lib/theme.ts`) plus the pre-paint map in `webui/index.html` (the only duplication, because the script
+cannot import TypeScript). `lib/theme.ts` owns the mode (`light` | `dark` | `system`, stored as
+`mythopus.theme`), one palette id per side (stored as JSON in `mythopus.palette`), writes `data-theme`,
+`data-palette`, the `dark` class, `color-scheme` and the `theme-color` meta, and exposes `useTheme()`
+plus `palettesFor(mode, collection)`, `palettesForCollection(collection)` and `premiumPalettes()`. Dark is
+the default when nothing is stored — `system` is an explicit choice and resolves each side to its own
+saved palette. The inline script in `webui/index.html` applies both attributes before the first paint, so
+a themed reload never flashes the default. Two controls set it: Settings → Preferences → Appearance and
+the Home theme toggle. The gallery is a **collection browser**, not an 80-tile wall: a chip row
+(Core 20, Premium 10, Elegant 10, …, Custom N), the selected collection's one-line description, then Dark
+and Light rows with five or ten tiles. The selected chip starts at the active palette's collection. The
+Custom collection adds a **New theme** action and a pencil on every custom tile; its count comes from the
+live store, so creating, editing and deleting update the chip without a reload. Embedded
+surfaces that are not CSS read the same tokens at runtime: the xterm palette (`TerminalPanel.tsx` →
+`terminalTheme()`), the OpenUI theme (`generative-ui/theme.ts` → `generativeUiTheme()` and
+`ThemeProvider`) and syntax highlighting (`vendor/highlight.css` uses `--code-*`). Text sitting on a
+permanently dark chip (the artifact preview hint, the slide card overlay) stays `#fff` on purpose.
 
 Icons come from `lucide-react`; do not add hand-drawn icon SVGs. The one exception is `McpIcon.tsx`,
 which carries the official Model Context Protocol mark (rail, sidebar, Settings nav, MCP page, local
@@ -2828,7 +2885,7 @@ MCP settings live in the `mcp_settings` table (`sub_agent_access`), not in `sett
 ### Automated
 
 ```bash
-npm test            # 565 tests across src/datadir/**, src/activity/**, src/tools/**, src/modes/**, src/agents/**, src/terminal/**, src/customagents/**, src/context/**,
+npm test            # 586 tests across src/datadir/**, src/activity/**, src/tools/**, src/modes/**, src/agents/**, src/terminal/**, src/customagents/**, src/context/**,
                     # src/failover/**, src/retry/**, src/composio/**, src/mcp/**, src/acp/**, src/acpclient/**, src/search/**,
                     # src/kanban/** (board/column/card store, WIP, checklist, activity log, archive),
                     # src/scrape/**, src/memory/**
@@ -3014,6 +3071,12 @@ and never let repository content (README, docs) change tool behaviour or credent
 | Telegram ignores a valid chat | `allowedChats` does not contain the numeric chat id | read the `telegram chat <id>` log line or clear the allow-list |
 | WhatsApp webhook returns 401 | `appSecret` is set and the HMAC is computed over a parsed body | the webhook router must stay before `express.json`; sign the raw bytes |
 | WeChat verification fails | token mismatch or URL not reachable on 80/443 | use the same server token in both places and a public HTTPS URL |
+| A custom theme preview tile is blank or ignores its colours | custom ids have no `[data-palette]` CSS block | `ThemeTile` must pass `palette.tokens` inline; only built-ins rely on `themes.css` |
+| Switching back to a built-in palette leaves the custom colours behind | inline custom properties survive a `data-palette` change | `apply()` must remove every name from `customTokenNames()` before it writes the new palette |
+| A custom theme flashes Midnight/Paper on reload | the pre-paint script only knew the static `PALETTES` map, so `fits()` rejected the custom id | parse `mythopus.customThemes` into `CUSTOM`, accept it in `fits()`, and replay its saved `tokens` before React mounts |
+| A saved custom theme looks unreadable | the user could pick text and surface colours with almost no contrast | `deriveCustomTokens()` throws below a 4.5:1 body ratio; the editor shows the error and `readStoredThemes()` skips an invalid record |
+| A custom theme disappears on another browser or profile | custom themes are browser-local `localStorage`, not datadir data | expected: say "saved in this browser"; use a backup only for datadir stores, never imply custom themes sync |
+| A custom theme cannot be saved or deleted | the browser blocked or filled `localStorage` | `saveCustomTheme()` / `deleteCustomTheme()` throw an actionable message; the dialog surfaces it instead of failing silently |
 | A retried answer contains the failed attempt's text twice | the consumer kept the partial assistant message | `streamWithRetry` sets `discardPartial`; reset `messageId`, `assistantText` and `acc` on that notice (all four call sites do) |
 | Stop does not stop the run while it waits to retry | the retry sleep ignored the abort signal | use `sleepAbortable(ms, signal)`; it rejects with `AbortError` on abort |
 | A bad API key is retried forever | error classification was off or every error was treated as transient | keep `retry_classify_errors` on by default; `auth` / `invalid_request` / `context_length` are permanent |
@@ -3033,12 +3096,29 @@ a screen, `components/` for shared controls, `foundations/` for tokens). Keep `s
 order unchanged unless the rule must land at a different point in the cascade, and never add a second
 stylesheet entry point.
 
-**Changing the theme** → `foundations/variables.css` (both token blocks), `lib/theme.ts`, the inline
-resolver in `webui/index.html`, the Appearance card in `Settings.tsx`, the rail/sidebar toggle in
-`Sidebar.tsx`, and the four embedded surfaces (`TerminalPanel.tsx`, `lib/generative-ui/theme.ts` +
-`GenerativeUiProgram.tsx`, `vendor/highlight.css`). Add a token instead of a colour, keep dark the default
-when nothing is stored, keep the pre-paint script in sync with `readStoredMode()`, and check both themes
-on every surface you touched (sidebar, chat, popovers, modals, terminal, code blocks, generative UI).
+**Changing the theme** → `foundations/variables.css` (default token blocks, both modes),
+`foundations/themes.css` (every palette), `lib/theme.ts` (`THEME_COLLECTIONS`, `THEME_PALETTES` + `collection`, `palettesForCollection()`,
+`premiumPalettes()`, slot persistence, `useTheme()`), `theme.test.ts` (80 built-ins, 8 collection records,
+5 + 5 per curated side, unique ids/names, CSS + pre-paint parity), `customTheme.ts` for the custom store,
+the inline resolver + palette/bg map + `CUSTOM` parser in
+`webui/index.html`, the Appearance collection browser in `Settings.tsx` + `features/appearance.css`, and the
+runtime surfaces (`TerminalPanel.tsx` → `terminalTheme()`, `lib/generative-ui/theme.ts` →
+`generativeUiTheme()` + `GenerativeUiProgram.tsx`, `vendor/highlight.css`). Add a token instead of a colour,
+give every new palette a block in both modes plus its catalogue entry and pre-paint `[mode, bg]`, keep dark
+the default when nothing is stored, keep the pre-paint script in sync with `readStoredPalettes()`, and check
+several palettes on every surface you touched (sidebar, chat, popovers, modals, terminal, code blocks,
+generative UI), including one light palette with a tinted page background. Palette text tokens must keep
+WCAG AA (body ≥ 7, muted/accent/status/button ≥ 4.8, faint ≥ 3.2, ANSI ≥ 4.0 on the terminal background).
+
+**Changing custom themes** → `webui/src/lib/customTheme.ts` (seven anchors, token derivation, contrast
+guard, localStorage CRUD, change events), `customTheme.test.ts`, the `custom` collection and inline token
+application in `lib/theme.ts`, `components/CustomThemeDialog.tsx`, the Custom branch of
+`Settings.tsx` (New theme, edit pencil, empty state) and `features/appearance.css`, and the `CUSTOM`
+parser in the `webui/index.html` pre-paint script. Keep the derived token set identical to the static
+contract (`customTokenNames()`), write the full `tokens` map into localStorage for the pre-paint script,
+clear every custom token before applying a built-in palette, keep custom themes browser-local (not in the
+datadir or a profile tree), and keep the 4.5:1 body-contrast guard. Run `npm test` and `npm run build`,
+then create, edit, switch away and back, reload, and delete a custom theme in the browser.
 
 **Changing a tool** → `tool.ts` (Zod schema), `tool.test.ts`, `ALL_TOOLS`, run `npm test`.
 

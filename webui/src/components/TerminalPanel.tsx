@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Terminal } from "@xterm/xterm";
+import { Terminal, type ITheme } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import { Check, ClipboardPaste, Copy, PlugZap, RotateCcw, Trash2 } from "lucide-react";
@@ -57,6 +57,37 @@ const TERMINAL_LIGHT_THEME = {
   brightWhite: "#111111",
 };
 
+/** Reads the palette tokens so the terminal's ANSI colours follow the active theme. */
+function terminalTheme(theme: string): ITheme {
+  const fallback = theme === "light" ? TERMINAL_LIGHT_THEME : TERMINAL_DARK_THEME;
+  if (typeof document === "undefined") return fallback;
+  const styles = getComputedStyle(document.documentElement);
+  const read = (name: string, value: string) => styles.getPropertyValue(name).trim() || value;
+  return {
+    background: read("--term-bg", fallback.background!),
+    foreground: read("--fg", fallback.foreground!),
+    cursor: read("--fg", fallback.cursor!),
+    cursorAccent: read("--term-bg", fallback.cursorAccent!),
+    selectionBackground: read("--term-selection", fallback.selectionBackground ?? "rgba(127, 127, 127, 0.25)"),
+    black: read("--line-strong", fallback.black!),
+    red: read("--ansi-red", fallback.red!),
+    green: read("--ansi-green", fallback.green!),
+    yellow: read("--ansi-yellow", fallback.yellow!),
+    blue: read("--ansi-blue", fallback.blue!),
+    magenta: read("--ansi-magenta", fallback.magenta!),
+    cyan: read("--ansi-cyan", fallback.cyan!),
+    white: read("--muted", fallback.white!),
+    brightBlack: read("--faint", fallback.brightBlack!),
+    brightRed: read("--danger-text", fallback.brightRed!),
+    brightGreen: read("--ok-text", fallback.brightGreen!),
+    brightYellow: read("--warn-text", fallback.brightYellow!),
+    brightBlue: read("--info-text", fallback.brightBlue!),
+    brightMagenta: read("--ansi-magenta", fallback.brightMagenta!),
+    brightCyan: read("--ansi-cyan", fallback.brightCyan!),
+    brightWhite: read("--fg", fallback.brightWhite!),
+  };
+}
+
 type Status = "connecting" | "connected" | "exited" | "error";
 
 interface TerminalMessage {
@@ -111,7 +142,7 @@ function bufferText(term: Terminal): string {
 }
 
 export function TerminalPanel({ sessionId, workspace }: { sessionId: string; workspace: string }) {
-  const { theme } = useTheme();
+  const { theme, paletteId } = useTheme();
   const hostRef = useRef<HTMLDivElement>(null);
   const termRef = useRef<Terminal | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
@@ -143,10 +174,8 @@ export function TerminalPanel({ sessionId, workspace }: { sessionId: string; wor
 
   // Switching the app theme repaints the live terminal without dropping the session.
   useEffect(() => {
-    if (termRef.current) {
-      termRef.current.options.theme = theme === "light" ? TERMINAL_LIGHT_THEME : TERMINAL_DARK_THEME;
-    }
-  }, [theme]);
+    if (termRef.current) termRef.current.options.theme = terminalTheme(theme);
+  }, [theme, paletteId]);
 
   useEffect(
     () => () => {
@@ -169,7 +198,7 @@ export function TerminalPanel({ sessionId, workspace }: { sessionId: string; wor
       lineHeight: 1.22,
       letterSpacing: 0,
       scrollback: 8000,
-      theme: theme === "light" ? TERMINAL_LIGHT_THEME : TERMINAL_DARK_THEME,
+      theme: terminalTheme(theme),
       macOptionIsMeta: true,
       rightClickSelectsWord: true,
     });
