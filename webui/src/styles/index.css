@@ -9,6 +9,7 @@
 
 /* Foundations: design tokens, reset, app shell */
 @import "./foundations/variables.css";
+@import "./foundations/themes.css";
 @import "./foundations/reset.css";
 @import "./foundations/layout.css";
 
@@ -43,6 +44,7 @@
 
 /* Settings, providers and the workspace picker */
 @import "./features/settings.css";
+@import "./features/appearance.css";
 @import "./features/search-tools.css";
 @import "./features/providers.css";
 @import "./features/model-picker.css";

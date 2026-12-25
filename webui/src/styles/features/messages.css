@@ -543,12 +543,12 @@
     radial-gradient(circle at 30% 24%, rgba(0, 0, 0, 0.28), transparent 54%),
     conic-gradient(
       from 0deg,
-      #3b82f6 0deg,
-      #22d3ee 100deg,
+      var(--accent) 0deg,
+      var(--ansi-cyan) 100deg,
       #ffffff 160deg,
-      #3b82f6 230deg,
-      #22d3ee 300deg,
-      #3b82f6 360deg
+      var(--accent) 230deg,
+      var(--ansi-cyan) 300deg,
+      var(--accent) 360deg
     );
   filter: blur(0.9px) saturate(1.7) contrast(1.08) hue-rotate(0deg);
   animation:

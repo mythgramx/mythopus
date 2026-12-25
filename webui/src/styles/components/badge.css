@@ -9,8 +9,8 @@
   height: 21px;
   padding: 0 9px;
   border-radius: 999px;
-  border: 1px solid rgba(155, 217, 254, 0.5);
-  background: rgba(155, 217, 254, 0.24);
+  border: 1px solid rgba(var(--accent-rgb), 0.5);
+  background: rgba(var(--accent-rgb), 0.24);
   color: var(--info-text);
   font-size: 11px;
   font-weight: 600;
@@ -21,7 +21,7 @@
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.18),
     inset 0 -1px 1px rgba(0, 0, 0, 0.2),
-    0 4px 14px rgba(155, 217, 254, 0.16);
+    0 4px 14px rgba(var(--accent-rgb), 0.16);
   backdrop-filter: blur(14px) saturate(160%);
   -webkit-backdrop-filter: blur(14px) saturate(160%);
 }
@@ -42,12 +42,12 @@
 }
 
 .mode-badge:hover {
-  border-color: rgba(155, 217, 254, 0.75);
-  background: rgba(155, 217, 254, 0.34);
+  border-color: rgba(var(--accent-rgb), 0.75);
+  background: rgba(var(--accent-rgb), 0.34);
 }
 
 .mode-badge:focus-visible {
-  outline: 1px solid rgba(155, 217, 254, 0.9);
+  outline: 1px solid rgba(var(--accent-rgb), 0.9);
   outline-offset: 2px;
 }
 

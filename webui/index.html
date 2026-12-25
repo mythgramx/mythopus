@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="dark" class="dark">
+<html lang="en" data-theme="dark" data-palette="midnight" class="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
@@ -7,18 +7,103 @@
     <meta name="color-scheme" content="dark" />
     <meta name="description" content="Mythopus is an autonomous, local, general-purpose AI agent with native tool calling." />
     <script>
-      // Resolve the stored theme before the first paint so a light-theme reload never flashes black.
+      // Resolve the stored mode and palette before the first paint so a themed reload never flashes
+      // the default. Mirrors webui/src/lib/theme.ts and styles/foundations/themes.css.
       (function () {
+        var PALETTES = {
+          midnight: ["dark", "#000000"], obsidian: ["dark", "#05070d"], forest: ["dark", "#040906"],
+          ocean: ["dark", "#03080c"], dusk: ["dark", "#07060f"], ember: ["dark", "#0b0806"],
+          wine: ["dark", "#0c0609"], slate: ["dark", "#07090b"], sand: ["dark", "#0b0906"],
+          nebula: ["dark", "#090610"], paper: ["light", "#f4f4f4"], mist: ["light", "#eef2f7"],
+          sage: ["light", "#eef3ef"], sky: ["light", "#eef5fb"], lavender: ["light", "#f3f0fa"],
+          cream: ["light", "#f7f2e9"], blush: ["light", "#fbf0f2"], mint: ["light", "#ecf6f2"],
+          clay: ["light", "#f7f0ea"], pearl: ["light", "#f2f3f5"], shinjuku: ["dark", "#1a1b26"],
+          polaris: ["dark", "#20242c"], rosewood: ["dark", "#1d1b2b"], sumi: ["dark", "#16161d"],
+          moss: ["dark", "#232a2e"], cortado: ["light", "#eff1f5"], chantilly: ["light", "#faf4ed"],
+          solstice: ["light", "#fdf6e3"], atelier: ["light", "#f8f9fa"], glacier: ["light", "#eceff4"],
+          savile: ["dark", "#0f141f"], ritz: ["dark", "#14110c"], mahogany: ["dark", "#1a100b"],
+          sapphire: ["dark", "#0c1530"], juniper: ["dark", "#0c1a13"], belgravia: ["light", "#f6f3ec"],
+          vellum: ["light", "#f8f1e6"], greige: ["light", "#f2efe9"], alabaster: ["light", "#f3f5f7"],
+          champagne: ["light", "#f7f0e2"], aurora: ["dark", "#081a17"], velvet: ["dark", "#1a0c1b"],
+          moonlit: ["dark", "#0d1226"], orchid: ["dark", "#1c0b1e"], sirene: ["dark", "#0a202b"],
+          peony: ["light", "#fbf1f2"], seafoam: ["light", "#edf8f5"], wisteria: ["light", "#f4f0fa"],
+          peach: ["light", "#fdf1e7"], starlight: ["light", "#f0f4fa"], ink: ["dark", "#090909"],
+          onyx: ["dark", "#000000"], graphite: ["dark", "#101214"], charcoal: ["dark", "#121110"],
+          stone: ["dark", "#141311"], chalk: ["light", "#fafafa"], snow: ["light", "#ffffff"],
+          fog: ["light", "#f1f3f4"], linen: ["light", "#faf7f1"], ash: ["light", "#efedea"],
+          cobalt: ["dark", "#08102a"], crimson: ["dark", "#1a070b"], abyss: ["dark", "#03161b"],
+          solaris: ["dark", "#1a0e03"], phantom: ["dark", "#14061c"], signal: ["light", "#faf7f4"],
+          blueprint: ["light", "#f4f7ff"], voltage: ["light", "#f8f4ff"], limewire: ["light", "#f7fbf1"],
+          sunburst: ["light", "#fff8ef"], mocha: ["dark", "#1a120c"], teal: ["dark", "#061d21"],
+          fig: ["dark", "#1d1018"], olive: ["dark", "#171a0d"], denim: ["dark", "#0d1830"],
+          apricot: ["light", "#fdf1e5"], rosewater: ["light", "#fdf0f1"], butter: ["light", "#fdf8e7"],
+          lagoon: ["light", "#eaf7f7"], grape: ["light", "#f4eff8"]
+        };
+        // Custom themes carry their full token map so the first paint can apply them without
+        // duplicating the colour derivation in this inline script.
+        var CUSTOM = {};
+        try {
+          var storedCustom = localStorage.getItem("mythopus.customThemes");
+          var parsedCustom = storedCustom ? JSON.parse(storedCustom) : [];
+          if (Array.isArray(parsedCustom)) {
+            for (var customIndex = 0; customIndex < parsedCustom.length; customIndex += 1) {
+              var entry = parsedCustom[customIndex];
+              if (
+                entry &&
+                typeof entry.id === "string" &&
+                /^custom-[a-z0-9]+$/.test(entry.id) &&
+                (entry.mode === "dark" || entry.mode === "light") &&
+                entry.tokens &&
+                typeof entry.tokens === "object" &&
+                typeof entry.tokens["--bg"] === "string"
+              ) {
+                CUSTOM[entry.id] = entry;
+              }
+            }
+          }
+        } catch (error) {
+          /* A corrupt custom-theme store falls back to the built-in palettes. */
+        }
         try {
           var stored = localStorage.getItem("mythopus.theme");
           var mode = stored === "light" || stored === "dark" || stored === "system" ? stored : "dark";
           var dark = mode === "dark" || (mode === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
           var theme = dark ? "dark" : "light";
+          var slots = { dark: "midnight", light: "paper" };
+          var fits = function (id, side) {
+            if (PALETTES[id] && PALETTES[id][0] === side) return true;
+            if (CUSTOM[id] && CUSTOM[id].mode === side) return true;
+            return false;
+          };
+          try {
+            var raw = localStorage.getItem("mythopus.palette");
+            var parsed = raw ? JSON.parse(raw) : null;
+            if (parsed && typeof parsed === "object") {
+              if (typeof parsed.dark === "string" && fits(parsed.dark, "dark")) slots.dark = parsed.dark;
+              if (typeof parsed.light === "string" && fits(parsed.light, "light")) slots.light = parsed.light;
+            }
+          } catch (error) {
+            /* Fall back to the default palette. */
+          }
+          var paletteId = slots[theme];
+          if (!fits(paletteId, theme)) paletteId = theme === "dark" ? "midnight" : "paper";
+          var custom = CUSTOM[paletteId] || null;
+          if (custom) {
+            var tokens = custom.tokens;
+            for (var token in tokens) {
+              if (Object.prototype.hasOwnProperty.call(tokens, token) && token.indexOf("--") === 0 && typeof tokens[token] === "string") {
+                document.documentElement.style.setProperty(token, tokens[token]);
+              }
+            }
+          }
           document.documentElement.dataset.theme = theme;
+          document.documentElement.dataset.palette = paletteId;
           document.documentElement.classList.toggle("dark", dark);
           document.documentElement.style.colorScheme = theme;
           var themeColor = document.querySelector('meta[name="theme-color"]');
-          if (themeColor) themeColor.setAttribute("content", dark ? "#000000" : "#f4f4f4");
+          var customBackground = custom && custom.colors && typeof custom.colors.bg === "string" ? custom.colors.bg : null;
+          var background = customBackground && /^#[0-9a-f]{6}$/i.test(customBackground) ? customBackground : PALETTES[paletteId][1];
+          if (themeColor) themeColor.setAttribute("content", background);
           var scheme = document.querySelector('meta[name="color-scheme"]');
           if (scheme) scheme.setAttribute("content", theme);
         } catch (error) {
