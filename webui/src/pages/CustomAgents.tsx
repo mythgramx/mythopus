@@ -218,7 +218,7 @@ export function CustomAgentsPage() {
         </div>
       </header>
 
-      <main className="page-body">
+      <div className="page-body">
         <div className="page-inner">
           {error && <div className="error-box">{error}</div>}
           {notice && (
@@ -338,7 +338,7 @@ export function CustomAgentsPage() {
             </div>
           </section>
         </div>
-      </main>
+      </div>
 
       {editor && (
         <div className="confirm-overlay" onClick={closeEditor}>

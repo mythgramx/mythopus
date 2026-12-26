@@ -34,7 +34,7 @@
   padding: 12px 14px;
   border: 1px solid var(--line);
   border-radius: 14px;
-  background: var(--surface-2);
+  background: var(--field);
   color: var(--fg);
   cursor: pointer;
   transition: border-color 0.14s ease, background 0.14s ease;
@@ -63,7 +63,7 @@
   position: absolute;
   inset: auto 0 0;
   height: 56px;
-  background: linear-gradient(to bottom, transparent, var(--surface-2) 82%);
+  background: linear-gradient(to bottom, transparent, var(--field) 82%);
   pointer-events: none;
 }
 
@@ -661,7 +661,7 @@
 
 .user-prompt-block .markdown-body .code-block {
   margin: 0 0 8px;
-  background: var(--surface-3);
+  background: var(--surface-2);
 }
 
 .user-prompt-block .markdown-body .code-head {
@@ -745,4 +745,3 @@
   color: var(--fg);
   cursor: pointer;
 }
-

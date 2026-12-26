@@ -216,7 +216,7 @@ button.chip:hover {
   padding: 0 10px;
   border: 1px solid var(--line);
   border-radius: 9px;
-  background: var(--surface);
+  background: var(--field);
   color: var(--fg);
   font: inherit;
   font-size: 12.5px;

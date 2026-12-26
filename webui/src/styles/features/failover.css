@@ -52,7 +52,7 @@
   padding: 0 8px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: var(--surface);
+  background: var(--field);
   color: var(--faint);
 }
 
@@ -180,7 +180,7 @@
   padding: 0 9px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: var(--surface);
+  background: var(--field);
   color: var(--fg);
   font-size: 12px;
 }

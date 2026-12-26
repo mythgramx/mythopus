@@ -77,7 +77,7 @@ export function ProfilePage({ profiles, activeProfile, refreshProfiles }: Props)
         </div>
       </header>
 
-      <main className="page-body">
+      <div className="page-body">
         <div className="page-inner">
         {notice && <div className="profile-notice">{notice}</div>}
 
@@ -199,7 +199,7 @@ export function ProfilePage({ profiles, activeProfile, refreshProfiles }: Props)
           </section>
         )}
         </div>
-      </main>
+      </div>
 
       <ProfileDialog
         open={Boolean(editor)}

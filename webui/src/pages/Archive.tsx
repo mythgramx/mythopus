@@ -59,7 +59,7 @@ export function ArchivePage({ sessions, refreshSessions }: Props) {
         </div>
       </header>
 
-      <main className="page-body">
+      <div className="page-body">
         <div className="page-inner">
           {error && <div className="error-box">{error}</div>}
 
@@ -116,7 +116,7 @@ export function ArchivePage({ sessions, refreshSessions }: Props) {
             </section>
           )}
         </div>
-      </main>
+      </div>
     </div>
   );
 }

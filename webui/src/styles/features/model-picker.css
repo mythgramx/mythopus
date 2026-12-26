@@ -216,7 +216,7 @@
   height: 36px;
   margin: 12px 18px 0;
   padding: 0 10px;
-  background: var(--surface);
+  background: var(--field);
   border: 1px solid var(--line);
   border-radius: 9px;
   color: var(--faint);
@@ -680,7 +680,7 @@
   width: 88px;
   height: 28px;
   padding: 0 8px;
-  background: var(--surface);
+  background: var(--field);
   border: 1px solid var(--line);
   border-radius: 7px;
   color: var(--fg);

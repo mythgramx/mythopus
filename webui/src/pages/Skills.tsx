@@ -282,7 +282,7 @@ export function SkillsPage() {
         </div>
       </header>
 
-      <main className="page-body">
+      <div className="page-body">
         <div className="page-inner">
           {error && <div className="error-box">{error}</div>}
           {notice && (
@@ -401,7 +401,7 @@ export function SkillsPage() {
             </div>
           </section>
         </div>
-      </main>
+      </div>
 
       {editor && (
         <div className="confirm-overlay" onClick={closeEditor}>

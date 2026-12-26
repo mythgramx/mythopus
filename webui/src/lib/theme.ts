@@ -71,7 +71,7 @@ export const THEME_PALETTES: ThemePalette[] = [
     id: "midnight",
     name: "Midnight",
     mode: "dark",
-    description: "Neutral graphite with a sky-blue accent.",
+    description: "Graphite shell, charcoal cards and pure-white ink.",
     collection: "core",
   },
   {
@@ -717,7 +717,7 @@ function apply(theme: ResolvedTheme, palette: ThemePalette) {
   const background = getComputedStyle(root).getPropertyValue("--bg").trim();
   document
     .querySelector('meta[name="theme-color"]')
-    ?.setAttribute("content", background || (theme === "dark" ? "#000000" : "#f4f4f4"));
+    ?.setAttribute("content", background || (theme === "dark" ? "#0a0a0a" : "#f4f4f4"));
   document.querySelector('meta[name="color-scheme"]')?.setAttribute("content", theme);
 }
 

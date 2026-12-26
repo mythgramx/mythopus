@@ -170,7 +170,7 @@ export function ArtifactsPage() {
         </div>
       </header>
 
-      <main className="page-body">
+      <div className="page-body">
         <div className="page-inner">
           <div className="page-section-head">
             <div className="search">
@@ -280,7 +280,7 @@ export function ArtifactsPage() {
             Store <code>{data?.artifactsDir ?? "—"}</code>
           </p>
         </div>
-      </main>
+      </div>
 
       {selected && (
         <div

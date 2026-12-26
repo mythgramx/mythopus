@@ -72,7 +72,7 @@
   padding: 0 9px;
   border: 1px solid var(--line-strong);
   border-radius: 8px;
-  background: var(--bg);
+  background: var(--field);
   color: var(--fg);
   font: inherit;
   font-size: 13px;
@@ -278,4 +278,3 @@
 .dot.waiting {
   background: var(--warn);
 }
-

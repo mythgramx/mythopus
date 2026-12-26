@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
-    <meta name="theme-color" content="#000000" />
+    <meta name="theme-color" content="#0a0a0a" />
     <meta name="color-scheme" content="dark" />
     <meta name="description" content="Mythopus is an autonomous, local, general-purpose AI agent with native tool calling." />
     <script>
@@ -11,7 +11,7 @@
       // the default. Mirrors webui/src/lib/theme.ts and styles/foundations/themes.css.
       (function () {
         var PALETTES = {
-          midnight: ["dark", "#000000"], obsidian: ["dark", "#05070d"], forest: ["dark", "#040906"],
+          midnight: ["dark", "#0a0a0a"], obsidian: ["dark", "#05070d"], forest: ["dark", "#040906"],
           ocean: ["dark", "#03080c"], dusk: ["dark", "#07060f"], ember: ["dark", "#0b0806"],
           wine: ["dark", "#0c0609"], slate: ["dark", "#07090b"], sand: ["dark", "#0b0906"],
           nebula: ["dark", "#090610"], paper: ["light", "#f4f4f4"], mist: ["light", "#eef2f7"],
@@ -108,6 +108,20 @@
           if (scheme) scheme.setAttribute("content", theme);
         } catch (error) {
           /* A blocked localStorage must not stop the page from rendering. */
+        }
+      })();
+    </script>
+    <script>
+      // Apply the stored interface scale before the first paint. Mirrors lib/uiScale.ts.
+      (function () {
+        try {
+          var raw = localStorage.getItem("mythopus.uiScale");
+          var scale = raw === null ? 0.9 : Number(raw);
+          if (!isFinite(scale) || scale < 0.7 || scale > 1.25) scale = 0.9;
+          document.documentElement.style.setProperty("--ui-scale", String(scale));
+          document.documentElement.dataset.uiScale = String(scale);
+        } catch (error) {
+          document.documentElement.style.setProperty("--ui-scale", "0.9");
         }
       })();
     </script>

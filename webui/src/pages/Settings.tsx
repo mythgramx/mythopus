@@ -64,6 +64,7 @@ import {
   type ThemePalette,
 } from "../lib/theme.ts";
 import { AcpAgentsSettings } from "../components/AcpAgentsSettings.tsx";
+import { useUiScale } from "../lib/uiScale.ts";
 import { CustomThemeDialog } from "../components/CustomThemeDialog.tsx";
 import { FailoverSettings } from "../components/FailoverSettings.tsx";
 import { ModesSettings } from "../components/ModesSettings.tsx";
@@ -836,6 +837,7 @@ function ThemeTile({
 export function SettingsPage({ onChanged }: Props) {
   const navigate = useNavigate();
   const { mode: themeMode, theme: resolvedTheme, palette, paletteId, setMode: setThemeMode, setPalette } = useTheme();
+  const { scale: uiScale, options: uiScaleOptions, setScale: setUiScale } = useUiScale();
   const [themeCollection, setThemeCollection] = useState<ThemeCollection>(() => palette.collection);
   const [customEditor, setCustomEditor] = useState<{ id: string | null } | null>(null);
   const collectionPalettes = palettesForCollection(themeCollection);
@@ -1706,7 +1708,7 @@ export function SettingsPage({ onChanged }: Props) {
           )}
         </nav>
 
-        <main className="settings-main">
+        <div className="settings-main">
           {tab === "models" && (
             <>
               <div className="page-section-head">
@@ -1862,6 +1864,25 @@ export function SettingsPage({ onChanged }: Props) {
                         ? `Following the system, currently ${resolvedTheme} · ${palette.name}.`
                         : `${palette.name} · always ${themeMode}.`}{" "}
                       The choice is stored in this browser.
+                    </p>
+                  </div>
+
+                  <div className="settings-appearance settings-scale">
+                    <div className="segmented" role="group" aria-label="Interface scale">
+                      {uiScaleOptions.map((option) => (
+                        <button
+                          key={option.value}
+                          type="button"
+                          className={uiScale === option.value ? "active" : ""}
+                          aria-pressed={uiScale === option.value}
+                          onClick={() => setUiScale(option.value)}
+                        >
+                          {option.label}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="hint">
+                      Interface scale · shrinks the whole app, not just text. Stored in this browser.
                     </p>
                   </div>
 
@@ -3331,7 +3352,7 @@ export function SettingsPage({ onChanged }: Props) {
               </div>
             </>
           )}
-        </main>
+        </div>
       </div>
 
       {customEditor && (

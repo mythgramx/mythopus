@@ -348,7 +348,7 @@ export function KnowledgePage() {
         </div>
       </header>
 
-      <main className="page-body">
+      <div className="page-body">
         <div className="page-inner">
           {error && <div className="error-box">{error}</div>}
           {notice && (
@@ -485,7 +485,7 @@ export function KnowledgePage() {
             </div>
           </section>
         </div>
-      </main>
+      </div>
 
       {createOpen && (
         <div className="confirm-overlay" onClick={closeCreate}>

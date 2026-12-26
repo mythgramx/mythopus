@@ -123,87 +123,89 @@ function Shell() {
         refreshSettings={refreshSettings}
       />
 
-      <Routes>
-        <Route
-          path="/"
-          element={
-            <Home
-              settings={settings}
-              sidebarOpen={sidebarOpen}
-              onOpenSettings={() => navigate("/settings")}
-              refreshSessions={refreshSessions}
-              refreshSettings={refreshSettings}
-            />
-          }
-        />
-        <Route
-          path="/settings"
-          element={
-            <SettingsPage
-              onChanged={() => {
-                refreshSettings();
-                refreshSessions();
-              }}
-            />
-          }
-        />
-        <Route
-          path="/profile"
-          element={
-            <ProfilePage
-              profiles={profiles}
-              activeProfile={activeProfile}
-              refreshProfiles={refreshProfiles}
-            />
-          }
-        />
-        <Route
-          path="/chat/*"
-          element={<ChatRoute settings={settings} onOpenSettings={() => navigate("/settings")} refreshSessions={refreshSessions} refreshSettings={refreshSettings} />}
-        />
-        <Route path="/archive" element={<ArchivePage sessions={sessions} refreshSessions={refreshSessions} />} />
-        <Route path="/skills" element={<SkillsPage />} />
-        <Route path="/sub-agents" element={<SubAgentsPage />} />
-        <Route path="/custom-agents" element={<CustomAgentsPage />} />
-        <Route path="/multi-agent" element={<MultiAgentPage />} />
-        <Route
-          path="/automations"
-          element={
-            <Suspense fallback={<PageSkeleton />}>
-              <AutomationsPage />
-            </Suspense>
-          }
-        />
-        <Route
-          path="/kanban"
-          element={
-            <Suspense fallback={<PageSkeleton />}>
-              <KanbanPage />
-            </Suspense>
-          }
-        />
-        <Route path="/artifacts" element={<ArtifactsPage />} />
-        <Route path="/slides" element={<SlidesPage />} />
-        <Route path="/designs" element={<DesignsPage />} />
-        <Route path="/channels" element={<ChannelsPage />} />
-        <Route path="/connectors" element={<ConnectorsPage />} />
-        <Route path="/mcp" element={<McpPage />} />
-        <Route path="/memory" element={<MemoryPage />} />
-        <Route path="/knowledge" element={<KnowledgePage />} />
-        <Route
-          path="/side-by-side"
-          element={
-            <SideBySide
-              sessions={sessions}
-              settings={settings}
-              onOpenSettings={() => navigate("/settings")}
-              refreshSessions={refreshSessions}
-              refreshSettings={refreshSettings}
-            />
-          }
-        />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      <main className="app-main">
+        <Routes>
+          <Route
+            path="/"
+            element={
+              <Home
+                settings={settings}
+                sidebarOpen={sidebarOpen}
+                onOpenSettings={() => navigate("/settings")}
+                refreshSessions={refreshSessions}
+                refreshSettings={refreshSettings}
+              />
+            }
+          />
+          <Route
+            path="/settings"
+            element={
+              <SettingsPage
+                onChanged={() => {
+                  refreshSettings();
+                  refreshSessions();
+                }}
+              />
+            }
+          />
+          <Route
+            path="/profile"
+            element={
+              <ProfilePage
+                profiles={profiles}
+                activeProfile={activeProfile}
+                refreshProfiles={refreshProfiles}
+              />
+            }
+          />
+          <Route
+            path="/chat/*"
+            element={<ChatRoute settings={settings} onOpenSettings={() => navigate("/settings")} refreshSessions={refreshSessions} refreshSettings={refreshSettings} />}
+          />
+          <Route path="/archive" element={<ArchivePage sessions={sessions} refreshSessions={refreshSessions} />} />
+          <Route path="/skills" element={<SkillsPage />} />
+          <Route path="/sub-agents" element={<SubAgentsPage />} />
+          <Route path="/custom-agents" element={<CustomAgentsPage />} />
+          <Route path="/multi-agent" element={<MultiAgentPage />} />
+          <Route
+            path="/automations"
+            element={
+              <Suspense fallback={<PageSkeleton />}>
+                <AutomationsPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/kanban"
+            element={
+              <Suspense fallback={<PageSkeleton />}>
+                <KanbanPage />
+              </Suspense>
+            }
+          />
+          <Route path="/artifacts" element={<ArtifactsPage />} />
+          <Route path="/slides" element={<SlidesPage />} />
+          <Route path="/designs" element={<DesignsPage />} />
+          <Route path="/channels" element={<ChannelsPage />} />
+          <Route path="/connectors" element={<ConnectorsPage />} />
+          <Route path="/mcp" element={<McpPage />} />
+          <Route path="/memory" element={<MemoryPage />} />
+          <Route path="/knowledge" element={<KnowledgePage />} />
+          <Route
+            path="/side-by-side"
+            element={
+              <SideBySide
+                sessions={sessions}
+                settings={settings}
+                onOpenSettings={() => navigate("/settings")}
+                refreshSessions={refreshSessions}
+                refreshSettings={refreshSettings}
+              />
+            }
+          />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </main>
 
       <ConfirmHost />
     </div>

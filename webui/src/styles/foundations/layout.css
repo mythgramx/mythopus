@@ -4,8 +4,25 @@
   display: flex;
   width: 100%;
   height: 100%;
+  height: 100dvh;
+  /* Viewport units are zoomed with the root UI scale, so offset it to stay edge to edge. */
+  height: calc(100dvh / var(--ui-scale, 1));
   overflow: hidden;
   background: var(--bg);
+}
+
+/* The work surface floats inside the shell as one rounded card. */
+.app-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin: 12px 12px 12px 0;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface);
 }
 
 /* ---------- resizable panes ---------- */
@@ -65,4 +82,3 @@ body.resizing-sidebar * {
   cursor: col-resize !important;
   user-select: none !important;
 }
-

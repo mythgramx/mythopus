@@ -26,7 +26,7 @@ type Tab = "icons" | "svg" | "upload";
 
 const PAGE_SIZE = 96;
 const MAX_FILE_BYTES = 100_000;
-const PRESET_COLORS = ["#a1a1a1", "#9bd9fe", "#3dd4ff", "#3ddc84", "#e3b341", "#ff8f87", "#c084fc", "#f472b6"];
+const PRESET_COLORS = ["#b3b3b3", "#9bd9fe", "#3dd4ff", "#3ddc84", "#e3b341", "#ff8f87", "#c084fc", "#f472b6"];
 
 function labelFor(name: string): string {
   return name

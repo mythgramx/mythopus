@@ -6,7 +6,6 @@
   flex: none;
   display: flex;
   flex-direction: column;
-  border-right: 1px solid var(--line);
   background: var(--bg);
   position: relative;
   z-index: 10;
@@ -78,7 +77,7 @@
   place-items: center;
   width: 32px;
   height: 32px;
-  border-radius: 8px;
+  border-radius: 10px;
   color: var(--muted);
   background: transparent;
   transition: background 0.15s, color 0.15s;
@@ -271,7 +270,7 @@
   gap: 9px;
   width: 100%;
   padding: 6px 10px;
-  border-radius: 8px;
+  border-radius: 10px;
   color: var(--muted);
   font-size: 13px;
   text-align: left;
@@ -433,7 +432,7 @@
   gap: 8px;
   width: 100%;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: 10px;
   color: var(--muted);
   font-size: 13px;
   text-align: left;
@@ -512,4 +511,3 @@
   background: var(--hover);
   color: var(--fg);
 }
-

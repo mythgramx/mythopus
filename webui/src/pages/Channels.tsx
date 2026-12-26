@@ -318,7 +318,7 @@ export function ChannelsPage() {
         </div>
       </header>
 
-      <main className="page-body">
+      <div className="page-body">
         <div className="page-inner">
           <div className="stat-strip">
             <div className="stat">
@@ -514,7 +514,7 @@ export function ChannelsPage() {
             </p>
           </section>
         </div>
-      </main>
+      </div>
 
       {dialog && (
         <div className="confirm-overlay" onClick={() => !saving && (setDialog(null), setForm(null))}>

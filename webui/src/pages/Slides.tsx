@@ -108,7 +108,7 @@ export function SlidesPage() {
         </div>
       </header>
 
-      <main className="page-body">
+      <div className="page-body">
         <div className="page-inner">
           <div className="page-section-head">
             <div className="search">
@@ -201,7 +201,7 @@ export function SlidesPage() {
             Store <code>{data?.slidesDir ?? "—"}</code>
           </p>
         </div>
-      </main>
+      </div>
 
       {viewing && (
         <div className="confirm-overlay" onClick={() => setViewing(null)}>

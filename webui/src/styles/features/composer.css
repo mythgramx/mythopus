@@ -3,7 +3,7 @@
 .composer {
   flex: none;
   padding: 12px 24px 16px;
-  background: var(--bg);
+  background: var(--surface);
 }
 
 .composer-inner {

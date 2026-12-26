@@ -42,7 +42,7 @@
   padding: 8px 10px;
   border: 1px solid var(--line);
   border-radius: 9px;
-  background: var(--bg);
+  background: var(--field);
 }
 
 .subagent-tool-option {
@@ -168,4 +168,3 @@
   color: var(--faint);
   font-family: var(--sans);
 }
-

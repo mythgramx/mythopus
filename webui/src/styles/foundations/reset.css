@@ -10,6 +10,11 @@ body,
   margin: 0;
 }
 
+/* Scale the complete interface as one unit (portals included). */
+html {
+  zoom: var(--ui-scale, 0.9);
+}
+
 body {
   background: var(--bg);
   color: var(--fg);

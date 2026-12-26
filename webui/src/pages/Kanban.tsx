@@ -257,7 +257,7 @@ export function KanbanPage() {
             <p>Loading the boards…</p>
           </div>
         </header>
-        <main className="page-body kb-body">
+        <div className="page-body kb-body">
           <div className="kb-skeleton" aria-label="Loading the board">
             {Array.from({ length: 4 }).map((_, index) => (
               <div className="kb-skeleton-column" key={index}>
@@ -267,7 +267,7 @@ export function KanbanPage() {
               </div>
             ))}
           </div>
-        </main>
+        </div>
       </div>
     );
   }
@@ -297,7 +297,7 @@ export function KanbanPage() {
         </div>
       </header>
 
-      <main className="page-body kb-body">
+      <div className="page-body kb-body">
         {error && (
           <div className="kb-banner alert" role="alert">
             <TriangleAlert size={14} />
@@ -598,7 +598,7 @@ export function KanbanPage() {
         <p className="kb-live" role="status" aria-live="polite">
           {live}
         </p>
-      </main>
+      </div>
 
       {cardDialog && view && (!cardDialog.cardId || dialogCard) && (
         <KanbanCardDialog

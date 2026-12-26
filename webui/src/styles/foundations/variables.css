@@ -1,33 +1,39 @@
 /* Mythopus — monochrome interface, dark by default with a full light theme.
  *
  * Both themes use the same token names so a component never branches on the theme. Dark is the
- * original palette; light inverts the layering (page is grey, surfaces are white) and darkens the
- * status colours so text keeps its contrast on white.
+ * default palette: a graphite shell, a raised work surface and pure-white ink. Light inverts the
+ * layering (page is grey, surfaces are white) and darkens the status colours so text keeps its
+ * contrast on white.
  */
 
 :root {
   color-scheme: dark;
-  --bg: #000000;
-  --surface: #121212;
-  --surface-2: #0a0a0a;
-  --surface-3: #101010;
-  --line: #1f1f1f;
-  --line-strong: #2a2a2a;
-  --fg: #ededed;
-  --muted: #a1a1a1;
-  --faint: #808080;
+  /* Whole-interface scale. Kept below 1 so the desktop UI fits more on screen; changed in
+     Settings → Preferences → Appearance (see lib/uiScale.ts and the index.html prepaint). */
+  --ui-scale: 0.9;
+  --bg: #0a0a0a;
+  --surface: #171717;
+  --surface-2: #171717;
+  --surface-3: #282828;
+  /* Inputs and user bubbles. The Midnight palette gives this its own tone in themes.css. */
+  --field: var(--surface-2);
+  --line: #2e2e2e;
+  --line-strong: #3d3d3d;
+  --fg: #ffffff;
+  --muted: #b3b3b3;
+  --faint: #9a9a9a;
   /* Mode names under the prompt box read as white on the dark shell. */
   --mode-name: #ffffff;
   /* Adaptive mode icons: white on dark, black on light. */
   --mode-icon-ink: #ffffff;
   --hover: rgba(255, 255, 255, 0.07);
   --active: rgba(255, 255, 255, 0.12);
-  --wash: rgba(255, 255, 255, 0.025);
-  --ring: rgba(255, 255, 255, 0.1);
-  --btn: #ededed;
-  --btn-fg: #000000;
-  --btn-hover: #ffffff;
-  --selection-fg: #000000;
+  --wash: rgba(255, 255, 255, 0.03);
+  --ring: rgba(255, 255, 255, 0.12);
+  --btn: #ffffff;
+  --btn-fg: #0a0a0a;
+  --btn-hover: #e8e8e8;
+  --selection-fg: #0a0a0a;
   --scrim: rgba(0, 0, 0, 0.66);
   --danger: #ff5f56;
   --warn: #d8b45a;
@@ -48,7 +54,7 @@
   --danger-soft: rgba(255, 95, 86, 0.15);
   --warn-soft: rgba(216, 180, 90, 0.15);
   --ok-soft: rgba(61, 220, 132, 0.15);
-  --term-selection: rgba(237, 237, 237, 0.22);
+  --term-selection: rgba(255, 255, 255, 0.22);
   /* ANSI hues for the terminal and syntax highlighting, so both follow the palette. */
   --ansi-red: #ff6b6b;
   --ansi-green: #3ddc84;
@@ -68,7 +74,7 @@
   --shine-3: #a8a8a8;
   --shine-4: #ffffff;
   --orb-base: #0a0a0a;
-  --term-bg: #000000;
+  --term-bg: #0a0a0a;
   --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.45);
   --shadow-sm: 0 10px 30px rgba(0, 0, 0, 0.55);
   --shadow-md: 0 16px 44px rgba(0, 0, 0, 0.6);
@@ -148,4 +154,3 @@
   --shadow-xl: 0 24px 64px rgba(15, 15, 15, 0.14);
   --shadow-2xl: 0 30px 90px rgba(15, 15, 15, 0.16);
 }
-

@@ -12,13 +12,13 @@ export function PageSkeleton({ cards = 6 }: { cards?: number }) {
           <span className="skel-bar skel-bar-sub" aria-hidden="true" />
         </div>
       </header>
-      <main className="page-body">
+      <div className="page-body">
         <div className="auto-skeleton-grid" aria-hidden="true">
           {Array.from({ length: cards }).map((_, index) => (
             <div className="auto-skeleton" key={index} />
           ))}
         </div>
-      </main>
+      </div>
     </div>
   );
 }

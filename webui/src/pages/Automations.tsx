@@ -383,7 +383,7 @@ export function AutomationsPage() {
         </div>
       </header>
 
-      <main className="page-body">
+      <div className="page-body">
         <div className="page-inner">
           <div className="stat-strip">
             <div className="stat">
@@ -697,7 +697,7 @@ export function AutomationsPage() {
             </div>
           )}
         </div>
-      </main>
+      </div>
 
       {editor && data && (
         <AutomationEditor

@@ -383,7 +383,7 @@ export function ConnectorsPage() {
         </div>
       </header>
 
-      <main className="page-body">
+      <div className="page-body">
         <div className="page-inner">
           {notice && (
             <div className="skill-notice">
@@ -718,7 +718,7 @@ export function ConnectorsPage() {
             </div>
           </div>
         )}
-      </main>
+      </div>
     </div>
   );
 }

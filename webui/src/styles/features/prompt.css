@@ -121,7 +121,7 @@
 
 .prompt {
   position: relative;
-  background: var(--surface);
+  background: var(--field);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);
   padding: 12px;
@@ -539,7 +539,7 @@
   padding: 8px 10px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: var(--surface-2);
+  background: var(--field);
 }
 
 .queued-prompts-head {

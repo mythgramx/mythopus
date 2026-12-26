@@ -614,7 +614,7 @@ button.auto-chip:hover:not(:disabled) {
   padding: 0 9px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: var(--surface);
+  background: var(--field);
   outline: 0;
   color: var(--fg);
   font-size: 12px;

@@ -486,7 +486,7 @@ export function MultiAgentPage() {
         </div>
       </header>
 
-      <main className="page-body">
+      <div className="page-body">
         <div className="page-inner">
           {error && <div className="error-box">{error}</div>}
           {notice && (
@@ -801,7 +801,7 @@ export function MultiAgentPage() {
             </div>
           )}
         </div>
-      </main>
+      </div>
 
       {draft && (
         <div className="confirm-overlay" onClick={() => !draftBusy && setDraft(null)}>

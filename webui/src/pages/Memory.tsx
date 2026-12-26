@@ -263,7 +263,7 @@ export function MemoryPage() {
         </div>
       </header>
 
-      <main className="page-body">
+      <div className="page-body">
         <div className="page-inner">
           {error && <div className="error-box">{error}</div>}
           {notice && (
@@ -408,7 +408,7 @@ export function MemoryPage() {
             </div>
           </section>
         </div>
-      </main>
+      </div>
 
       {editor && (
         <div className="confirm-overlay" onClick={closeEditor}>

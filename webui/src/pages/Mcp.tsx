@@ -386,7 +386,7 @@ export function McpPage() {
         </div>
       </header>
 
-      <main className="page-body">
+      <div className="page-body">
         <div className="page-inner">
           {notice && (
             <div className="skill-notice">
@@ -610,7 +610,7 @@ export function McpPage() {
             </div>
           )}
         </div>
-      </main>
+      </div>
 
       {createKind && (
         <ServerDialog

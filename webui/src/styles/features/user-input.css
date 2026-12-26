@@ -70,7 +70,7 @@
   border: 1px solid var(--line);
   border-radius: 7px;
   color: var(--fg);
-  background: var(--bg);
+  background: var(--field);
   font: inherit;
   font-size: 12px;
 }
@@ -223,4 +223,3 @@
     flex-basis: calc(100% - 80px);
   }
 }
-

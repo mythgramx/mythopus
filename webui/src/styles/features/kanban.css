@@ -292,7 +292,7 @@
   padding: 8px 9px;
   border: 1px solid var(--line-strong);
   border-radius: 9px;
-  background: var(--surface);
+  background: var(--field);
   color: var(--fg);
   font-size: 12.5px;
   line-height: 1.45;
@@ -745,7 +745,7 @@
   padding: 0 10px;
   border: 1px solid var(--line);
   border-radius: 9px;
-  background: var(--surface);
+  background: var(--field);
   color: var(--fg);
   font-size: 12.5px;
   outline: 0;
@@ -981,7 +981,7 @@
   padding: 0 10px;
   border: 1px solid var(--line);
   border-radius: 9px;
-  background: var(--surface);
+  background: var(--field);
   color: var(--fg);
   font-size: 12.5px;
   outline: 0;
