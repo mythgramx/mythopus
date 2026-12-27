@@ -6,7 +6,7 @@ import { connectGlobal } from "../lib/ws.ts";
 import { SessionStream } from "../lib/stream.ts";
 import { chatDraftKey, clearDraft, usePersistentDraft } from "../lib/drafts.ts";
 import { copyText } from "../lib/clipboard.ts";
-import { NEW_ISSUE_URL } from "../lib/links.ts";
+import { openBugReport } from "../lib/links.ts";
 import { downloadChatJson, downloadHtml, downloadMarkdown, printConversation } from "../lib/exportChat.ts";
 import { sessionAssetIds, sessionEmbeddedUrls } from "../lib/sessionAssets.ts";
 import { onOpenSubAgentRequest } from "../lib/subAgentBus.ts";
@@ -673,13 +673,10 @@ export function Chat({ id, embedded = false, settings, onOpenSettings, refreshSe
   };
 
   const reportProblem = () => {
-    const url = new URL(NEW_ISSUE_URL);
-    url.searchParams.set("title", `Problem with chat: ${title}`);
-    url.searchParams.set(
-      "body",
-      `Describe the problem here.\n\n---\nSession: ${id}\nPage: ${window.location.href}\nApp: Mythopus`,
-    );
-    window.open(url.toString(), "_blank", "noopener,noreferrer");
+    openBugReport(`Problem with chat: ${title}`, {
+      Session: id ?? "",
+      Provider: providerName ?? "",
+    });
   };
 
   const confirmDelete = async () => {

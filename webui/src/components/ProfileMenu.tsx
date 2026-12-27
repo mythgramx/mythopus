@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { ArchiveRestore, Check, ChevronUp, HardDrive, Info, Pencil, Plus, Settings, UserRound } from "lucide-react";
+import { ArchiveRestore, Bug, Check, ChevronUp, HardDrive, Info, Pencil, Plus, Settings, UserRound } from "lucide-react";
 import type { Profile } from "../lib/types.ts";
+import { openBugReport } from "../lib/links.ts";
 import { ProfileAvatar } from "./ProfileAvatar.tsx";
 
 interface Props {
@@ -199,6 +200,18 @@ export function ProfileMenu({ variant, profiles, activeProfile, onCreate, onEdit
           <button type="button" role="menuitem" className="profile-menu-item" onClick={() => go("/settings")}>
             <Settings size={17} />
             <span>Settings</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="profile-menu-item"
+            onClick={() => {
+              setOpen(false);
+              openBugReport();
+            }}
+          >
+            <Bug size={17} />
+            <span>Report a bug</span>
           </button>
           <button
             type="button"

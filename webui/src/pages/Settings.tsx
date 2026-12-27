@@ -4,6 +4,7 @@ import { api, formatPrice, formatTokens } from "../lib/api.ts";
 import { AppSelect } from "../components/AppSelect.tsx";
 import { McpIcon } from "../components/McpIcon.tsx";
 import { confirmAction } from "../lib/confirm.tsx";
+import { openBugReport } from "../lib/links.ts";
 import type {
   AcpOverview,
   ConnectorsResponse,
@@ -25,6 +26,7 @@ import {
   BookOpen,
   Bot,
   Brain,
+  Bug,
   Cable,
   Check,
   ChevronLeft,
@@ -1613,6 +1615,16 @@ export function SettingsPage({ onChanged }: Props) {
         <div className="page-heading">
           <h1>Settings</h1>
           <p>Configure how Mythopus runs: models, context, integrations, and data.</p>
+        </div>
+        <div className="page-topbar-actions">
+          <button
+            className="btn"
+            onClick={() =>
+              openBugReport("Problem with Mythopus", meta?.platform ? { Platform: meta.platform } : {})
+            }
+          >
+            <Bug size={15} /> Report a bug
+          </button>
         </div>
       </header>
 

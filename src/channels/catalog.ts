@@ -323,7 +323,7 @@ export const CHANNEL_CATALOG: Record<ChannelKind, ChannelCatalogEntry> = {
     label: "Webchat",
     tagline: "A ready-to-share chat page for phones, with no third-party account.",
     transport: "Built into Mythopus (public widget URL)",
-    docs: "https://github.com/mythgram-ai/mythgram",
+    docs: "https://github.com/mythgramx/mythopus",
     fields: [
       {
         key: "welcome",

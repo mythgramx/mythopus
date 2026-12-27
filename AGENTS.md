@@ -22,9 +22,9 @@ Data: `.mythopus/` next to the launch directory (SQLite + uploads + cache + logs
 
 A third mode turns the same agent into an ACP agent for editors: `npx --yes mythopus` (see §6.13).
 
-The product is **Mythopus**. The GitHub project and some checkout folders are still named
-`mythgram-ai/mythgram` / `mythgram`; `webui/src/lib/links.ts` intentionally points at that remote until
-the repository is renamed. `.mythgram` data, `MYTHGRAM_*` env vars and `mythgram.*` browser keys are
+The product is **Mythopus**. The GitHub project is `mythgramx/mythopus`; `webui/src/lib/links.ts` points
+issue reports and documentation links at it. Some checkout folders, git history and the legacy identifiers
+below still say `mythgram`. `.mythgram` data, `MYTHGRAM_*` env vars and `mythgram.*` browser keys are
 accepted only for migration compatibility; a datadir from any earlier release is adopted on first start
 (`src/datadir/index.ts`, `src/util/env.ts`, `webui/src/lib/legacyStorage.ts`, `src/acp/config.ts`).
 
@@ -466,7 +466,7 @@ browser ──HTTP/SSE/WS──► Vite :2000 ──proxy /api──► Express 
         │   ├── ConnectorConnectCard.tsx ← pending/connected/failed connector card with OAuth Connect button
         │   ├── Sidebar.tsx    ← 52px icon rail that expands into a chat-history sidebar with per-chat menu
         │   ├── ProfileAvatar.tsx ← profile logo (generated or uploaded), app mark, initials fallback
-        │   ├── ProfileMenu.tsx ← rail/footer profile button and popover (Go to profile, edit, switch, create, Settings, About)
+        │   ├── ProfileMenu.tsx ← rail/footer profile button and popover (Go to profile, edit, switch, create, Settings, Report a bug, About)
         │   ├── ProfileDialog.tsx ← create/edit profile dialog: generated-logo grid (infinite scroll), upload fallback, switch-now
         │   ├── ChatMenu.tsx   ← 380px chat-details flyout: status/workspace/provider/model/times/tokens, copy, rename, pin, delete
         │   ├── WorkspacePicker.tsx ← folder browser with absolute paths, "use as default"
@@ -493,7 +493,7 @@ browser ──HTTP/SSE/WS──► Vite :2000 ──proxy /api──► Express 
         │   ├── useResizable.ts ← pointer/touch/keyboard sidebar resize with persisted widths
         │   ├── exportChat.ts  ← Markdown/HTML/JSON builders, downloads and print
         │   ├── slidesExport.ts ← html2canvas slide capture + JSZip/pptxgenjs export
-        │   ├── links.ts       ← repository and new-issue URLs
+        │   ├── links.ts       ← repository URL + prefilled bug-report links (openBugReport)
         │   ├── sessionAssets.ts ← asset IDs created by this chat, parsed from tool output
         │   ├── subAgentBus.ts ← in-page request to open a sub-agent run in the side panel
         │   ├── stream.ts      ← SessionStream: snapshot + SSE, rAF batching, dedupe by seq
@@ -1876,7 +1876,8 @@ so starting a new profile behaves like a fresh Mythopus start.
 * **Health.** `/api/health` includes `profile: {id, name}` and `datadir`, so the UI can prove which
   profile is live. `/api/settings` returns `profileId` for draft scoping.
 * **UI.** `ProfileMenu.tsx` is the active-profile button at the bottom of the rail and of the expanded
-  sidebar; it opens Go to profile, Edit profile, the profile list with Switch, Create profile, Settings and About
+  sidebar; it opens Go to profile, Edit profile, the profile list with Switch, Create profile, Settings,
+  Report a bug and About
   Mythopus. `/profile` (`Profile.tsx`) shows the active profile, every profile with data paths, and the
   create/edit/delete dialogs (`ProfileDialog.tsx`). The dialog's logo field has two modes: **Generated**
   (the default) shows a scrollable grid of identicons — reaching the bottom asks the server for another
@@ -2429,7 +2430,7 @@ lives in `connector_settings` and `connectors`.
 
 * The three-dot menu in the chat header exposes Rename, Pin/Unpin, Archive/Unarchive, Fork,
   View chat details, Export chat (Markdown/HTML), Download chat (JSON), Side by side,
-  Search in chat, Print conversation, New chat, Copy session link, Report a problem,
+  Search in chat, Print conversation, New chat, Copy session link, Report a bug,
   Clear conversation and Delete.
 * **New chat** navigates to `/` (Home) so the user starts a fresh chat from the home prompt box.
   There are no client-side tabs and no `/chat/tab=` route.
@@ -2651,7 +2652,8 @@ Single source of truth for one session's view.
 ### Settings
 
 `/settings` is a page with a grouped left rail (`?tab=<name>` deep-links to one, `SettingsTab` +
-`SETTINGS_TABS` are the allow-list). Groups, in order:
+`SETTINGS_TABS` are the allow-list) and a **Report a bug** action in the topbar that is visible on every tab
+(prefilled issue on `mythgramx/mythopus`). Groups, in order:
 **Models**, **Modes**, **Preferences**, **Custom instructions** · **Context**, **Memory** ·
 **Retries**, **Failover** · **Search** · **Connectors**, **MCP**, **ACP**, **ACP agents** ·
 **Voice** · **Storage**, **Backup**, **Data** · **About**. The groups are data (`settingsNavGroups`) rendered

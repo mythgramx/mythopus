@@ -274,7 +274,7 @@ export function ChatActionsMenu({
           <div className="chat-actions-sep" />
 
           <button type="button" role="menuitem" className="chat-actions-item" onClick={() => act(onReport)}>
-            <Bug size={16} /> Report a problem
+            <Bug size={16} /> Report a bug
           </button>
           <button type="button" role="menuitem" className="chat-actions-item" onClick={() => act(onClear)}>
             <Eraser size={16} /> Clear conversation
