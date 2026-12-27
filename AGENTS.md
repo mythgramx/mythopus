@@ -2779,6 +2779,11 @@ Never hardcode a colour in a feature sheet: `#fff` text on a panel, a `rgba(255,
 `#242424` scrim silently breaks the other palettes. Accent-driven chrome uses `--accent`, `--accent-rgb`
 (a triplet for `rgba(var(--accent-rgb), …)`), `--accent-soft`, `--accent-line`; terminal/syntax colours
 use the `--ansi-*` and `--code-*` tokens; status tints use `--danger-soft` / `--warn-soft` / `--ok-soft`.
+Elevation is the six `--shadow-*` tokens only — a popup, menu, modal or toast never carries its own
+`box-shadow`. Every **dark** palette sets all six to `none`: a black shadow on a near-black shell only
+smudges the surface, so surfaces separate with their `--line` / `--line-strong` border instead. Only light
+palettes draw a drop shadow (`customTheme.ts` follows the same rule through `SHADOWS_DARK` /
+`SHADOWS_LIGHT`). Ring and glow effects (`inset 0 0 0 …`, the Working orb) are not elevation and stay.
 Adding a palette means a new block in both `themes.css` and the `THEME_PALETTES` catalogue
 (`lib/theme.ts`) plus the pre-paint map in `webui/index.html` (the only duplication, because the script
 cannot import TypeScript). `lib/theme.ts` owns the mode (`light` | `dark` | `system`, stored as

@@ -29,13 +29,14 @@ export const CUSTOM_THEMES_STORAGE_KEY = "mythopus.customThemes";
 const MAX_CUSTOM_THEMES = 100;
 const HEX = /^#[0-9a-f]{6}$/i;
 const CUSTOM_ID = /^custom-[a-z0-9]+$/;
+/** Dark palettes draw no drop shadows, matching the built-in dark tokens. */
 const SHADOWS_DARK = {
-  "--shadow-xs": "0 1px 2px rgba(0, 0, 0, 0.45)",
-  "--shadow-sm": "0 10px 30px rgba(0, 0, 0, 0.55)",
-  "--shadow-md": "0 16px 44px rgba(0, 0, 0, 0.60)",
-  "--shadow-lg": "0 20px 56px rgba(0, 0, 0, 0.75)",
-  "--shadow-xl": "0 24px 80px rgba(0, 0, 0, 0.80)",
-  "--shadow-2xl": "0 30px 100px rgba(0, 0, 0, 0.85)",
+  "--shadow-xs": "none",
+  "--shadow-sm": "none",
+  "--shadow-md": "none",
+  "--shadow-lg": "none",
+  "--shadow-xl": "none",
+  "--shadow-2xl": "none",
 };
 const SHADOWS_LIGHT = {
   "--shadow-xs": "0 1px 2px rgba(15, 15, 15, 0.08)",

@@ -75,12 +75,14 @@
   --shine-4: #ffffff;
   --orb-base: #0a0a0a;
   --term-bg: #0a0a0a;
-  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.45);
-  --shadow-sm: 0 10px 30px rgba(0, 0, 0, 0.55);
-  --shadow-md: 0 16px 44px rgba(0, 0, 0, 0.6);
-  --shadow-lg: 0 20px 56px rgba(0, 0, 0, 0.75);
-  --shadow-xl: 0 24px 80px rgba(0, 0, 0, 0.8);
-  --shadow-2xl: 0 30px 100px rgba(0, 0, 0, 0.85);
+  /* Dark mode draws no drop shadows: a black shadow on a near-black shell only smudges the
+     surface, so popups and panels separate with their hairline border instead. */
+  --shadow-xs: none;
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: none;
+  --shadow-xl: none;
+  --shadow-2xl: none;
   --radius: 16px;
   --radius-sm: 8px;
   --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
