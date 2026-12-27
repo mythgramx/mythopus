@@ -232,6 +232,7 @@ export function deriveCustomTokens(colors: ThemeColors, mode: ResolvedTheme): Re
   set("surface", surface);
   set("surface-2", surface2);
   set("surface-3", surface3);
+  set("field", dark ? surface3 : surface2);
   set("line", line);
   set("line-strong", lineStrong);
   set("fg", fg);
