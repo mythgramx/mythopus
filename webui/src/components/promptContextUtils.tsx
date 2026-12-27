@@ -1,25 +1,18 @@
 import type { ReactNode } from "react";
-import {
-  BookOpen,
-  Bot,
-  Brain,
-  FileText,
-  Plug,
-  ScrollText,
-  Sparkles,
-} from "lucide-react";
+import { Bot, FileText, Plug, ScrollText, Sparkles } from "lucide-react";
 import { getClassWithColor } from "file-icons-js";
 import type { PromptContextItem, PromptContextKind } from "../lib/types.ts";
 import { McpIcon } from "./McpIcon.tsx";
+import { NAV_ICONS } from "../lib/navIcons.tsx";
 
 type KindIcon = (props: { size?: number; className?: string }) => ReactNode;
 
 export const KIND_ICONS: Record<PromptContextKind, KindIcon> = {
   instruction: ScrollText,
-  skill: Sparkles,
-  memory: Brain,
+  skill: NAV_ICONS.skills,
+  memory: NAV_ICONS.memory,
   subagent: Bot,
-  knowledge: BookOpen,
+  knowledge: NAV_ICONS.knowledge,
   mcp: McpIcon,
   connector: Plug,
   file: FileText,

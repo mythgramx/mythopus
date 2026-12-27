@@ -2803,7 +2803,10 @@ surfaces that are not CSS read the same tokens at runtime: the xterm palette (`T
 `ThemeProvider`) and syntax highlighting (`vendor/highlight.css` uses `--code-*`). Text sitting on a
 permanently dark chip (the artifact preview hint, the slide card overlay) stays `#fff` on purpose.
 
-Icons come from `lucide-react`; do not add hand-drawn icon SVGs. The two exceptions are brand marks
+Icons come from `lucide-react`; do not add hand-drawn icon SVGs. A destination's glyph lives once in
+`webui/src/lib/navIcons.tsx` (`NAV_ICONS` + `<NavIcon name=…>`): the sidebar, the destination pages, the
+`/` palette (`KIND_ICONS`) and Settings' nav groups all read that map, so changing an icon there changes
+it on every surface at once — never hand-pick a second glyph for the same destination. The two exceptions are brand marks
 Lucide 1.x no longer ships: `McpIcon.tsx` (the official Model Context Protocol mark, used by the rail,
 sidebar, Settings nav, MCP page and local server logo) and `GithubIcon.tsx` (the GitHub mark on the Home
 repository link). The MCP glyph sets its geometry through an inline `style` because `.rail-btn svg` and

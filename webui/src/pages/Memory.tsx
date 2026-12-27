@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
-  Brain,
   Check,
   Copy,
   FileText,
@@ -16,6 +15,7 @@ import {
 } from "lucide-react";
 import { api } from "../lib/api.ts";
 import { plural } from "../lib/plural.ts";
+import { NavIcon } from "../lib/navIcons.tsx";
 import { copyText } from "../lib/clipboard.ts";
 import type { MemoryFile, MemoryResponse } from "../lib/types.ts";
 
@@ -278,7 +278,7 @@ export function MemoryPage() {
 
           {data && !data.settings.enabled && (
             <div className="memory-banner">
-              <Brain size={17} />
+              <NavIcon name="memory" size={17} />
               <div>
                 <strong>Memory is turned off</strong>
                 <span>
@@ -321,7 +321,7 @@ export function MemoryPage() {
               </div>
             ) : filtered.length === 0 ? (
               <div className="empty-state">
-                <Brain size={22} />
+                <NavIcon name="memory" size={22} />
                 <strong>{files.length ? "No memory files match your search" : "No memory files yet"}</strong>
                 <p>
                   {files.length

@@ -9,13 +9,13 @@ import {
   Plus,
   RefreshCw,
   Search,
-  Sparkles,
   Trash2,
   Upload,
   X,
 } from "lucide-react";
 import { api } from "../lib/api.ts";
 import { plural } from "../lib/plural.ts";
+import { NavIcon } from "../lib/navIcons.tsx";
 import { copyText } from "../lib/clipboard.ts";
 import type { Skill, SkillsResponse } from "../lib/types.ts";
 
@@ -321,7 +321,7 @@ export function SkillsPage() {
               </div>
             ) : filtered.length === 0 ? (
               <div className="empty-state">
-                <Sparkles size={22} />
+                <NavIcon name="skills" size={22} />
                 <strong>{skills.length ? "No skills match your search" : "No skills yet"}</strong>
                 <p>
                   {skills.length
@@ -344,7 +344,7 @@ export function SkillsPage() {
                 {filtered.map((skill) => (
                   <div className="list-row" key={skill.name}>
                     <span className="list-row-icon">
-                      <Sparkles size={15} />
+                      <NavIcon name="skills" size={15} />
                     </span>
                     <div className="list-row-main">
                       <div className="list-row-title">

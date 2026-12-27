@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
-  BookOpen,
   Check,
   ChevronRight,
   FileText,
@@ -19,6 +18,7 @@ import {
 } from "lucide-react";
 import { api, formatBytes } from "../lib/api.ts";
 import { plural } from "../lib/plural.ts";
+import { NavIcon } from "../lib/navIcons.tsx";
 import type { KnowledgeItem, KnowledgeItemKind, KnowledgeRecord, KnowledgeResponse } from "../lib/types.ts";
 
 type Method = KnowledgeItemKind;
@@ -390,7 +390,7 @@ export function KnowledgePage() {
               </div>
             ) : filtered.length === 0 ? (
               <div className="empty-state">
-                <BookOpen size={22} />
+                <NavIcon name="knowledge" size={22} />
                 <strong>{records.length ? "No knowledge matches your search" : "No knowledge yet"}</strong>
                 <p>
                   {records.length
@@ -412,7 +412,7 @@ export function KnowledgePage() {
                   return (
                     <div className="list-row" key={record.id}>
                       <span className="list-row-icon">
-                        <BookOpen size={15} />
+                        <NavIcon name="knowledge" size={15} />
                       </span>
                       <div className="list-row-main">
                         <div className="list-row-title">

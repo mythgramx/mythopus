@@ -4,6 +4,7 @@ import { api, formatPrice, formatTokens } from "../lib/api.ts";
 import { AppSelect } from "../components/AppSelect.tsx";
 import { McpIcon } from "../components/McpIcon.tsx";
 import { confirmAction } from "../lib/confirm.tsx";
+import { NavIcon } from "../lib/navIcons.tsx";
 import { openBugReport } from "../lib/links.ts";
 import type {
   AcpOverview,
@@ -23,7 +24,6 @@ import {
   ArchiveRestore,
   ArrowLeft,
   ArrowLeftRight,
-  BookOpen,
   Bot,
   Brain,
   Bug,
@@ -1566,16 +1566,16 @@ export function SettingsPage({ onChanged }: Props) {
     {
       key: "context",
       label: "Context",
-      icon: <Gauge size={17} />,
+      icon: <NavIcon name="context" size={17} />,
       items: [
         { id: "context", label: "Context", icon: <Gauge size={17} /> },
-        { id: "memory", label: "Memory", icon: <Brain size={17} /> },
+        { id: "memory", label: "Memory", icon: <NavIcon name="memory" size={17} /> },
       ],
     },
     {
       key: "integrations",
       label: "Integrations",
-      icon: <Plug size={17} />,
+      icon: <NavIcon name="integrations" size={17} />,
       items: [
         { id: "search", label: "Search", icon: <Search size={17} /> },
         {
@@ -2536,10 +2536,10 @@ export function SettingsPage({ onChanged }: Props) {
                 </div>
                 <div className="page-actions">
                   <button className="btn" onClick={() => navigate("/memory")}>
-                    <Brain size={15} /> Open memory
+                    <NavIcon name="memory" size={15} /> Open memory
                   </button>
                   <button className="btn" onClick={() => navigate("/knowledge")}>
-                    <BookOpen size={15} /> Open knowledge
+                    <NavIcon name="knowledge" size={15} /> Open knowledge
                   </button>
                 </div>
               </div>

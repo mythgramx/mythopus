@@ -8,8 +8,9 @@ import { useResizable, SIDEBAR_WIDTH_DEFAULTS, SIDEBAR_WIDTH_KEYS } from "../lib
 import { ChatMenu } from "./ChatMenu.tsx";
 import { ProfileDialog } from "./ProfileDialog.tsx";
 import { ProfileMenu } from "./ProfileMenu.tsx";
-import { BookOpen, Bot, Boxes, Brain, CalendarClock, ChevronRight, Ellipsis, MessageSquare, MessagesSquare, Palette, PanelLeft, Pin, Plug, Plus, Presentation, Settings, Sparkles, SquareKanban, UserRound, Users, X } from "lucide-react";
+import { Bot, Boxes, CalendarClock, ChevronRight, Ellipsis, MessageSquare, MessagesSquare, Palette, PanelLeft, Pin, Plug, Plus, Presentation, Settings, SquareKanban, UserRound, Users, X } from "lucide-react";
 import { McpIcon } from "./McpIcon.tsx";
+import { NavIcon } from "../lib/navIcons.tsx";
 import { Logo } from "./Logo.tsx";
 
 interface Props {
@@ -275,17 +276,17 @@ export function Sidebar({ sessions, settings, profiles, activeProfile, refreshPr
     {
       key: "context",
       label: "Context",
-      icon: (size) => <Brain size={size} />,
+      icon: (size) => <NavIcon name="context" size={size} />,
       items: [
-        { path: "/memory", label: "Memory", icon: (size) => <Brain size={size} />, onClick: openMemory },
-        { path: "/knowledge", label: "Knowledge", icon: (size) => <BookOpen size={size} />, onClick: openKnowledge },
-        { path: "/skills", label: "Skills", icon: (size) => <Sparkles size={size} />, onClick: openSkills },
+        { path: "/memory", label: "Memory", icon: (size) => <NavIcon name="memory" size={size} />, onClick: openMemory },
+        { path: "/knowledge", label: "Knowledge", icon: (size) => <NavIcon name="knowledge" size={size} />, onClick: openKnowledge },
+        { path: "/skills", label: "Skills", icon: (size) => <NavIcon name="skills" size={size} />, onClick: openSkills },
       ],
     },
     {
       key: "agents",
       label: "Agents",
-      icon: (size) => <Users size={size} />,
+      icon: (size) => <NavIcon name="agents" size={size} />,
       items: [
         {
           path: "/custom-agents",
@@ -300,7 +301,7 @@ export function Sidebar({ sessions, settings, profiles, activeProfile, refreshPr
     {
       key: "workspace",
       label: "Workspace",
-      icon: (size) => <Boxes size={size} />,
+      icon: (size) => <NavIcon name="workspace" size={size} />,
       items: [
         { path: "/kanban", label: "Board", icon: (size) => <SquareKanban size={size} />, onClick: openKanban },
         {
@@ -317,7 +318,7 @@ export function Sidebar({ sessions, settings, profiles, activeProfile, refreshPr
     {
       key: "integrations",
       label: "Integrations",
-      icon: (size) => <Plug size={size} />,
+      icon: (size) => <NavIcon name="integrations" size={size} />,
       items: [
         {
           path: "/channels",
