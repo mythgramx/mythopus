@@ -447,6 +447,17 @@ The prompt box has a small mode picker and a row of your saved modes.
   and pins modes. One mode can be pinned so it appears first. Selecting a mode under the prompt box shows
   its name inside the box, activates its custom agent, and injects the instructions once when the mode
   becomes active. Clearing the mode releases the agent only if it still belongs to that mode.
+- **A mode can set its own model.** The mode editor has a **Model** picker that lists only connected
+  providers — built-in or custom — grouped with their models, with one search field for provider names and
+  model ids, and a **Task mode** picker (Default, Plan first, Ask, Swarm). Selecting the mode applies both:
+  the chat switches to that model and task mode, so a "Deep review" mode can run on a reasoning model in
+  Plan first while the rest of the app stays where you left it. A model whose metadata is incomplete, or a
+  provider without its API key, is refused with a message telling you what to fix.
+- **A mode can set its own model settings.** The mode editor has a **Temperature** field (0–2) and a
+  **Reasoning effort** picker (Default, low, medium, high, max, plus your own custom efforts). Both apply
+  to the model calls of a chat running that mode, so a "Code reviewer" mode can run cold with high effort
+  while the rest of the app stays on your global values. Leave either empty to follow
+  Settings → Preferences; the provider's own reasoning support still decides whether an effort is sent.
 - **It survives a refresh.** The task mode and mode are stored on the session (`task_mode`, `mode_id`),
   and the mode block is part of the replayed user turn, so a reload, retry or compaction sees the same
   instructions. A deleted mode drops its instructions; the chat keeps its current agent.

@@ -447,6 +447,11 @@ export const api = {
     agent: string;
     icon?: string;
     iconColor?: string;
+    temperature?: number | null;
+    reasoningEffort?: string | null;
+    providerId?: string | null;
+    modelId?: string | null;
+    taskMode?: string | null;
     pinned?: boolean;
   }) => request<{ mode: Mode; modes: Mode[] }>("/modes", { method: "POST", body: JSON.stringify(body) }),
   updateMode: (
@@ -458,6 +463,11 @@ export const api = {
       agent?: string;
       icon?: string;
       iconColor?: string;
+      temperature?: number | null;
+      reasoningEffort?: string | null;
+      providerId?: string | null;
+      modelId?: string | null;
+      taskMode?: string | null;
       pinned?: boolean;
     },
   ) => request<{ mode: Mode; modes: Mode[] }>(`/modes/${encodeURIComponent(id)}`, {

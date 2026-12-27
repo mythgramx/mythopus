@@ -1,13 +1,19 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Bot, Pencil, Pin, Plus, Sparkles, Trash2, X } from "lucide-react";
+import { Bot, Cpu, ListChecks, Pencil, Pin, Plus, SlidersHorizontal, Sparkles, Trash2, X } from "lucide-react";
 import { api } from "../lib/api.ts";
 import { AppSelect } from "./AppSelect.tsx";
+import { ModeModelPicker, type ModeProviderGroup } from "./ModeModelPicker.tsx";
 import { ModeIcon } from "./ModeIcon.tsx";
 import { ModeIconPicker } from "./ModeIconPicker.tsx";
 import { AUTO_ICON_COLOR } from "../lib/modeIcon.ts";
+import {
+  BUILTIN_REASONING_EFFORTS,
+  normalizeCustomReasoningEfforts,
+  reasoningEffortLabel,
+} from "../lib/reasoning.ts";
 import { confirmAction } from "../lib/confirm.tsx";
-import type { CustomAgent, Mode } from "../lib/types.ts";
+import type { CustomAgent, Mode, TaskMode } from "../lib/types.ts";
 
 interface Draft {
   id: string | null;
@@ -17,6 +23,14 @@ interface Draft {
   agent: string;
   icon: string;
   iconColor: string;
+  /** Kept as text so a half-typed value never becomes 0. Empty means "follow Settings". */
+  temperature: string;
+  /** Empty means "follow Settings". */
+  reasoningEffort: string;
+  providerId: string;
+  modelId: string;
+  /** Empty means "keep the chat's task mode". */
+  taskMode: string;
 }
 
 const EMPTY_DRAFT: Draft = {
@@ -27,7 +41,27 @@ const EMPTY_DRAFT: Draft = {
   agent: "",
   icon: "",
   iconColor: AUTO_ICON_COLOR,
+  temperature: "",
+  reasoningEffort: "",
+  providerId: "",
+  modelId: "",
+  taskMode: "",
 };
+
+const TASK_MODE_OPTIONS = [
+  { value: "", label: "Keep the chat's task mode" },
+  { value: "default", label: "Default" },
+  { value: "plan", label: "Plan first" },
+  { value: "ask", label: "Ask" },
+  { value: "swarm", label: "Swarm" },
+];
+
+/** A provider is "connected" when it is enabled and can authenticate (built-in key or local server). */
+function isConnected(provider: { enabled: boolean; requiresKey: boolean; hasKey: boolean; local?: boolean }) {
+  if (!provider.enabled) return false;
+  if (provider.local) return true;
+  return !provider.requiresKey || provider.hasKey;
+}
 
 export function ModesSettings() {
   const navigate = useNavigate();
@@ -36,6 +70,9 @@ export function ModesSettings() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [customEfforts, setCustomEfforts] = useState<string[]>([]);
+  const [providerGroups, setProviderGroups] = useState<ModeProviderGroup[]>([]);
+  const [providersLoading, setProvidersLoading] = useState(true);
 
   const load = () => {
     api
@@ -46,6 +83,27 @@ export function ModesSettings() {
       .customAgents()
       .then((res) => setAgents(res.customAgents))
       .catch(() => {});
+    api
+      .settings()
+      .then((res) => setCustomEfforts(normalizeCustomReasoningEfforts(res.settings.custom_reasoning_efforts)))
+      .catch(() => {});
+    setProvidersLoading(true);
+    api
+      .providers()
+      .then(async (res) => {
+        const connected = res.providers.filter(isConnected);
+        const groups = await Promise.all(
+          connected.map(async (provider) => ({
+            id: provider.id,
+            name: provider.name,
+            isCustom: provider.isCustom,
+            models: (await api.models(provider.id).catch(() => ({ models: [] }))).models,
+          })),
+        );
+        setProviderGroups(groups);
+      })
+      .catch(() => setProviderGroups([]))
+      .finally(() => setProvidersLoading(false));
   };
 
   useEffect(load, []);
@@ -65,11 +123,22 @@ export function ModesSettings() {
       agent: mode.agent,
       icon: mode.icon ?? "",
       iconColor: mode.iconColor || AUTO_ICON_COLOR,
+      temperature: mode.temperature == null ? "" : String(mode.temperature),
+      reasoningEffort: mode.reasoningEffort ?? "",
+      providerId: mode.providerId ?? "",
+      modelId: mode.modelId ?? "",
+      taskMode: mode.taskMode ?? "",
     });
   };
 
   const save = async () => {
     if (!draft) return;
+    const tempText = draft.temperature.trim();
+    const temperature = tempText === "" ? null : Number(tempText);
+    if (temperature !== null && (!Number.isFinite(temperature) || temperature < 0 || temperature > 2)) {
+      setError("Temperature must be a number between 0 and 2, or empty to follow Settings.");
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -80,6 +149,11 @@ export function ModesSettings() {
         agent: draft.agent,
         icon: draft.icon,
         iconColor: draft.iconColor,
+        temperature,
+        reasoningEffort: draft.reasoningEffort.trim() || null,
+        providerId: draft.providerId || null,
+        modelId: draft.modelId || null,
+        taskMode: (draft.taskMode || null) as TaskMode | null,
       };
       const res = draft.id ? await api.updateMode(draft.id, body) : await api.createMode(body);
       setModes(res.modes);
@@ -205,6 +279,66 @@ export function ModesSettings() {
                 ariaLabel="Agent"
               />
             </label>
+            <div className="field">
+              <span>Model</span>
+              <ModeModelPicker
+                groups={providerGroups}
+                loading={providersLoading}
+                value={
+                  draft.providerId && draft.modelId
+                    ? { providerId: draft.providerId, modelId: draft.modelId }
+                    : null
+                }
+                onChange={(next) =>
+                  setDraft({
+                    ...draft,
+                    providerId: next?.providerId ?? "",
+                    modelId: next?.modelId ?? "",
+                  })
+                }
+              />
+            </div>
+            <div className="mode-form-row">
+              <label className="field">
+                <span>Temperature</span>
+                <input
+                  inputMode="decimal"
+                  value={draft.temperature}
+                  onChange={(event) => setDraft({ ...draft, temperature: event.target.value })}
+                  placeholder="Provider default"
+                  maxLength={5}
+                />
+              </label>
+              <label className="field">
+                <span>Reasoning effort</span>
+                <AppSelect
+                  value={draft.reasoningEffort}
+                  onChange={(value) => setDraft({ ...draft, reasoningEffort: value })}
+                  options={[
+                    { value: "", label: "Default (follow Settings)" },
+                    ...BUILTIN_REASONING_EFFORTS.filter((effort) => effort !== "default").map((effort) => ({
+                      value: effort,
+                      label: reasoningEffortLabel(effort),
+                    })),
+                    ...customEfforts.map((effort) => ({ value: effort, label: effort })),
+                  ]}
+                  ariaLabel="Reasoning effort"
+                />
+              </label>
+            </div>
+            <p className="hint mode-form-hint">
+              The model, temperature and reasoning effort apply to a chat running this mode. Leave them empty to
+              keep the chat's own model and the values from Settings → Preferences.
+            </p>
+            <label className="field">
+              <span>Task mode</span>
+              <AppSelect
+                value={draft.taskMode}
+                onChange={(value) => setDraft({ ...draft, taskMode: value })}
+                options={TASK_MODE_OPTIONS}
+                ariaLabel="Task mode"
+              />
+            </label>
             <label className="field">
               <span>Agent instructions</span>
               <textarea
@@ -267,6 +401,28 @@ export function ModesSettings() {
                     <span className="mode-settings-agent">
                       <Bot size={12} /> {mode.agent}
                     </span>
+                    {(mode.providerId || mode.temperature != null || mode.reasoningEffort) && (
+                      <span className={`mode-settings-model${mode.modelAvailable ? "" : " warn"}`}>
+                        <SlidersHorizontal size={12} />{" "}
+                        {[
+                          mode.providerId ? `${mode.providerId}/${mode.modelId}` : null,
+                          mode.temperature != null ? `temp ${mode.temperature}` : null,
+                          mode.reasoningEffort ? `effort ${mode.reasoningEffort}` : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                    )}
+                    {mode.taskMode && (
+                      <span className="mode-settings-model">
+                        <ListChecks size={12} /> task {mode.taskMode}
+                      </span>
+                    )}
+                    {mode.providerId && !mode.modelAvailable && (
+                      <span className="badge warn">
+                        <Cpu size={11} /> model missing
+                      </span>
+                    )}
                   </div>
                   <div className="mode-settings-actions">
                     <button className="icon-btn" onClick={() => openEdit(mode)} title="Edit mode" aria-label="Edit mode">

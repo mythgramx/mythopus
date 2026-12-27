@@ -33,7 +33,7 @@ import { isContinuableStatus, loadContinueEnabled, repairConversationForContinue
 import { buildFailoverState } from "../failover/plan.ts";
 import { DEFAULT_COMBO_KEY, findCombo } from "../failover/store.ts";
 import { getMode } from "../modes/store.ts";
-import type { ModeView } from "../modes/types.ts";
+import { applyModeModelSettings, type ModeView } from "../modes/types.ts";
 import { normalizeTaskMode, type TaskMode } from "../agents/taskModes.ts";
 import { resolvePromptContext } from "../promptcontext/index.ts";
 
@@ -150,15 +150,25 @@ class SessionManager {
     channelId?: string | null;
   }) {
     const id = newSessionId();
-    const providerId = input.providerId ?? (await repo.getSetting("default_provider"));
-    const modelId = input.modelId ?? (await repo.getSetting("default_model"));
+    let providerId = input.providerId ?? (await repo.getSetting("default_provider"));
+    let modelId = input.modelId ?? (await repo.getSetting("default_model"));
     const comboRaw =
       input.comboId === undefined ? await repo.getSetting(DEFAULT_COMBO_KEY) : input.comboId;
     let comboId = comboRaw && comboRaw.trim() ? comboRaw : null;
     if (comboId && !(await findCombo(comboId))) comboId = null;
-    const taskMode = normalizeTaskMode(input.taskMode);
+    let taskMode = normalizeTaskMode(input.taskMode);
     const mode = input.modeId ? await getMode(input.modeId).catch(() => null) : null;
     const modeId = mode?.id ?? null;
+    // Activating a mode applies its preset: task mode, then the model it pins (when it still resolves).
+    if (mode?.taskMode) taskMode = mode.taskMode;
+    if (mode?.providerId && mode.modelId) {
+      const models = await getModels(mode.providerId).catch(() => []);
+      if (models.some((entry) => entry.id === mode.modelId)) {
+        providerId = mode.providerId;
+        modelId = mode.modelId;
+        comboId = null;
+      }
+    }
     let customAgent: string | null = null;
     if (mode?.agentAvailable) {
       customAgent = mode.agent;
@@ -432,13 +442,13 @@ class SessionManager {
     const reasoningSetting = (await repo.getSetting("reasoning_effort")) ?? "default";
     const reasoningAllowed = activeProvider.isCustom ? Boolean(activeProvider.reasoningEnabled) : true;
     const providerEffort = activeProvider.reasoningEffort?.trim();
-    const reasoningEffort = reasoningAllowed
+    const baseReasoningEffort = reasoningAllowed
       ? providerEffort && providerEffort !== "default"
         ? providerEffort
         : reasoningSetting
       : null;
     const tempRaw = await repo.getSetting("temperature");
-    const temperature = tempRaw !== null && tempRaw !== "" ? Number(tempRaw) : null;
+    const baseTemperature = tempRaw !== null && tempRaw !== "" ? Number(tempRaw) : null;
     // The per-model output limit is the single source of truth for max output tokens.
     const maxTokens = activeModel.maxOutput ?? null;
     let mode: ModeView | null = null;
@@ -471,6 +481,11 @@ class SessionManager {
         );
       }
     }
+    // A mode can pin the temperature and reasoning effort for its chat; the provider gate still wins.
+    const modelSettings = applyModeModelSettings(mode, {
+      temperature: Number.isFinite(baseTemperature as number) ? baseTemperature : null,
+      reasoningEffort: baseReasoningEffort,
+    });
     return {
       provider: activeProvider,
       model: activeModel,
@@ -480,8 +495,8 @@ class SessionManager {
       customAgent: agentName,
       systemPrompt,
       allowedTools,
-      reasoningEffort,
-      temperature: Number.isFinite(temperature as number) ? temperature : null,
+      reasoningEffort: reasoningAllowed ? modelSettings.reasoningEffort : null,
+      temperature: modelSettings.temperature,
       maxTokens: Number.isFinite(maxTokens as number) ? maxTokens : null,
       channel: Boolean(session.channelId),
     };
@@ -888,6 +903,24 @@ class SessionManager {
       } else if (previousMode?.agent && session.customAgent === previousMode.agent) {
         session.customAgent = null;
         dbPatch.custom_agent = null;
+      }
+      if (nextMode?.taskMode) {
+        session.taskMode = nextMode.taskMode;
+        dbPatch.task_mode = nextMode.taskMode;
+      }
+      if (nextMode?.providerId && nextMode.modelId) {
+        const models = await getModels(nextMode.providerId).catch(() => []);
+        const model = models.find((entry) => entry.id === nextMode.modelId);
+        if (model) {
+          session.providerId = nextMode.providerId;
+          session.modelId = nextMode.modelId;
+          session.comboId = null;
+          session.contextWindow = model.contextWindow ?? null;
+          dbPatch.provider_id = nextMode.providerId;
+          dbPatch.model_id = nextMode.modelId;
+          dbPatch.combo_id = null;
+          dbPatch.context_window = model.contextWindow ?? null;
+        }
       }
     }
     if (patch.providerId !== undefined || patch.modelId !== undefined) {

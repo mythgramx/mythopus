@@ -18,8 +18,10 @@ const {
   updateMode,
 } = await import("./store.ts");
 const { modeContextText } = await import("./prompt.ts");
+const { applyModeModelSettings } = await import("./types.ts");
 const { eventsToConversation, modeContextFor } = await import("../session/events.ts");
 const { db } = await import("../db/index.ts");
+const { repo } = await import("../db/repo.ts");
 const { manager } = await import("../session/manager.ts");
 
 ensureDatadir();
@@ -248,4 +250,204 @@ test("mode context is replayed as part of the user turn", () => {
   assert.match(String(conversation[0].content), /Check this/);
   assert.match(String(conversation[0].content), /Read the diff before answering\./);
   assert.deepEqual(modeContextFor(events, "m1"), { modeId: "mode_1", text });
+});
+
+test("a mode stores its own temperature and reasoning effort", async () => {
+  const mode = await createMode({
+    name: "Precise",
+    instructions: "Answer with numbers only.",
+    agent: "reviewer",
+    temperature: 0.2,
+    reasoningEffort: "high",
+  });
+  assert.equal(mode.temperature, 0.2);
+  assert.equal(mode.reasoningEffort, "high");
+  assert.equal((await getMode(mode.id))?.temperature, 0.2);
+
+  const updated = await updateMode(mode.id, { temperature: 1.35, reasoningEffort: "low" });
+  assert.equal(updated.temperature, 1.35);
+  assert.equal(updated.reasoningEffort, "low");
+
+  const cleared = await updateMode(mode.id, { temperature: null, reasoningEffort: null });
+  assert.equal(cleared.temperature, null);
+  assert.equal(cleared.reasoningEffort, null);
+  await deleteMode(mode.id);
+});
+
+test("a mode with no model settings follows the global ones", async () => {
+  const mode = await createMode({ name: "Plain", instructions: "Just answer.", agent: "reviewer" });
+  assert.equal(mode.temperature, null);
+  assert.equal(mode.reasoningEffort, null);
+  await deleteMode(mode.id);
+});
+
+test("rejects a temperature outside 0-2 and a malformed reasoning effort", async () => {
+  await assert.rejects(
+    () => createMode({ name: "Hot", instructions: "x", agent: "reviewer", temperature: 2.5 }),
+    /between 0 and 2/,
+  );
+  await assert.rejects(
+    () => createMode({ name: "Cold", instructions: "x", agent: "reviewer", temperature: -0.1 }),
+    /between 0 and 2/,
+  );
+  await assert.rejects(
+    () => createMode({ name: "Spaced", instructions: "x", agent: "reviewer", reasoningEffort: "very high" }),
+    /single word/,
+  );
+  await assert.rejects(
+    () => createMode({ name: "Long", instructions: "x", agent: "reviewer", reasoningEffort: "x".repeat(65) }),
+    /64 characters or fewer/,
+  );
+  assert.equal((await listModes()).some((mode) => mode.name === "Hot"), false);
+});
+
+test("the mode's model settings override the globals only where they are set", () => {
+  const base = { temperature: 0.7, reasoningEffort: "medium" };
+  assert.deepEqual(applyModeModelSettings(null, base), base);
+  assert.deepEqual(applyModeModelSettings({ temperature: null, reasoningEffort: null }, base), base);
+  assert.deepEqual(applyModeModelSettings({ temperature: 0, reasoningEffort: null }, base), {
+    temperature: 0,
+    reasoningEffort: "medium",
+  });
+  assert.deepEqual(applyModeModelSettings({ temperature: null, reasoningEffort: "max" }, base), {
+    temperature: 0.7,
+    reasoningEffort: "max",
+  });
+  // `default` is the global value, never an override.
+  assert.deepEqual(applyModeModelSettings({ temperature: null, reasoningEffort: "default" }, base), base);
+  assert.deepEqual(applyModeModelSettings({ temperature: 1.1, reasoningEffort: "high" }, base), {
+    temperature: 1.1,
+    reasoningEffort: "high",
+  });
+});
+
+async function seedProvider(id: string, modelId: string, complete = true) {
+  await repo.upsertProvider({ id, name: id, baseUrl: "http://127.0.0.1:9/v1", isCustom: true, enabled: true });
+  await repo.replaceModels(id, [
+    {
+      id: modelId,
+      name: modelId,
+      contextWindow: complete ? 100_000 : null,
+      maxOutput: complete ? 8_000 : null,
+      vision: complete ? true : null,
+      source: "manual",
+    },
+  ]);
+}
+
+test("a mode stores the provider, model and task mode it runs with", async () => {
+  await seedProvider("mode-provider", "mode-model");
+  const mode = await createMode({
+    name: "Pinned model",
+    instructions: "Use the pinned model.",
+    agent: "reviewer",
+    providerId: "mode-provider",
+    modelId: "mode-model",
+    taskMode: "plan",
+  });
+  assert.equal(mode.providerId, "mode-provider");
+  assert.equal(mode.modelId, "mode-model");
+  assert.equal(mode.taskMode, "plan");
+  assert.equal(mode.modelAvailable, true);
+
+  const cleared = await updateMode(mode.id, { providerId: null, modelId: null, taskMode: null });
+  assert.equal(cleared.providerId, null);
+  assert.equal(cleared.modelId, null);
+  assert.equal(cleared.taskMode, null);
+  await deleteMode(mode.id);
+});
+
+test("rejects half a model pair, an unknown model, incomplete metadata and a bad task mode", async () => {
+  await seedProvider("mode-provider", "mode-model");
+  await seedProvider("mode-partial", "partial-model", false);
+
+  await assert.rejects(
+    () => createMode({ name: "Half", instructions: "x", agent: "reviewer", providerId: "mode-provider" }),
+    /both a provider and a model/i,
+  );
+  await assert.rejects(
+    () =>
+      createMode({
+        name: "Missing",
+        instructions: "x",
+        agent: "reviewer",
+        providerId: "mode-provider",
+        modelId: "nope",
+      }),
+    /was not found/i,
+  );
+  await assert.rejects(
+    () =>
+      createMode({
+        name: "Incomplete",
+        instructions: "x",
+        agent: "reviewer",
+        providerId: "mode-partial",
+        modelId: "partial-model",
+      }),
+    /missing required metadata/i,
+  );
+  await assert.rejects(
+    () =>
+      createMode({
+        name: "Bad task",
+        instructions: "x",
+        agent: "reviewer",
+        taskMode: "turbo" as never,
+      }),
+    /default, plan, ask or swarm/i,
+  );
+  await assert.rejects(
+    () =>
+      createMode({
+        name: "No provider",
+        instructions: "x",
+        agent: "reviewer",
+        providerId: "ghost",
+        modelId: "mode-model",
+      }),
+    /was not found/i,
+  );
+});
+
+test("a mode whose model disappears reports it as unavailable", async () => {
+  await seedProvider("mode-provider", "mode-model");
+  const mode = await createMode({
+    name: "Vanishing",
+    instructions: "x",
+    agent: "reviewer",
+    providerId: "mode-provider",
+    modelId: "mode-model",
+  });
+  assert.equal(mode.modelAvailable, true);
+  await repo.deleteManualModel("mode-provider", "mode-model");
+  assert.equal((await getMode(mode.id))?.modelAvailable, false);
+  await deleteMode(mode.id);
+});
+
+test("activating a mode applies its task mode and pinned model to the chat", async () => {
+  await seedProvider("mode-provider", "mode-model");
+  await repo.setSetting("default_provider", "");
+  await repo.setSetting("default_model", "");
+  const mode = await createMode({
+    name: "Preset chat",
+    instructions: "Preset.",
+    agent: "reviewer",
+    providerId: "mode-provider",
+    modelId: "mode-model",
+    taskMode: "swarm",
+  });
+  const session = await manager.create({ workspace: root, modeId: mode.id, taskMode: "ask" });
+  assert.equal(session.taskMode, "swarm");
+  assert.equal(session.providerId, "mode-provider");
+  assert.equal(session.modelId, "mode-model");
+  assert.equal(session.contextWindow, 100_000);
+  await manager.delete(session.id).catch(() => {});
+
+  // A chat without the mode keeps what it was given.
+  const plain = await manager.create({ workspace: root, taskMode: "ask" });
+  assert.equal(plain.taskMode, "ask");
+  assert.ok(!plain.providerId);
+  assert.ok(!plain.modelId);
+  await manager.delete(plain.id).catch(() => {});
 });

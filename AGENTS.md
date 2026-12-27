@@ -1831,10 +1831,33 @@ user-created instruction set plus the custom agent that should run with it.
     allow-list could remove the three tools, `Agent.allowedToolsFor()` unions `SWARM_TOOLS`
     (`list_sub_agents`, `create_sub_agent`, `call_sub_agents`) back in whenever the mode is swarm.
 * **Storage.** `.mythopus/modes/modes.json` is a versioned registry (`{version, updatedAt, modes}`)
-  with `{id, name, description, instructions, agent, icon, iconColor, pinned, createdAt, updatedAt}`.
+  with `{id, name, description, instructions, agent, icon, iconColor, temperature, reasoningEffort,
+  pinned, createdAt, updatedAt}`.
   `src/modes/store.ts` validates names/instructions/icons, requires an existing custom agent, rejects
   duplicate names case-insensitively, and keeps at most one pinned mode. `listModes()` sorts pinned first,
   then by creation. `ModeView.agentAvailable` is false when the custom agent was deleted.
+* **Per-mode model settings.** A mode can pin the sampling `temperature` (0–2, rounded to two decimals),
+  the `reasoningEffort` (any single provider token ≤64 chars) and a `providerId` + `modelId` pair used by a
+  chat running that mode. `null` means "follow Settings → Preferences" (and, for the pair, the chat's own
+  model), and an effort of `default` is stored as `null` because it is the global value, not an override.
+  `applyModeModelSettings()` in `src/modes/types.ts` merges temperature/effort over the globals, and
+  `sessionManager.resolveOptions()` calls it — the provider gate still wins, so a provider without
+  reasoning support gets `null` even when the mode asks for an effort. Sub-agent runs keep resolving
+  their own settings from the globals.
+  The provider+model pair is validated on write (`validateModelSettings()` in `src/modes/store.ts`): both
+  or neither, the provider must exist and be connected (a built-in that `requiresKey` needs its API key),
+  the model must be listed for it and carry `contextWindow`/`maxOutput`/`vision`, otherwise the mode is
+  rejected with an actionable message. `ModeView.modelAvailable` is false once the model disappears.
+* **Activation applies the preset.** `sessionManager.create()` / `update()` write the mode's `taskMode`
+  into `sessions.task_mode` and its provider/model into `sessions.provider_id` / `model_id` (clearing
+  `combo_id` and recomputing `context_window`), so the composer chip, the context dashboard and failover
+  all see the model the chat actually runs. A pair that no longer resolves is skipped, and a later manual
+  pick by the user still wins because the write happens once, at activation.
+* **Model picker.** `ModeModelPicker.tsx` is a searchable provider → model list in a portal: only
+  connected providers (`enabled` and either keyless/local or holding a key) are fetched, grouped by
+  provider, filtered by one search field that matches provider names and model ids/names, with arrow keys,
+  Enter and Escape. The trigger reuses `.select-trigger`; the panel is `.mode-model-panel` in
+  `features/modes.css`.
 * **Icon.** `icon` is a tagged string validated by `src/modes/icon.ts`: `""` (no icon),
   `lucide:<kebab-name>`, `svg:<markup>` (pasted or uploaded SVG) or `img:<data url>` (uploaded raster,
   under 100 KB). SVG is rejected when it contains script, style, embedded objects, external references or

@@ -11,8 +11,20 @@ export interface Mode {
   icon: string;
   /** CSS colour applied to the icon; empty follows the theme (white on dark, black on light). */
   iconColor: string;
+  /** Sampling temperature for this mode's model calls; null follows Settings → Preferences. */
+  temperature: number | null;
+  /** Reasoning effort for this mode's model calls; null follows Settings → Preferences. */
+  reasoningEffort: string | null;
+  /** Provider the mode runs on; null (with `modelId`) keeps the chat's own model. */
+  providerId: string | null;
+  /** Model the mode runs on; always set together with `providerId`. */
+  modelId: string | null;
+  /** Task mode applied when the mode activates; null keeps the chat's own task mode. */
+  taskMode: TaskMode | null;
   pinned: boolean;
   agentAvailable: boolean;
+  /** False when the pinned provider or model no longer resolves. */
+  modelAvailable: boolean;
   createdAt: number;
   updatedAt: number;
 }
