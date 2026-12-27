@@ -28,7 +28,7 @@ after(async () => {
 });
 
 test("the built-in catalogue is complete and valid", () => {
-  assert.equal(BUILTIN_CUSTOM_AGENTS.length, 15);
+  assert.equal(BUILTIN_CUSTOM_AGENTS.length, 16);
   const names = builtinCustomAgentNames();
   assert.equal(new Set(names).size, names.length, "built-in names must be unique");
   const known = new Set(ALL_TOOLS.map((tool) => tool.name));
@@ -45,6 +45,7 @@ test("the built-in catalogue is complete and valid", () => {
   for (const expected of [
     "coding-agent",
     "game-dev",
+    "mobile-dev",
     "designer",
     "slides",
     "writer",
@@ -81,7 +82,8 @@ test("seeding never overwrites an agent the user already created under a built-i
 
   // Every other built-in is created on the first boot.
   const builtins = agents.filter((agent) => agent.builtin);
-  assert.equal(builtins.length, 14);
+  // "writer" is the user's own record, so every other built-in was created.
+  assert.equal(builtins.length, BUILTIN_CUSTOM_AGENTS.length - 1);
   // "writer" is present under that name, so nothing is reported missing.
   assert.deepEqual(missingBuiltinCustomAgents(agents), []);
 });
@@ -100,13 +102,16 @@ test("a built-in agent is a normal record with a prompt file on disk", async () 
 test("the store records that built-ins were seeded", async () => {
   const registry = JSON.parse(await readFile(customAgentsRegistryFile(), "utf8"));
   assert.equal(typeof registry.builtinSeededAt, "number");
-  assert.equal(registry.customAgents.filter((entry: { builtin?: boolean }) => entry.builtin).length, 14);
+  assert.equal(
+    registry.customAgents.filter((entry: { builtin?: boolean }) => entry.builtin).length,
+    BUILTIN_CUSTOM_AGENTS.length - 1,
+  );
 });
 
 test("seeding is idempotent", async () => {
   await ensureCustomAgentStore();
   const before = (await listCustomAgents()).length;
-  assert.equal(before, 15);
+  assert.equal(before, BUILTIN_CUSTOM_AGENTS.length);
   await ensureCustomAgentStore();
   await ensureCustomAgentStore();
   assert.equal((await listCustomAgents()).length, before);
@@ -138,7 +143,7 @@ test("restoring brings back only the missing built-ins and leaves user agents al
 test("restoring again is a no-op", async () => {
   const { restored, customAgents } = await restoreBuiltinCustomAgents();
   assert.deepEqual(restored, []);
-  assert.equal(customAgents.length, 15);
+  assert.equal(customAgents.length, BUILTIN_CUSTOM_AGENTS.length);
 });
 
 test("built-in prompt folders live inside the custom agent store", async () => {

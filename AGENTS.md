@@ -904,8 +904,9 @@ Models, metadata, settings UI and streaming all derive from the definition.
   `{name, description, tools, systemPromptPath, createdAt, updatedAt}`; the prompt is read from disk on every
   turn. Names follow `^[a-z0-9]+(?:[-_][a-z0-9]+)*$` (≤70 chars).
 * **Built-in agents** (`src/customagents/builtins.ts`) ship with the app: `coding-agent`, `game-dev`,
-  `designer`, `slides`, `writer`, `sheets`, `docs`, `research-agent`, `lead-generator`, `marketing-agent`,
-  `seo-agent`, `social-media-agent`, `mail-agent`, `data-analysis-agent`, `media-agent`. They are ordinary
+  `mobile-dev`, `designer`, `slides`, `writer`, `sheets`, `docs`, `research-agent`, `lead-generator`,
+  `marketing-agent`, `seo-agent`, `social-media-agent`, `mail-agent`, `data-analysis-agent`, `media-agent`.
+  They are ordinary
   records (`builtin: true`), so the user can edit, rename or delete them like any other agent; the flag only
   drives the badge and the restore action. **Every built-in gets the full tool set** (`tools: "all"` in the
   definition, resolved to `defaultCustomAgentTools()` — 66 tools — at seed time): a specialist is defined by

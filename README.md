@@ -470,9 +470,11 @@ The prompt box has a small mode picker and a row of your saved modes.
 ### Custom agents
 
 A custom agent is a full main agent with its own system prompt and tool allow-list — not a sub-agent.
-Fifteen are built in and ready on first start: **coding-agent**, **game-dev**, **designer**, **slides**,
-**writer**, **sheets**, **docs**, **research-agent**, **lead-generator**, **marketing-agent**, **seo-agent**,
-**social-media-agent**, **mail-agent**, **data-analysis-agent** and **media-agent**. Each one is a persona
+Sixteen are built in and ready on first start: **coding-agent**, **game-dev**, **mobile-dev**, **designer**,
+**slides**, **writer**, **sheets**, **docs**, **research-agent**, **lead-generator**, **marketing-agent**,
+**seo-agent**, **social-media-agent**, **mail-agent**, **data-analysis-agent** and **media-agent** — including
+an iOS/Android developer that scaffolds a real app, runs the analyzer, tests and build, and hands back a
+runbook. Each one is a persona
 with the **full tool set** — files, shell, search, vision, connectors, MCP, schedules, boards, artifacts and
 the rest (66 tools). The prompt is what makes it a specialist; the tools never hold it back.
 
