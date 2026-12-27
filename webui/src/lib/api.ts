@@ -327,6 +327,13 @@ export const api = {
       `/subagents/${encodeURIComponent(name)}`,
       { method: "PATCH", body: JSON.stringify(body) },
     ),
+  restoreBuiltinSubAgents: () =>
+    request<{
+      restored: string[];
+      removed: string[];
+      subAgents: SubAgentsResponse["subAgents"];
+      missingBuiltins: string[];
+    }>("/subagents/builtin/restore", { method: "POST" }),
   deleteSubAgent: (name: string) =>
     request<{ deleted: boolean; subAgents: SubAgentsResponse["subAgents"] }>(`/subagents/${encodeURIComponent(name)}`, {
       method: "DELETE",
@@ -393,6 +400,12 @@ export const api = {
       `/custom-agents/${encodeURIComponent(name)}`,
       { method: "DELETE" },
     ),
+  restoreBuiltinCustomAgents: () =>
+    request<{
+      restored: string[];
+      customAgents: CustomAgentsResponse["customAgents"];
+      missingBuiltins: string[];
+    }>("/custom-agents/builtin/restore", { method: "POST" }),
 
   workspaceList: (path: string, root: string) =>
     request<WorkspaceListing>(`/workspace/list?path=${encodeURIComponent(path)}&root=${encodeURIComponent(root)}`),

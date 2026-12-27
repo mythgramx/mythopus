@@ -456,6 +456,51 @@ The prompt box has a small mode picker and a row of your saved modes.
 - **API.** `GET/POST /api/modes`, `PATCH/DELETE /api/modes/:id`; session create and update accept
   `taskMode` and `modeId`.
 
+### Custom agents
+
+A custom agent is a full main agent with its own system prompt and tool allow-list — not a sub-agent.
+Fifteen are built in and ready on first start: **coding-agent**, **game-dev**, **designer**, **slides**,
+**writer**, **sheets**, **docs**, **research-agent**, **lead-generator**, **marketing-agent**, **seo-agent**,
+**social-media-agent**, **mail-agent**, **data-analysis-agent** and **media-agent**. Each one is a persona
+with the **full tool set** — files, shell, search, vision, connectors, MCP, schedules, boards, artifacts and
+the rest (66 tools). The prompt is what makes it a specialist; the tools never hold it back.
+
+Pick one in the Home agent picker or on `/custom-agents`, then chat normally — streaming, refresh replay,
+queue, abort and context management are the same as any chat. Built-ins are ordinary records: edit the
+prompt, change the tools, rename or delete them. Nothing is overwritten on upgrade, and if you delete one the
+**Restore built-ins** action on `/custom-agents` brings back only the missing ones (a name you already own is
+never replaced).
+
+### Sub-agents
+
+Thirteen built-in sub-agents are seeded on first start, and the main agent calls them with
+`call_sub_agents` — one per unit of work, many in parallel, each in its own isolated context that returns only
+its final answer:
+
+| Sub-agent | For |
+| --- | --- |
+| `coder` | implementing a change, fixing a bug, refactoring, adding the missing test |
+| `writer` | docs, articles, marketing copy, email, summaries, translations |
+| `web-researcher` | a cited answer from public sources with confidence levels |
+| `file-explorer` | mapping a repo and finding where something lives, read-only |
+| `debugger` | isolating a failure from a stack trace, a log or a command |
+| `ui-designer` | a self-contained HTML interface with real states |
+| `slide-builder` | a registered deck from supplied content |
+| `task-planner` | an ordered plan with dependencies, risks and a first action |
+| `general-purpose` | anything that does not fit a specialist, with the full tool set |
+| `seo-auditor` | an on-page audit with a prioritised fix list |
+| `lead-finder` | a scored, sourced list of prospective customers |
+| `spreadsheet-builder` | a CSV/XLSX with real formulas and checked totals |
+| `data-analyst` | a number, its caveat and the script that produced it |
+
+Each one is a fast unit: it receives a task, works with **every tool a sub-agent may use** (files, shell,
+search, scraping, vision, OCR, artifacts, slides, boards, schedules, memory — ~30 tools; only the agent-management
+and UI-presentation tools stay out of reach), and answers with the deliverable — a patch, a table, a file path,
+a cited brief — not with its reasoning. They are ordinary records
+on `/sub-agents`: edit the prompt, change the tools, rename or delete them. Seeding is versioned, so an
+upgrade swaps the catalogue without touching your own agents; a deleted built-in stays deleted, and
+**Restore built-ins** brings back only the missing ones.
+
 ### Voice (Piper TTS)
 
 Mythopus can read its answers aloud with [Piper](https://github.com/OHF-Voice/piper1-gpl), a small neural

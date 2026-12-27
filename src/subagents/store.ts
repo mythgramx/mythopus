@@ -4,6 +4,7 @@ import { datadir } from "../datadir/index.ts";
 import { Mutex } from "../util/async.ts";
 import { createLogger } from "../util/logger.ts";
 import { readJson, writeJson } from "../util/store.ts";
+import { BUILTIN_SUB_AGENTS, BUILTIN_SUB_AGENT_CATALOG_VERSION } from "./builtins.ts";
 import type { SubAgentRecord, SubAgentView } from "./types.ts";
 
 const log = createLogger("subagents");
@@ -17,6 +18,10 @@ interface SubAgentRegistry {
   version: number;
   updatedAt: number;
   subAgents: SubAgentRecord[];
+  /** Set the first time the built-in set is written. */
+  builtinSeededAt?: number;
+  /** Catalogue version the store was reconciled against; a mismatch triggers the migration on boot. */
+  builtinCatalogVersion?: number;
 }
 
 const lock = new Mutex();
@@ -102,11 +107,18 @@ async function readRegistry(): Promise<SubAgentRegistry> {
       description: String((entry as SubAgentRecord).description ?? "").slice(0, MAX_DESCRIPTION),
       tools: sanitizeTools((entry as SubAgentRecord).tools),
       systemPromptPath: String((entry as SubAgentRecord).systemPromptPath ?? promptFile(name)),
+      builtin: Boolean((entry as SubAgentRecord).builtin),
       createdAt: Number((entry as SubAgentRecord).createdAt) || Date.now(),
       updatedAt: Number((entry as SubAgentRecord).updatedAt) || Date.now(),
     });
   }
-  return { version: parsed.version ?? REGISTRY_VERSION, updatedAt: parsed.updatedAt ?? Date.now(), subAgents };
+  return {
+    version: parsed.version ?? REGISTRY_VERSION,
+    updatedAt: parsed.updatedAt ?? Date.now(),
+    subAgents,
+    builtinSeededAt: Number(parsed.builtinSeededAt) || undefined,
+    builtinCatalogVersion: Number(parsed.builtinCatalogVersion) || undefined,
+  };
 }
 
 async function writeRegistry(registry: SubAgentRegistry): Promise<void> {
@@ -123,7 +135,74 @@ async function ensureStoreUnlocked(): Promise<void> {
   }
 }
 
-/** Create the store directory and registry on boot, reconciling folders on disk. */
+/**
+ * `"all"` resolves through the tool registry at seed time. The import is dynamic because the registry
+ * imports the agent tools, which import this store — a static import would be a cycle.
+ */
+async function builtinTools(tools: string[] | "all"): Promise<string[]> {
+  if (tools !== "all") return sanitizeTools(tools);
+  const { assignableToolNames } = await import("./tools.ts");
+  return sanitizeTools(assignableToolNames());
+}
+
+/** Write every missing built-in sub-agent as an ordinary record. Existing names are never touched. */
+async function writeBuiltinsUnlocked(registry: SubAgentRegistry): Promise<string[]> {
+  const known = new Set(registry.subAgents.map((entry) => entry.name));
+  const created: string[] = [];
+  const now = Date.now();
+  for (const builtin of BUILTIN_SUB_AGENTS) {
+    if (known.has(builtin.name)) continue;
+    const directory = agentDir(builtin.name);
+    await mkdir(directory, { recursive: true });
+    const file = promptFile(builtin.name);
+    if (!(await stat(file).catch(() => null))) {
+      await writeFile(file, builtin.prompt.endsWith("\n") ? builtin.prompt : `${builtin.prompt}\n`, "utf8");
+    }
+    registry.subAgents.push({
+      name: builtin.name,
+      description: builtin.description,
+      tools: await builtinTools(builtin.tools),
+      systemPromptPath: file,
+      builtin: true,
+      createdAt: now,
+      updatedAt: now,
+    });
+    known.add(builtin.name);
+    created.push(builtin.name);
+  }
+  return created;
+}
+
+/** Give every stored built-in the full tool set the current catalogue ships. User agents are untouched. */
+async function alignBuiltinToolsUnlocked(registry: SubAgentRegistry): Promise<number> {
+  const full = await builtinTools("all");
+  let aligned = 0;
+  for (const entry of registry.subAgents) {
+    if (!entry.builtin) continue;
+    if (entry.tools.length === full.length && full.every((name) => entry.tools.includes(name))) continue;
+    entry.tools = [...full];
+    entry.updatedAt = Date.now();
+    aligned += 1;
+  }
+  return aligned;
+}
+
+/** Drop built-ins that left the catalogue in a newer version. User-created agents are never touched. */
+async function pruneStaleBuiltinsUnlocked(registry: SubAgentRegistry): Promise<string[]> {
+  const catalog = new Set(BUILTIN_SUB_AGENTS.map((entry) => entry.name));
+  const stale = registry.subAgents.filter((entry) => entry.builtin && !catalog.has(entry.name));
+  if (!stale.length) return [];
+  const staleNames = new Set(stale.map((entry) => entry.name));
+  registry.subAgents = registry.subAgents.filter((entry) => !staleNames.has(entry.name));
+  for (const name of staleNames) {
+    const directory = agentDir(name);
+    if (isInside(storeDir(), directory)) await rm(directory, { recursive: true, force: true });
+  }
+  log.info(`removed ${staleNames.size} built-in sub-agents that are no longer in the catalogue`);
+  return [...staleNames];
+}
+
+/** Create the store directory and registry on boot, reconciling folders on disk and seeding built-ins. */
 export async function ensureSubAgentStore(): Promise<SubAgentView[]> {
   return lock.run(async () => {
     await ensureStoreUnlocked();
@@ -146,9 +225,54 @@ export async function ensureSubAgentStore(): Promise<SubAgentView[]> {
       known.add(entry.name);
       changed = true;
     }
+    // Seed once per catalogue version: afterwards a built-in the user deletes stays deleted.
+    if (registry.builtinCatalogVersion !== BUILTIN_SUB_AGENT_CATALOG_VERSION) {
+      const removed = await pruneStaleBuiltinsUnlocked(registry);
+      const aligned = await alignBuiltinToolsUnlocked(registry);
+      const created = await writeBuiltinsUnlocked(registry);
+      registry.builtinSeededAt = registry.builtinSeededAt ?? Date.now();
+      registry.builtinCatalogVersion = BUILTIN_SUB_AGENT_CATALOG_VERSION;
+      changed = true;
+      log.info(
+        `seeded ${created.length} built-in sub-agents (catalogue v${BUILTIN_SUB_AGENT_CATALOG_VERSION})` +
+          `${aligned ? `, refreshed the tool set of ${aligned}` : ""}` +
+          `${removed.length ? `, removed ${removed.length} stale` : ""}`,
+      );
+    }
     if (changed) await writeRegistry(registry);
     return registry.subAgents.sort((a, b) => a.name.localeCompare(b.name)).map(toView);
   });
+}
+
+/** Recreate the built-in sub-agents the user deleted, leaving every existing agent untouched. */
+export async function restoreBuiltinSubAgents(): Promise<{
+  restored: string[];
+  removed: string[];
+  subAgents: SubAgentView[];
+}> {
+  return lock.run(async () => {
+    await ensureStoreUnlocked();
+    const registry = await readRegistry();
+    const removed = await pruneStaleBuiltinsUnlocked(registry);
+    const aligned = await alignBuiltinToolsUnlocked(registry);
+    const restored = await writeBuiltinsUnlocked(registry);
+    registry.builtinSeededAt = registry.builtinSeededAt ?? Date.now();
+    registry.builtinCatalogVersion = BUILTIN_SUB_AGENT_CATALOG_VERSION;
+    await writeRegistry(registry);
+    if (restored.length) log.info(`restored ${restored.length} built-in sub-agents`);
+    if (aligned) log.info(`refreshed the tool set of ${aligned} built-in sub-agents`);
+    return {
+      restored,
+      removed,
+      subAgents: registry.subAgents.sort((a, b) => a.name.localeCompare(b.name)).map(toView),
+    };
+  });
+}
+
+/** Built-in sub-agents that are not in the store right now. */
+export function missingBuiltinSubAgents(agents: SubAgentView[]): string[] {
+  const present = new Set(agents.map((agent) => agent.name));
+  return BUILTIN_SUB_AGENTS.map((agent) => agent.name).filter((name) => !present.has(name));
 }
 
 export async function listSubAgents(): Promise<SubAgentView[]> {

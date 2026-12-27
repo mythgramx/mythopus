@@ -5,6 +5,8 @@ export interface CustomAgentRecord {
   tools: string[];
   /** Absolute path to the custom agent's system-prompt.md. */
   systemPromptPath: string;
+  /** Seeded from the app's built-in set; the user still owns and can edit or delete it. */
+  builtin?: boolean;
   createdAt: number;
   updatedAt: number;
 }

@@ -7,12 +7,15 @@ import {
   deleteSubAgent,
   getSubAgent,
   listSubAgents,
+  missingBuiltinSubAgents,
   readSubAgentPrompt,
+  restoreBuiltinSubAgents,
   subAgentsDir,
   subAgentsRegistryFile,
   updateSubAgent,
 } from "../../subagents/store.ts";
 import { assignableTools } from "../../subagents/tools.ts";
+import { builtinSubAgentNames } from "../../subagents/builtins.ts";
 
 export const subAgentsRouter = Router();
 
@@ -86,7 +89,19 @@ subAgentsRouter.get("/", async (_req, res, next) => {
       dir: subAgentsDir(),
       registryFile: subAgentsRegistryFile(),
       count: subAgents.length,
+      builtinCount: subAgents.filter((agent) => agent.builtin).length,
+      builtinNames: builtinSubAgentNames(),
+      missingBuiltins: missingBuiltinSubAgents(subAgents),
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+subAgentsRouter.post("/builtin/restore", async (_req, res, next) => {
+  try {
+    const { restored, removed, subAgents } = await restoreBuiltinSubAgents();
+    res.json({ restored, removed, subAgents, missingBuiltins: missingBuiltinSubAgents(subAgents) });
   } catch (err) {
     next(err);
   }

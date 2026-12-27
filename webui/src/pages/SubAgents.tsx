@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Bot, Check, Pencil, Plus, Search, Trash2, Upload, Wrench, X } from "lucide-react";
+import { ArrowLeft, Bot, Check, Pencil, Plus, RotateCcw, Search, Trash2, Upload, Wrench, X } from "lucide-react";
 import { api } from "../lib/api.ts";
 import { plural } from "../lib/plural.ts";
 import type { SubAgent, SubAgentToolInfo, SubAgentsResponse } from "../lib/types.ts";
@@ -30,6 +30,7 @@ export function SubAgentsPage() {
   const [editorBusy, setEditorBusy] = useState(false);
   const [editorError, setEditorError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<SubAgent | null>(null);
+  const [restoreBusy, setRestoreBusy] = useState(false);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -66,6 +67,42 @@ export function SubAgentsPage() {
   }, [agents, query]);
 
   const applyAgents = (next: SubAgent[]) => setData((prev) => (prev ? { ...prev, subAgents: next, count: next.length } : prev));
+
+  const missingBuiltins = useMemo(() => {
+    const present = new Set(agents.map((agent) => agent.name));
+    return (data?.builtinNames ?? []).filter((name) => !present.has(name));
+  }, [agents, data?.builtinNames]);
+
+  const restoreBuiltins = async () => {
+    setRestoreBusy(true);
+    setError(null);
+    try {
+      const res = await api.restoreBuiltinSubAgents();
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              subAgents: res.subAgents,
+              count: res.subAgents.length,
+              builtinCount: res.subAgents.filter((agent) => agent.builtin).length,
+              missingBuiltins: res.missingBuiltins,
+            }
+          : prev,
+      );
+      const parts: string[] = [];
+      if (res.restored.length) {
+        parts.push(`Restored ${res.restored.length} built-in ${res.restored.length === 1 ? "sub-agent" : "sub-agents"}.`);
+      }
+      if (res.removed.length) {
+        parts.push(`Removed ${res.removed.length} that are no longer in the catalogue.`);
+      }
+      setNotice(parts.length ? parts.join(" ") : "Every built-in sub-agent is already present.");
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setRestoreBusy(false);
+    }
+  };
 
   const openCreate = () => {
     editRequest.current += 1;
@@ -199,6 +236,16 @@ export function SubAgentsPage() {
           <p>Specialized helpers the main agent can call for focused tasks.</p>
         </div>
         <div className="page-topbar-actions">
+          {missingBuiltins.length > 0 && (
+            <button
+              className="btn"
+              onClick={() => void restoreBuiltins()}
+              disabled={restoreBusy}
+              title={`Missing: ${missingBuiltins.join(", ")}`}
+            >
+              <RotateCcw size={15} /> {restoreBusy ? "Restoring…" : `Restore built-ins (${missingBuiltins.length})`}
+            </button>
+          )}
           <button className="btn primary" onClick={openCreate} disabled={!tools.length}>
             <Plus size={15} /> New sub-agent
           </button>
@@ -272,6 +319,7 @@ export function SubAgentsPage() {
                     <div className="list-row-main">
                       <div className="list-row-title">
                         <span className="list-row-name mono">{agent.name}</span>
+                        {agent.builtin && <span className="tag">built-in</span>}
                         <span className="tag">
                           {agent.tools.length} tool{agent.tools.length === 1 ? "" : "s"}
                         </span>
@@ -452,6 +500,12 @@ export function SubAgentsPage() {
             <div className="confirm-title">Delete sub-agent?</div>
             <div className="confirm-text">
               “{deleteTarget.name}” and its <code>system-prompt.md</code> will be permanently deleted.
+              {deleteTarget.builtin && (
+                <>
+                  {" "}
+                  It is a built-in sub-agent: <strong>Restore built-ins</strong> brings back the original copy.
+                </>
+              )}
             </div>
             {deleteError && <div className="error-box">{deleteError}</div>}
             <div className="confirm-actions">

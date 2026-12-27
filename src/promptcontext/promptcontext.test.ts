@@ -50,7 +50,10 @@ test("lists attachable context, hiding built-in memory files", async () => {
   assert.ok(count >= 5);
   assert.deepEqual(byKind.get("skill")?.items.map((item) => item.id), ["pdf-forms"]);
   assert.deepEqual(byKind.get("memory")?.items.map((item) => item.name), ["project"]);
-  assert.deepEqual(byKind.get("subagent")?.items.map((item) => item.id), ["researcher"]);
+  const subAgentIds = byKind.get("subagent")?.items.map((item) => item.id) ?? [];
+  assert.ok(subAgentIds.includes("researcher"));
+  // The built-in sub-agent set is seeded on boot and every one is attachable.
+  assert.ok(subAgentIds.length >= 14, `expected the built-ins plus researcher, got ${subAgentIds.length}`);
   assert.deepEqual(byKind.get("instruction")?.items.map((item) => item.name), ["House style"]);
   assert.equal(byKind.get("knowledge")?.items.length, 1);
   assert.equal(byKind.get("connector")?.items.length, 0);
@@ -58,11 +61,14 @@ test("lists attachable context, hiding built-in memory files", async () => {
 
 test("resolves each kind into a model block", async () => {
   const { groups } = await listPromptContext();
-  const pick = (kind: string) => groups.find((group) => group.kind === kind)!.items[0];
+  const pick = (kind: string, id?: string) => {
+    const items = groups.find((group) => group.kind === kind)!.items;
+    return id ? items.find((item) => item.id === id)! : items[0];
+  };
   const resolved = await resolvePromptContext([
     { kind: "skill", id: pick("skill").id },
     { kind: "memory", id: pick("memory").id },
-    { kind: "subagent", id: pick("subagent").id },
+    { kind: "subagent", id: pick("subagent", "researcher").id },
     { kind: "knowledge", id: pick("knowledge").id },
     { kind: "instruction", id: pick("instruction").id },
   ]);

@@ -788,6 +788,7 @@ export interface SubAgent {
   systemPromptPath: string;
   systemPromptFile: string;
   directory: string;
+  builtin?: boolean;
   createdAt: number;
   updatedAt: number;
 }
@@ -797,6 +798,10 @@ export interface SubAgentsResponse {
   dir: string;
   registryFile: string;
   count: number;
+  builtinCount: number;
+  builtinNames: string[];
+  /** Built-in sub-agents that are missing from the store (deleted by the user). */
+  missingBuiltins: string[];
 }
 
 export interface SubAgentDetail {
@@ -896,6 +901,7 @@ export interface CustomAgent {
   systemPromptPath: string;
   systemPromptFile: string;
   directory: string;
+  builtin?: boolean;
   createdAt: number;
   updatedAt: number;
 }
@@ -905,6 +911,10 @@ export interface CustomAgentsResponse {
   dir: string;
   registryFile: string;
   count: number;
+  builtinCount: number;
+  builtinNames: string[];
+  /** Built-in agents that are missing from the store (deleted by the user). */
+  missingBuiltins: string[];
 }
 
 export interface CustomAgentDetail {

@@ -6,6 +6,7 @@ import { TEAM_TOOL_NAMES } from "../teams/types.ts";
 import { Mutex } from "../util/async.ts";
 import { createLogger } from "../util/logger.ts";
 import { readJson, writeJson } from "../util/store.ts";
+import { BUILTIN_CUSTOM_AGENTS, BUILTIN_CUSTOM_AGENT_CATALOG_VERSION } from "./builtins.ts";
 import type { CustomAgentRecord, CustomAgentView } from "./types.ts";
 
 const log = createLogger("customagents");
@@ -19,6 +20,10 @@ interface CustomAgentRegistry {
   version: number;
   updatedAt: number;
   customAgents: CustomAgentRecord[];
+  /** Set the first time the built-in set is written. */
+  builtinSeededAt?: number;
+  /** Catalogue version the store was reconciled against; a mismatch triggers the migration on boot. */
+  builtinCatalogVersion?: number;
 }
 
 const lock = new Mutex();
@@ -115,6 +120,7 @@ async function readRegistry(): Promise<CustomAgentRegistry> {
       description: String((entry as CustomAgentRecord).description ?? "").slice(0, MAX_DESCRIPTION),
       tools: sanitizeTools((entry as CustomAgentRecord).tools),
       systemPromptPath: String((entry as CustomAgentRecord).systemPromptPath ?? promptFile(name)),
+      builtin: Boolean((entry as CustomAgentRecord).builtin),
       createdAt: Number((entry as CustomAgentRecord).createdAt) || Date.now(),
       updatedAt: Number((entry as CustomAgentRecord).updatedAt) || Date.now(),
     });
@@ -123,6 +129,8 @@ async function readRegistry(): Promise<CustomAgentRegistry> {
     version: parsed.version ?? REGISTRY_VERSION,
     updatedAt: parsed.updatedAt ?? Date.now(),
     customAgents,
+    builtinSeededAt: Number(parsed.builtinSeededAt) || undefined,
+    builtinCatalogVersion: Number(parsed.builtinCatalogVersion) || undefined,
   };
 }
 
@@ -140,7 +148,67 @@ async function ensureStoreUnlocked(): Promise<void> {
   }
 }
 
-/** Create the store directory and registry on boot, reconciling folders on disk. */
+function builtinTools(tools: "all" | string[]): string[] {
+  return tools === "all" ? defaultCustomAgentTools() : sanitizeTools(tools);
+}
+
+/** Give every stored built-in the full tool set the current catalogue ships. User agents are untouched. */
+async function alignBuiltinToolsUnlocked(registry: CustomAgentRegistry): Promise<number> {
+  const full = defaultCustomAgentTools();
+  let aligned = 0;
+  for (const entry of registry.customAgents) {
+    if (!entry.builtin) continue;
+    if (entry.tools.length === full.length && full.every((name) => entry.tools.includes(name))) continue;
+    entry.tools = [...full];
+    entry.updatedAt = Date.now();
+    aligned += 1;
+  }
+  return aligned;
+}
+
+/** Drop built-ins that left the catalogue in a newer version. User-created agents are never touched. */
+async function pruneStaleBuiltinsUnlocked(registry: CustomAgentRegistry): Promise<number> {
+  const catalog = new Set(BUILTIN_CUSTOM_AGENTS.map((entry) => entry.name));
+  const stale = registry.customAgents.filter((entry) => entry.builtin && !catalog.has(entry.name));
+  if (!stale.length) return 0;
+  const names = new Set(stale.map((entry) => entry.name));
+  registry.customAgents = registry.customAgents.filter((entry) => !names.has(entry.name));
+  for (const name of names) {
+    const directory = agentDir(name);
+    if (isInside(storeDir(), directory)) await rm(directory, { recursive: true, force: true });
+  }
+  return names.size;
+}
+
+/** Write every missing built-in agent as an ordinary record. Existing names are never touched. */
+async function writeBuiltinsUnlocked(registry: CustomAgentRegistry): Promise<string[]> {
+  const known = new Set(registry.customAgents.map((entry) => entry.name));
+  const created: string[] = [];
+  const now = Date.now();
+  for (const builtin of BUILTIN_CUSTOM_AGENTS) {
+    if (known.has(builtin.name)) continue;
+    const directory = agentDir(builtin.name);
+    await mkdir(directory, { recursive: true });
+    const file = promptFile(builtin.name);
+    if (!(await stat(file).catch(() => null))) {
+      await writeFile(file, `${builtin.prompt.trim()}\n`, "utf8");
+    }
+    registry.customAgents.push({
+      name: builtin.name,
+      description: builtin.description,
+      tools: builtinTools(builtin.tools),
+      systemPromptPath: file,
+      builtin: true,
+      createdAt: now,
+      updatedAt: now,
+    });
+    known.add(builtin.name);
+    created.push(builtin.name);
+  }
+  return created;
+}
+
+/** Create the store directory and registry on boot, reconciling folders on disk and seeding built-ins. */
 export async function ensureCustomAgentStore(): Promise<CustomAgentView[]> {
   return lock.run(async () => {
     await ensureStoreUnlocked();
@@ -163,9 +231,46 @@ export async function ensureCustomAgentStore(): Promise<CustomAgentView[]> {
       known.add(entry.name);
       changed = true;
     }
+    // Seed once per catalogue version: afterwards a built-in the user deletes stays deleted.
+    if (registry.builtinCatalogVersion !== BUILTIN_CUSTOM_AGENT_CATALOG_VERSION) {
+      const removed = await pruneStaleBuiltinsUnlocked(registry);
+      const aligned = await alignBuiltinToolsUnlocked(registry);
+      const created = await writeBuiltinsUnlocked(registry);
+      registry.builtinSeededAt = registry.builtinSeededAt ?? Date.now();
+      registry.builtinCatalogVersion = BUILTIN_CUSTOM_AGENT_CATALOG_VERSION;
+      changed = true;
+      log.info(
+        `seeded ${created.length} built-in custom agents (catalogue v${BUILTIN_CUSTOM_AGENT_CATALOG_VERSION})` +
+          `${aligned ? `, refreshed the tool set of ${aligned}` : ""}${removed ? `, removed ${removed} stale` : ""}`,
+      );
+    }
     if (changed) await writeRegistry(registry);
     return registry.customAgents.sort((a, b) => a.name.localeCompare(b.name)).map(toView);
   });
+}
+
+/** Recreate the built-in agents the user deleted, leaving every existing agent untouched. */
+export async function restoreBuiltinCustomAgents(): Promise<{ restored: string[]; customAgents: CustomAgentView[] }> {
+  return lock.run(async () => {
+    await ensureStoreUnlocked();
+    const registry = await readRegistry();
+    await pruneStaleBuiltinsUnlocked(registry);
+    const restored = await writeBuiltinsUnlocked(registry);
+    registry.builtinSeededAt = registry.builtinSeededAt ?? Date.now();
+    registry.builtinCatalogVersion = BUILTIN_CUSTOM_AGENT_CATALOG_VERSION;
+    await writeRegistry(registry);
+    if (restored.length) log.info(`restored ${restored.length} built-in custom agents`);
+    return {
+      restored,
+      customAgents: registry.customAgents.sort((a, b) => a.name.localeCompare(b.name)).map(toView),
+    };
+  });
+}
+
+/** Built-in agents that are not in the store right now. */
+export function missingBuiltinCustomAgents(agents: CustomAgentView[]): string[] {
+  const present = new Set(agents.map((agent) => agent.name));
+  return BUILTIN_CUSTOM_AGENTS.map((agent) => agent.name).filter((name) => !present.has(name));
 }
 
 export async function listCustomAgents(): Promise<CustomAgentView[]> {

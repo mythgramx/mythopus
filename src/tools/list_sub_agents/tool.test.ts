@@ -25,8 +25,6 @@ test("list_sub_agents returns names, descriptions and tool counts", async () => 
   });
   const res: any = await listSubAgentsTool.execute({}, { workspace: root, sessionId: "s", signal: new AbortController().signal, model: {} });
   assert.notEqual(res.isError, true);
-  assert.match(res.output, /writer/);
-  assert.match(res.output, /Writes documentation/);
-  assert.match(res.output, /file_read/);
+  assert.match(res.output, /1\. writer — Writes documentation\. \(2 tools\)/);
   await rm(root, { recursive: true, force: true });
 });

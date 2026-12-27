@@ -26,7 +26,7 @@ ensureDatadir();
 await db.init();
 await ensureCustomAgentStore();
 await createCustomAgent({ name: "reviewer", description: "Reviews code", systemPrompt: "You review code." });
-await createCustomAgent({ name: "writer", description: "Writes docs", systemPrompt: "You write docs." });
+await createCustomAgent({ name: "mode-writer", description: "Writes docs", systemPrompt: "You write docs." });
 await ensureModeStore();
 
 test.after(async () => {
@@ -60,7 +60,7 @@ test("pinning one mode moves it first and unpins the previous one", async () => 
   const second = await createMode({
     name: "Second",
     instructions: "Second instructions",
-    agent: "writer",
+    agent: "mode-writer",
     pinned: true,
   });
   const modes = await listModes();
@@ -73,7 +73,7 @@ test("updates fields and rejects a duplicate name case-insensitively", async () 
   const mode = await createMode({
     name: "Edit me",
     instructions: "Original",
-    agent: "writer",
+    agent: "mode-writer",
   });
   const updated = await updateMode(mode.id, {
     name: "Edited",
@@ -86,7 +86,7 @@ test("updates fields and rejects a duplicate name case-insensitively", async () 
   assert.equal(updated.agent, "reviewer");
 
   await assert.rejects(
-    () => createMode({ name: "edited", instructions: "Duplicate", agent: "writer" }),
+    () => createMode({ name: "edited", instructions: "Duplicate", agent: "mode-writer" }),
     /already exists/,
   );
 });
@@ -97,20 +97,20 @@ test("requires an existing custom agent and real instructions", async () => {
     /not found/i,
   );
   await assert.rejects(
-    () => createMode({ name: "No instructions", instructions: "   ", agent: "writer" }),
+    () => createMode({ name: "No instructions", instructions: "   ", agent: "mode-writer" }),
     /instructions are required/i,
   );
 });
 
 test("stores a mode icon and colour, and defaults the colour to the theme", async () => {
-  const plain = await createMode({ name: "Plain icon", instructions: "Do work", agent: "writer" });
+  const plain = await createMode({ name: "Plain icon", instructions: "Do work", agent: "mode-writer" });
   assert.equal(plain.icon, "");
   assert.equal(plain.iconColor, "");
 
   const lucide = await createMode({
     name: "Lucide icon",
     instructions: "Do work",
-    agent: "writer",
+    agent: "mode-writer",
     icon: "lucide:sparkles",
     iconColor: "#9bd9fe",
   });
@@ -120,7 +120,7 @@ test("stores a mode icon and colour, and defaults the colour to the theme", asyn
   const svg = await createMode({
     name: "Pasted svg",
     instructions: "Do work",
-    agent: "writer",
+    agent: "mode-writer",
     icon: 'svg:<svg viewBox="0 0 24 24"><path d="M4 4h16v16H4z" /></svg>',
     iconColor: "coral",
   });
@@ -132,7 +132,7 @@ test("stores a mode icon and colour, and defaults the colour to the theme", asyn
     const themed = await createMode({
       name: `White ${white}`,
       instructions: "Do work",
-      agent: "writer",
+      agent: "mode-writer",
       icon: "lucide:sparkles",
       iconColor: white,
     });
@@ -144,7 +144,7 @@ test("stores a mode icon and colour, and defaults the colour to the theme", asyn
   const uploaded = await createMode({
     name: "Uploaded icon",
     instructions: "Do work",
-    agent: "writer",
+    agent: "mode-writer",
     icon: image,
   });
   assert.equal(uploaded.icon, image);
@@ -158,7 +158,7 @@ test("stores a mode icon and colour, and defaults the colour to the theme", asyn
     const mode = await createMode({
       name: `Auto ${String(alias)}`,
       instructions: "Do work",
-      agent: "writer",
+      agent: "mode-writer",
       iconColor: alias,
     });
     assert.equal(mode.iconColor, "");
@@ -172,7 +172,7 @@ test("rejects an unsafe or malformed mode icon", async () => {
       createMode({
         name: "Script icon",
         instructions: "Do work",
-        agent: "writer",
+        agent: "mode-writer",
         icon: 'svg:<svg viewBox="0 0 24 24"><script>alert(1)</script></svg>',
       }),
     /script, style|not a valid|unsupported/i,
@@ -182,27 +182,27 @@ test("rejects an unsafe or malformed mode icon", async () => {
       createMode({
         name: "Handler icon",
         instructions: "Do work",
-        agent: "writer",
+        agent: "mode-writer",
         icon: 'svg:<svg viewBox="0 0 24 24" onload="alert(1)"><path d="M0 0h1" /></svg>',
       }),
     /script, style|not a valid|unsupported/i,
   );
   await assert.rejects(
-    () => createMode({ name: "Bad name", instructions: "Do work", agent: "writer", icon: "lucide:../evil" }),
+    () => createMode({ name: "Bad name", instructions: "Do work", agent: "mode-writer", icon: "lucide:../evil" }),
     /valid Lucide icon name/i,
   );
   await assert.rejects(
-    () => createMode({ name: "Bad markup", instructions: "Do work", agent: "writer", icon: "svg:<div>x</div>" }),
+    () => createMode({ name: "Bad markup", instructions: "Do work", agent: "mode-writer", icon: "svg:<div>x</div>" }),
     /svg|starts with/i,
   );
   await assert.rejects(
-    () => createMode({ name: "Bad colour", instructions: "Do work", agent: "writer", iconColor: "url(x)" }),
+    () => createMode({ name: "Bad colour", instructions: "Do work", agent: "mode-writer", iconColor: "url(x)" }),
     /valid icon colour/i,
   );
 });
 
 test("deletes a mode", async () => {
-  const mode = await createMode({ name: "Temporary", instructions: "Temporary", agent: "writer" });
+  const mode = await createMode({ name: "Temporary", instructions: "Temporary", agent: "mode-writer" });
   await deleteMode(mode.id);
   assert.equal(await getMode(mode.id), null);
   await assert.rejects(() => deleteMode(mode.id), /not found/i);

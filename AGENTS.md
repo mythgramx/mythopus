@@ -858,8 +858,26 @@ Models, metadata, settings UI and streaming all derive from the definition.
 ### 6.9 Sub-agents (`src/subagents/`)
 
 * Store: `.mythopus/sub-agent/sub-agent.json` plus `sub-agent/<name>/system-prompt.md`. Rows are
-  `{name, description, tools, systemPromptPath, createdAt, updatedAt}`; the system prompt is always read from
-  the file so edits on disk win. Names follow `^[a-z0-9]+(?:[-_][a-z0-9]+)*$` (≤70 chars).
+  `{name, description, tools, systemPromptPath, builtin?, createdAt, updatedAt}`; the system prompt is always
+  read from the file so edits on disk win. Names follow `^[a-z0-9]+(?:[-_][a-z0-9]+)*$` (≤70 chars).
+* **13 built-in sub-agents** (`src/subagents/builtins.ts`): `coder`, `writer`, `web-researcher`,
+  `file-explorer`, `debugger`, `ui-designer`, `slide-builder`, `task-planner`, `general-purpose`,
+  `seo-auditor`, `lead-finder`, `spreadsheet-builder`, `data-analyst`. They are ordinary records
+  (`builtin: true`): editable, renamable and deletable. **Every built-in gets every tool a sub-agent may
+  use** (`tools: "all"` → `assignableToolNames()`, ~30 tools; the blocked list in `src/subagents/tools.ts`
+  still applies, so no built-in can create, list or call sub-agents, present to the UI, or touch the team
+  tools). A specialist is defined by its prompt, not by a restricted list. Seeding is **versioned**:
+  `BUILTIN_SUB_AGENT_CATALOG_VERSION` is compared with `builtinCatalogVersion` in the registry on every boot —
+  a mismatch prunes built-ins that left the catalogue (folder included), restores the full tool set on the
+  stored built-ins (`alignBuiltinToolsUnlocked`) and seeds the new ones — while never touching a
+  user-created agent, not even its tool list, and not even when it shares a built-in's name. Once the
+  versions match, a deleted built-in stays deleted and a tool set the user trimmed stays trimmed.
+  `restoreBuiltinSubAgents()` (`POST /api/subagents/builtin/restore`) prunes stale built-ins, aligns tools
+  and recreates the missing ones.
+  Bump the version whenever the catalogue changes; keep prompts short (the base system prompt owns the tool
+  and path rules) and end every one with the same delivery contract — deliver the finished result as the
+  final message, no plan narration, state assumptions, never ask the user — because the parent agent only
+  reads that text.
 * `tools` is the UI-selected allow-list; `src/subagents/tools.ts` intersects it with the global registry and
   always removes `create_sub_agent`, `call_sub_agents`, `list_sub_agents`, `show_artifact_to_user`,
   `present_design`, `present_slides`, `embed_url`, `read_todos`, `todo_write`, `submit_plan`.
@@ -885,6 +903,22 @@ Models, metadata, settings UI and streaming all derive from the definition.
 * Store: `.mythopus/custom-agent/custom-agent.json` plus `custom-agent/<name>/system-prompt.md`. Rows are
   `{name, description, tools, systemPromptPath, createdAt, updatedAt}`; the prompt is read from disk on every
   turn. Names follow `^[a-z0-9]+(?:[-_][a-z0-9]+)*$` (≤70 chars).
+* **Built-in agents** (`src/customagents/builtins.ts`) ship with the app: `coding-agent`, `game-dev`,
+  `designer`, `slides`, `writer`, `sheets`, `docs`, `research-agent`, `lead-generator`, `marketing-agent`,
+  `seo-agent`, `social-media-agent`, `mail-agent`, `data-analysis-agent`, `media-agent`. They are ordinary
+  records (`builtin: true`), so the user can edit, rename or delete them like any other agent; the flag only
+  drives the badge and the restore action. **Every built-in gets the full tool set** (`tools: "all"` in the
+  definition, resolved to `defaultCustomAgentTools()` — 66 tools — at seed time): a specialist is defined by
+  its prompt, not by a restricted list, so it can never be blocked from a tool it turns out to need. The
+  prompt stays a persona on top of the base system prompt — the tool, path and output rules are not repeated
+  there.
+  Seeding is **versioned**: `BUILTIN_CUSTOM_AGENT_CATALOG_VERSION` is compared with `builtinCatalogVersion`
+  in the registry on every boot. A mismatch prunes built-ins that left the catalogue, restores the full tool
+  set on the stored built-ins (`alignBuiltinToolsUnlocked`) and seeds the new ones — while never touching a
+  user-created agent, not even its tool list. Once the versions match, a deleted built-in stays deleted and
+  a tool set the user trimmed stays trimmed. Bump the version whenever the catalogue changes.
+  `restoreBuiltinCustomAgents()` (`POST /api/custom-agents/builtin/restore`) recreates only what is missing
+  and never touches an agent the user already owns under that name.
 * A custom agent is a **main agent**, not a sub-agent. Starting a chat with one stores its name in
   `sessions.custom_agent`; `manager.resolveOptions()` loads the prompt and tool allow-list, and `Agent.react()`
   uses them for that session. Everything else (SSE, 2 s flush, queue, abort, refresh replay) is the normal
@@ -2225,9 +2259,10 @@ writes the board with eight native tools. It is a normal page in the rail (**Boa
 | `POST` | `/api/sessions/:id/archive` · `/unarchive` | toggle the `archived` flag and broadcast the list |
 | `GET` | `/api/sessions/:id/export` | JSON backup: `{version, exportedAt, session, events}` |
 | `POST` | `/api/sessions/import` | import a downloaded JSON backup as a new chat (`… (imported)`) |
-| `GET` | `/api/custom-agents` | custom agents + store paths (`dir`, `registryFile`, `count`) |
+| `GET` | `/api/custom-agents` | custom agents + store paths (`dir`, `registryFile`, `count`) plus `builtinCount`, `builtinNames` and `missingBuiltins` |
 | `GET` | `/api/custom-agents/tools` | tool names/descriptions for the selection UI |
 | `POST` | `/api/custom-agents` | create `{name, description, systemPrompt, tools?}` (tools default to all) |
+| `POST` | `/api/custom-agents/builtin/restore` | recreate the built-in agents the user deleted → `{restored, customAgents, missingBuiltins}` |
 | `GET` | `/api/custom-agents/:name` | metadata + system prompt |
 | `PATCH` | `/api/custom-agents/:name` | `{description?, systemPrompt?, tools?, newName?}` |
 | `DELETE` | `/api/custom-agents/:name` | delete the registry row and its folder |
@@ -2362,7 +2397,8 @@ lives in `connector_settings` and `connectors`.
 | `GET` · `POST` | `/api/knowledge` | entries + paths / create `{name, useWhen, items[]}` |
 | `GET` · `PATCH` · `DELETE` | `/api/knowledge/:id` | entry / update `{name?, useWhen?, items?}` / delete the folder |
 | `GET` | `/api/knowledge/:id/file?file=` | preview one stored file (absolute path must belong to the entry) |
-| `GET` · `POST` | `/api/subagents` | list + storage status / create `{name, description, systemPrompt, tools?}` |
+| `GET` · `POST` | `/api/subagents` | list + storage status (`builtinCount`, `builtinNames`, `missingBuiltins`) / create `{name, description, systemPrompt, tools?}` |
+| `POST` | `/api/subagents/builtin/restore` | recreate the built-in sub-agents the user deleted → `{restored, subAgents, missingBuiltins}` |
 | `GET` · `PATCH` · `DELETE` | `/api/subagents/:name` | detail + prompt / update `{description?, systemPrompt?, tools?}` / delete |
 | `GET` | `/api/subagents/tools` | assignable tool list (forbidden tools already removed) |
 | `GET` | `/api/subagents/runs?session=` | runs for a chat (newest first) |

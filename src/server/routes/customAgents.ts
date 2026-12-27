@@ -7,9 +7,12 @@ import {
   deleteCustomAgent,
   getCustomAgent,
   listCustomAgents,
+  missingBuiltinCustomAgents,
   readCustomAgentPrompt,
+  restoreBuiltinCustomAgents,
   updateCustomAgent,
 } from "../../customagents/store.ts";
+import { builtinCustomAgentNames } from "../../customagents/builtins.ts";
 
 export const customAgentsRouter = Router();
 
@@ -21,6 +24,9 @@ customAgentsRouter.get("/", async (_req, res, next) => {
       dir: customAgentsDir(),
       registryFile: customAgentsRegistryFile(),
       count: customAgents.length,
+      builtinCount: customAgents.filter((agent) => agent.builtin).length,
+      builtinNames: builtinCustomAgentNames(),
+      missingBuiltins: missingBuiltinCustomAgents(customAgents),
     });
   } catch (err) {
     next(err);
@@ -29,6 +35,15 @@ customAgentsRouter.get("/", async (_req, res, next) => {
 
 customAgentsRouter.get("/tools", (_req, res) => {
   res.json({ tools: ALL_TOOLS.map((tool) => ({ name: tool.name, description: tool.description })) });
+});
+
+customAgentsRouter.post("/builtin/restore", async (_req, res, next) => {
+  try {
+    const { restored, customAgents } = await restoreBuiltinCustomAgents();
+    res.json({ restored, customAgents, missingBuiltins: missingBuiltinCustomAgents(customAgents) });
+  } catch (err) {
+    next(err);
+  }
 });
 
 customAgentsRouter.post("/", async (req, res) => {

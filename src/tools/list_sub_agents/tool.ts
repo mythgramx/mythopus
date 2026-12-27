@@ -21,10 +21,12 @@ export const listSubAgentsTool = defineTool({
       const body = agents
         .map(
           (agent, index) =>
-            `${index + 1}. ${agent.name}\n   Description: ${agent.description || "(no description)"}\n   Tools: ${agent.tools.length ? agent.tools.join(", ") : "(none)"}\n   System prompt: ${agent.systemPromptPath}`,
+            `${index + 1}. ${agent.name}${agent.builtin ? " [built-in]" : ""} — ${agent.description || "(no description)"} (${agent.tools.length} tool${agent.tools.length === 1 ? "" : "s"})`,
         )
-        .join("\n\n");
-      return ok(`Available sub-agents (${agents.length}):\n\n${body}\n\nCall one or more with call_sub_agents.`);
+        .join("\n");
+      return ok(
+        `Available sub-agents (${agents.length}):\n\n${body}\n\nCall one or more with call_sub_agents. Read a system prompt with file_read at <store>/<name>/system-prompt.md when you need the details.`,
+      );
     } catch (err) {
       return fail(`Could not list sub-agents: ${(err as Error).message}`);
     }

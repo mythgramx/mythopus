@@ -34,9 +34,10 @@ test("creates a custom agent with prompt file and registry entry", async () => {
   assert.match(await readFile(agent.systemPromptFile, "utf8"), /You review code\./);
 
   const registry = JSON.parse(await readFile(customAgentsRegistryFile(), "utf8"));
-  assert.equal(registry.customAgents.length, 1);
-  assert.equal(registry.customAgents[0].name, "code-reviewer");
-  assert.deepEqual(registry.customAgents[0].tools, ["file_read", "grep"]);
+  const row = registry.customAgents.find((entry: { name: string }) => entry.name === "code-reviewer");
+  assert.ok(row);
+  assert.deepEqual(row.tools, ["file_read", "grep"]);
+  assert.ok(!row.builtin);
 });
 
 test("defaults to every tool, including agent-management tools", async () => {
@@ -79,11 +80,11 @@ test("rejects invalid and duplicate names", async () => {
 });
 
 test("lists and deletes custom agents", async () => {
-  const names = (await listCustomAgents()).map((agent) => agent.name);
-  assert.deepEqual(names, ["code-reviewer", "full-agent-renamed"]);
+  const userNames = async () => (await listCustomAgents()).filter((agent) => !agent.builtin).map((agent) => agent.name);
+  assert.deepEqual(await userNames(), ["code-reviewer", "full-agent-renamed"]);
 
   await deleteCustomAgent("full-agent-renamed");
-  assert.deepEqual((await listCustomAgents()).map((agent) => agent.name), ["code-reviewer"]);
+  assert.deepEqual(await userNames(), ["code-reviewer"]);
   await assert.rejects(stat(join(customAgentsDir(), "full-agent-renamed")), /ENOENT/);
   await rm(root, { recursive: true, force: true });
 });
