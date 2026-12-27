@@ -47,7 +47,7 @@
   right: 0;
 }
 
-.resize-handle::after {
+.resize-handle:focus-visible::after {
   content: "";
   position: absolute;
   top: 0;
@@ -55,25 +55,12 @@
   left: 50%;
   width: 1px;
   transform: translateX(-50%);
-  background: transparent;
-  transition: background 0.12s;
-}
-
-.resize-handle:hover::after,
-.resize-handle:focus-visible::after,
-body.resizing-sidebar .resize-handle::after {
   background: var(--line-strong);
 }
 
 @media (pointer: coarse) {
   .resize-handle {
     width: 16px;
-  }
-
-  .resize-handle::after {
-    width: 2px;
-    background: var(--line-strong);
-    opacity: 0.55;
   }
 }
 
