@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Archive, Bot, Moon, Sun } from "lucide-react";
 import { api } from "../lib/api.ts";
+import { REPO_URL } from "../lib/links.ts";
 import { useTheme } from "../lib/theme.ts";
 import { isMobileInput } from "../lib/device.ts";
 import { clearDraft, homeDraftKey, usePersistentDraft } from "../lib/drafts.ts";
@@ -15,6 +16,7 @@ import type {
   TaskMode,
 } from "../lib/types.ts";
 import { AppSelect } from "../components/AppSelect.tsx";
+import { GithubIcon } from "../components/GithubIcon.tsx";
 import { PromptBox } from "../components/PromptBox.tsx";
 import { VersionBadge } from "../components/VersionBadge.tsx";
 
@@ -118,6 +120,16 @@ export function Home({ settings, sidebarOpen, onOpenSettings, refreshSessions, r
       )}
 
       <div className="home-actions">
+        <a
+          className="home-action"
+          href={REPO_URL}
+          target="_blank"
+          rel="noreferrer noopener"
+          title="Mythopus on GitHub"
+          aria-label="Open the Mythopus repository on GitHub"
+        >
+          <GithubIcon size={17} />
+        </a>
         <button className="home-action" onClick={() => navigate("/archive")} title="Archive" aria-label="Archive">
           <Archive size={17} />
         </button>

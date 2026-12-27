@@ -463,6 +463,7 @@ browser ──HTTP/SSE/WS──► Vite :2000 ──proxy /api──► Express 
         │   ├── ConnectorLogo.tsx ← connector logo with website favicon + initials fallbacks
         │   ├── McpLogo.tsx    ← MCP server logo (favicon/initials, local servers use McpIcon)
         │   ├── McpIcon.tsx    ← official Model Context Protocol mark (inline SVG, currentColor)
+        │   ├── GithubIcon.tsx ← GitHub mark for the Home repository link (raster-free, currentColor)
         │   ├── ConnectorConnectCard.tsx ← pending/connected/failed connector card with OAuth Connect button
         │   ├── Sidebar.tsx    ← 52px icon rail that expands into a chat-history sidebar with per-chat menu
         │   ├── ProfileAvatar.tsx ← profile logo (generated or uploaded), app mark, initials fallback
@@ -2417,7 +2418,9 @@ lives in `connector_settings` and `connectors`.
 * `/chat/session=<id>` → `Chat`. **Not a React Router param.** `App.tsx` matches `/chat/*` and parses
   `location.pathname`. Do not "fix" it into `:id`. `ChatRoute` keys `Chat` by id so switching chats
   resets local state.
-* Home shows a top-left `Mythopus` wordmark with the app version badge only while the sidebar is closed.
+* Home shows a top-left `Mythopus` wordmark with the app version badge only while the sidebar is closed,
+  and a top-right action group: the GitHub mark (opens `REPO_URL` from `lib/links.ts` in a new tab),
+  Archive and the theme toggle. GitHub is an ordinary `<a>`, never the app logo.
   The badge text comes from the root `package.json` version, injected at build/dev time as `__MYTHOPUS_VERSION__`
   by `webui/vite.config.ts` (declared in `webui/src/env.d.ts`), so a release only bumps `package.json`.
   `components/VersionBadge.tsx` renders it as a frosted pill (`.version-badge` in `components/badge.css`):
@@ -2795,10 +2798,12 @@ surfaces that are not CSS read the same tokens at runtime: the xterm palette (`T
 `ThemeProvider`) and syntax highlighting (`vendor/highlight.css` uses `--code-*`). Text sitting on a
 permanently dark chip (the artifact preview hint, the slide card overlay) stays `#fff` on purpose.
 
-Icons come from `lucide-react`; do not add hand-drawn icon SVGs. The one exception is `McpIcon.tsx`,
-which carries the official Model Context Protocol mark (rail, sidebar, Settings nav, MCP page, local
-server logo). Its geometry is set through an inline `style` because `.rail-btn svg` and friends force
-`19px` / `stroke-width: 2.75`, which would crush a 180-unit viewBox.
+Icons come from `lucide-react`; do not add hand-drawn icon SVGs. The two exceptions are brand marks
+Lucide 1.x no longer ships: `McpIcon.tsx` (the official Model Context Protocol mark, used by the rail,
+sidebar, Settings nav, MCP page and local server logo) and `GithubIcon.tsx` (the GitHub mark on the Home
+repository link). The MCP glyph sets its geometry through an inline `style` because `.rail-btn svg` and
+friends force `19px` / `stroke-width: 2.75`, which would crush a 180-unit viewBox; the GitHub mark takes a
+`size` prop and paints with `currentColor`.
 
 `webui/src/styles/` only, imported exactly once from `main.tsx` (`import "./styles/index.css"`). Each
 module is a plain slice of the former single stylesheet, and `styles/index.css` imports them in the
