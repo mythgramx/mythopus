@@ -1,7 +1,16 @@
 import { Router } from "express";
 import { publish } from "../../session/bus.ts";
 import { teamChatManager } from "../../teams/manager.ts";
-import { createCeo, deleteCeo, getCeo, listCeos, updateCeo } from "../../teams/store.ts";
+import { builtinCeoNames } from "../../teams/builtins.ts";
+import {
+  createCeo,
+  deleteCeo,
+  getCeo,
+  listCeos,
+  missingBuiltinCeos,
+  seedBuiltinTeams,
+  updateCeo,
+} from "../../teams/store.ts";
 
 export const ceosRouter = Router();
 
@@ -12,7 +21,22 @@ function badRequest(res: import("express").Response, err: unknown) {
 ceosRouter.get("/", async (_req, res, next) => {
   try {
     const ceos = await listCeos();
-    res.json({ ceos, count: ceos.length });
+    res.json({
+      ceos,
+      count: ceos.length,
+      builtinNames: builtinCeoNames(),
+      missingBuiltins: missingBuiltinCeos(ceos),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+ceosRouter.post("/builtin/restore", async (_req, res, next) => {
+  try {
+    const result = await seedBuiltinTeams(true);
+    const ceos = await listCeos();
+    res.json({ ...result, ceos, missingBuiltins: missingBuiltinCeos(ceos) });
   } catch (err) {
     next(err);
   }

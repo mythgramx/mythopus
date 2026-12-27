@@ -2,6 +2,8 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { basename, extname, join, resolve } from "node:path";
 import { datadir } from "../datadir/index.ts";
 import { db } from "../db/index.ts";
+import { repo } from "../db/repo.ts";
+import { BUILTIN_CEOS, BUILTIN_TEAMS, BUILTIN_TEAMS_CATALOG_VERSION } from "./builtins.ts";
 import { newId, newSessionId } from "../util/ids.ts";
 import { isInside } from "../util/store.ts";
 import {
@@ -32,6 +34,7 @@ interface TeamRow {
   description: string;
   logo: string | null;
   enabled: number;
+  builtin?: number;
   created_at: number;
   updated_at: number;
 }
@@ -63,6 +66,7 @@ interface CeoRow {
   description: string;
   system_prompt: string;
   logo: string | null;
+  builtin?: number;
   created_at: number;
   updated_at: number;
 }
@@ -125,6 +129,7 @@ function teamFromRow(row: TeamRow): TeamRecord {
     description: row.description ?? "",
     logo: row.logo,
     enabled: row.enabled === 1,
+    builtin: row.builtin === 1,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -603,6 +608,7 @@ function ceoFromRow(row: CeoRow, teams: TeamView[]): CeoRecord {
     description: row.description ?? "",
     systemPrompt: row.system_prompt ?? "",
     logo: row.logo,
+    builtin: row.builtin === 1,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     teams,
@@ -770,4 +776,98 @@ export async function getCeoChat(chatId: string): Promise<CeoChatRecord | null> 
 
 export async function touchCeoChat(chatId: string): Promise<void> {
   await db.exec("UPDATE ceo_chats SET updated_at = ? WHERE id = ?", [Date.now(), chatId]).catch(() => {});
+}
+
+// ---- built-in catalogue --------------------------------------------------
+
+const BUILTIN_TEAMS_VERSION_KEY = "builtin_teams_version";
+
+export interface SeedBuiltinTeamsResult {
+  /** Names of the teams this call created. */
+  teams: string[];
+  /** Names of the CEOs this call created. */
+  ceos: string[];
+  /** Names of the built-in teams removed because they left the catalogue. */
+  removedTeams: string[];
+  /** Names of the built-in CEOs removed because they left the catalogue. */
+  removedCeos: string[];
+}
+
+const EMPTY_SEED: SeedBuiltinTeamsResult = { teams: [], ceos: [], removedTeams: [], removedCeos: [] };
+
+/** Built-in team names that are not in the store right now. */
+export function missingBuiltinTeams(teams: TeamView[]): string[] {
+  const present = new Set(teams.map((team) => team.name.trim().toLowerCase()));
+  return BUILTIN_TEAMS.filter((team) => !present.has(team.name.trim().toLowerCase())).map((team) => team.name);
+}
+
+/** Built-in CEO names that are not in the store right now. */
+export function missingBuiltinCeos(ceos: CeoRecord[]): string[] {
+  const present = new Set(ceos.map((ceo) => ceo.name.trim().toLowerCase()));
+  return BUILTIN_CEOS.filter((ceo) => !present.has(ceo.name.trim().toLowerCase())).map((ceo) => ceo.name);
+}
+
+/**
+ * Seed the built-in teams and CEO agents, once per catalogue version.
+ *
+ * A version mismatch (or `force`, which is what the restore action uses) prunes the built-ins that left
+ * the catalogue and creates the missing ones. A team or CEO the user already has under the same name is
+ * never touched, so renaming a built-in out of the way keeps both.
+ */
+export async function seedBuiltinTeams(force = false): Promise<SeedBuiltinTeamsResult> {
+  const stored = Number(await repo.getSetting(BUILTIN_TEAMS_VERSION_KEY)) || 0;
+  if (!force && stored === BUILTIN_TEAMS_CATALOG_VERSION) return { ...EMPTY_SEED };
+
+  const catalogTeams = new Set(BUILTIN_TEAMS.map((team) => team.name));
+  const catalogCeos = new Set(BUILTIN_CEOS.map((ceo) => ceo.name));
+
+  const removedTeams: string[] = [];
+  for (const team of await listTeams()) {
+    if (!team.builtin || catalogTeams.has(team.name)) continue;
+    await deleteTeam(team.id);
+    removedTeams.push(team.name);
+  }
+  const removedCeos: string[] = [];
+  for (const ceo of await listCeos()) {
+    if (!ceo.builtin || catalogCeos.has(ceo.name)) continue;
+    await deleteCeo(ceo.id);
+    removedCeos.push(ceo.name);
+  }
+
+  const createdTeams: string[] = [];
+  const teamNames = new Set((await listTeams()).map((team) => team.name.trim().toLowerCase()));
+  for (const team of BUILTIN_TEAMS) {
+    if (teamNames.has(team.name.trim().toLowerCase())) continue;
+    const created = await createTeam({
+      name: team.name,
+      description: team.description,
+      agents: team.agents,
+      enabled: true,
+    });
+    await db.exec("UPDATE agent_teams SET builtin = 1 WHERE id = ?", [created.id]);
+    teamNames.add(team.name.trim().toLowerCase());
+    createdTeams.push(team.name);
+  }
+
+  const teamIdByName = new Map((await listTeams()).map((team) => [team.name.trim().toLowerCase(), team.id]));
+  const createdCeos: string[] = [];
+  const ceoNames = new Set((await listCeos()).map((ceo) => ceo.name.trim().toLowerCase()));
+  for (const ceo of BUILTIN_CEOS) {
+    if (ceoNames.has(ceo.name.trim().toLowerCase())) continue;
+    const teamIds = ceo.teams
+      .map((name) => teamIdByName.get(name.trim().toLowerCase()))
+      .filter((id): id is string => Boolean(id));
+    const created = await createCeo({
+      name: ceo.name,
+      description: ceo.description,
+      systemPrompt: ceo.systemPrompt,
+      teamIds,
+    });
+    await db.exec("UPDATE ceo_agents SET builtin = 1 WHERE id = ?", [created.id]);
+    ceoNames.add(ceo.name.trim().toLowerCase());
+    createdCeos.push(ceo.name);
+  }
+
+  await repo.setSetting(BUILTIN_TEAMS_VERSION_KEY, String(BUILTIN_TEAMS_CATALOG_VERSION));
+  return { teams: createdTeams, ceos: createdCeos, removedTeams, removedCeos };
 }

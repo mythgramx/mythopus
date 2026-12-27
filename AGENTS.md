@@ -1297,6 +1297,19 @@ A **CEO agent** sits above whole teams: its delegation targets are the leaders o
 and each leader keeps running its own members exactly as in a team chat. The hierarchy is
 `user → CEO → team leaders → members`; every report travels back up the same chain.
 
+* **Built-in catalogue** (`src/teams/builtins.ts`). Two teams — **coding-team** (tech-lead,
+  backend-engineer, frontend-engineer, test-engineer, code-reviewer) and **research-team** (research-lead,
+  web-researcher, data-analyst, editor) — and one CEO, **product-build**, which controls both. They are
+  seeded into SQLite by `seedBuiltinTeams()` (`teamChatManager.init()` calls it on boot) and are ordinary
+  records afterwards: editable, renamable, deletable. Seeding is **versioned**
+  (`BUILTIN_TEAMS_CATALOG_VERSION` stored in the `builtin_teams_version` setting): a mismatch prunes the
+  `builtin` teams/CEOs that left the catalogue and creates the missing ones, while a team or CEO that
+  already exists under the same name is never touched — so a user's own team always survives, and a
+  built-in the user deleted stays deleted until `POST /api/teams/builtin/restore` (or
+  `POST /api/ceos/builtin/restore`). `agent_teams.builtin` / `ceo_agents.builtin` drive the badge, the
+  restore list (`missingBuiltins`) and the migration. Each agent prompt is only a persona: the roster,
+  the delegation protocol and the anti-polling rules still come from `teamSection()`. Bump the version
+  whenever the catalogue changes.
 * **Storage.** SQLite tables `teams`, `team_agents`, `team_chats`, `team_agent_chats`, `team_agent_events`
   (`src/db/schema.ts`). A team chat is also a normal `sessions` row (`sessions.team_id`), so the sidebar,
   archive, pin, rename, delete, export and the `/api/ws` list work unchanged.

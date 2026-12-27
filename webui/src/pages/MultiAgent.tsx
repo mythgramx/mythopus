@@ -12,6 +12,7 @@ import {
   Plus,
   Power,
   PowerOff,
+  RotateCcw,
   Search,
   Trash2,
   Upload,
@@ -196,6 +197,8 @@ export function MultiAgentPage() {
   const [ceoDeleteTarget, setCeoDeleteTarget] = useState<Ceo | null>(null);
   const [ceoDeleteBusy, setCeoDeleteBusy] = useState(false);
   const [ceoDeleteError, setCeoDeleteError] = useState<string | null>(null);
+  const [missingBuiltins, setMissingBuiltins] = useState<string[]>([]);
+  const [restoreBusy, setRestoreBusy] = useState(false);
   const noticeTimer = useRef<number | null>(null);
 
   const flash = useCallback((message: string) => {
@@ -209,6 +212,7 @@ export function MultiAgentPage() {
       const [teams, ceoList] = await Promise.all([api.teams(), api.ceos()]);
       setData(teams);
       setCeos(ceoList.ceos);
+      setMissingBuiltins([...new Set([...teams.missingBuiltins, ...ceoList.missingBuiltins])]);
       setError(null);
     } catch (err) {
       setError((err as Error).message);
@@ -223,6 +227,24 @@ export function MultiAgentPage() {
       if (noticeTimer.current) window.clearTimeout(noticeTimer.current);
     };
   }, [load]);
+
+  const restoreBuiltins = async () => {
+    setRestoreBusy(true);
+    try {
+      const result = await api.restoreBuiltinTeams();
+      await load();
+      const restored = result.teams.length + result.ceos.length;
+      const removed = result.removedTeams.length + result.removedCeos.length;
+      const parts: string[] = [];
+      if (restored) parts.push(`Restored ${plural(restored, "built-in team")}.`);
+      if (removed) parts.push(`Removed ${removed} that left the catalogue.`);
+      flash(parts.length ? parts.join(" ") : "Every built-in team is already present.");
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setRestoreBusy(false);
+    }
+  };
 
   useEffect(() => {
     if (!menuId && !ceoMenuId) return;
@@ -465,6 +487,12 @@ export function MultiAgentPage() {
           <p>Build teams with a leader and specialised members that delegate work to each other.</p>
         </div>
         <div className="page-topbar-actions">
+          {missingBuiltins.length > 0 && (
+            <button className="btn" onClick={() => void restoreBuiltins()} disabled={restoreBusy}>
+              {restoreBusy ? <Loader2 size={15} className="spin" /> : <RotateCcw size={15} />}
+              Restore built-ins ({missingBuiltins.length})
+            </button>
+          )}
           <button
             className="btn"
             onClick={() => {
@@ -540,6 +568,7 @@ export function MultiAgentPage() {
                         <div className="ceo-card-name-row">
                           <strong title={ceo.name}>{ceo.name}</strong>
                           <span className="badge ok">ceo</span>
+                          {ceo.builtin && <span className="badge">built-in</span>}
                         </div>
                         <span className="ceo-card-sub">
                           {ceo.teams.length} team{ceo.teams.length === 1 ? "" : "s"} ·{" "}
@@ -700,6 +729,7 @@ export function MultiAgentPage() {
                       <div className="team-card-name-row">
                         <strong title={team.name}>{team.name}</strong>
                         <span className={`badge ${team.enabled ? "ok" : ""}`}>{team.enabled ? "active" : "paused"}</span>
+                        {team.builtin && <span className="badge">built-in</span>}
                       </div>
                       <span className="team-card-sub">
                         {team.agents.length} agent{team.agents.length === 1 ? "" : "s"} · leader{" "}

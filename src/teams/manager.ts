@@ -28,6 +28,7 @@ import {
   createTeamAgentChat,
   createTeamChat,
   ensureTeamsStore,
+  seedBuiltinTeams,
   findTeamAgentChat,
   getCeo,
   getCeoChat,
@@ -89,6 +90,12 @@ class TeamChatManager {
 
   async init() {
     await ensureTeamsStore();
+    const seeded = await seedBuiltinTeams();
+    if (seeded.teams.length || seeded.ceos.length) {
+      log.info(
+        `seeded ${seeded.teams.length} built-in teams and ${seeded.ceos.length} built-in CEO agents`,
+      );
+    }
     const interrupted = await markRunningTeamAgentsInterrupted();
     for (const chatId of new Set(interrupted)) {
       publish({ type: "team_chat", sessionId: chatId, status: "idle" });

@@ -17,6 +17,8 @@ export interface TeamRecord {
   logo: string | null;
   /** Only an active team can start new chats. */
   enabled: boolean;
+  /** Seeded from `src/teams/builtins.ts`; drives the badge, restore and the catalogue migration. */
+  builtin: boolean;
   createdAt: number;
   updatedAt: number;
 }
@@ -152,6 +154,8 @@ export interface CeoRecord {
   description: string;
   systemPrompt: string;
   logo: string | null;
+  /** Seeded from `src/teams/builtins.ts`; drives the badge, restore and the catalogue migration. */
+  builtin: boolean;
   createdAt: number;
   updatedAt: number;
   /** Teams this CEO controls, in selection order. */

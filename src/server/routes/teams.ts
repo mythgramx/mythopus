@@ -4,14 +4,17 @@ import { db } from "../../db/index.ts";
 import { streamSession } from "../sse.ts";
 import { publish } from "../../session/bus.ts";
 import { teamChatManager } from "../../teams/manager.ts";
+import { builtinTeamNames } from "../../teams/builtins.ts";
 import {
   createTeam,
   deleteTeam,
   findTeamAgentChat,
   getTeam,
   listTeams,
+  missingBuiltinTeams,
   resolveTeamAsset,
   saveTeamAsset,
+  seedBuiltinTeams,
   setTeamEnabled,
   teamsDir,
   updateTeam,
@@ -145,7 +148,27 @@ teamsRouter.post("/chats/:chatId/agents/:agentId/clear", async (req, res, next) 
 teamsRouter.get("/", async (_req, res, next) => {
   try {
     const teams = await listTeams();
-    res.json({ teams, dir: teamsDir(), count: teams.length });
+    res.json({
+      teams,
+      dir: teamsDir(),
+      count: teams.length,
+      builtinNames: builtinTeamNames(),
+      missingBuiltins: missingBuiltinTeams(teams),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+teamsRouter.post("/builtin/restore", async (_req, res, next) => {
+  try {
+    const result = await seedBuiltinTeams(true);
+    const teams = await listTeams();
+    res.json({
+      ...result,
+      teams,
+      missingBuiltins: missingBuiltinTeams(teams),
+    });
   } catch (err) {
     next(err);
   }

@@ -1259,6 +1259,7 @@ export interface Team {
   description: string;
   logo: string | null;
   enabled: boolean;
+  builtin: boolean;
   createdAt: number;
   updatedAt: number;
   agents: TeamAgent[];
@@ -1270,6 +1271,8 @@ export interface TeamsResponse {
   teams: Team[];
   dir: string;
   count: number;
+  builtinNames: string[];
+  missingBuiltins: string[];
 }
 
 export interface TeamAgentSummary {
@@ -1321,6 +1324,7 @@ export interface Ceo {
   description: string;
   systemPrompt: string;
   logo: string | null;
+  builtin: boolean;
   createdAt: number;
   updatedAt: number;
   teams: Team[];
@@ -1329,6 +1333,8 @@ export interface Ceo {
 export interface CeosResponse {
   ceos: Ceo[];
   count: number;
+  builtinNames: string[];
+  missingBuiltins: string[];
 }
 
 /** Payload used by the CEO create/edit dialog. */

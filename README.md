@@ -587,6 +587,12 @@ Sub-agents cannot start or connect external agents; only the main agent can.
 
 ### Multi-agent teams
 
+Two teams and one CEO agent ship built-in — **coding-team** (tech-lead, backend-engineer,
+frontend-engineer, test-engineer, code-reviewer) and **research-team** (research-lead, web-researcher,
+data-analyst, editor), plus **product-build**, a CEO that controls both. They are ordinary teams: edit them, rename them, add
+or remove members, or delete them and restore them later with **Restore built-ins** in the topbar. A
+restored or upgraded catalogue never touches a team you created yourself.
+
 - Open **Multi-agent** from the left rail, choose **New team**, then describe the leader (name,
   description, system prompt) and use **Add team member** for as many teammates as you want. Every
   agent can also carry its own logo.

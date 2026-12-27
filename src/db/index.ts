@@ -97,6 +97,16 @@ async function migrate(conn: SqliteDb): Promise<void> {
     await conn.exec("ALTER TABLE sessions ADD COLUMN mode_id TEXT");
   }
 
+  const teamColumns = await conn.all<{ name: string }>("PRAGMA table_info(agent_teams)");
+  if (!teamColumns.some((column) => column.name === "builtin")) {
+    await conn.exec("ALTER TABLE agent_teams ADD COLUMN builtin INTEGER NOT NULL DEFAULT 0");
+  }
+
+  const ceoColumns = await conn.all<{ name: string }>("PRAGMA table_info(ceo_agents)");
+  if (!ceoColumns.some((column) => column.name === "builtin")) {
+    await conn.exec("ALTER TABLE ceo_agents ADD COLUMN builtin INTEGER NOT NULL DEFAULT 0");
+  }
+
   const scheduleColumns = await conn.all<{ name: string }>("PRAGMA table_info(schedules)");
   if (!scheduleColumns.some((column) => column.name === "context_json")) {
     await conn.exec("ALTER TABLE schedules ADD COLUMN context_json TEXT");

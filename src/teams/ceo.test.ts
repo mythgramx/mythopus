@@ -87,7 +87,10 @@ test("a CEO stores the teams it controls, in selection order", async () => {
     ceo.teams.map((team) => team.name),
     ["Research", "Docs"],
   );
-  assert.deepEqual((await listCeos()).map((entry) => entry.id), [ceo.id]);
+  const allCeos = await listCeos();
+  assert.ok(allCeos.some((entry) => entry.id === ceo.id));
+  // The built-in catalogue seeds its own CEO; only the user-made ones are counted here.
+  assert.deepEqual(allCeos.filter((entry) => !entry.builtin).map((entry) => entry.id), [ceo.id]);
 
   const updated = await updateCeo(ceo.id, { teamIds: [docs.id], description: "Docs only." });
   assert.deepEqual(updated.teams.map((team) => team.id), [docs.id]);

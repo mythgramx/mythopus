@@ -230,6 +230,22 @@ export const api = {
     request<TeamChatView>(`/teams/${teamId}/chats`, { method: "POST" }),
   teamChat: (chatId: string) => request<TeamChatView>(`/teams/chats/${chatId}`),
   ceos: () => request<CeosResponse>("/ceos"),
+  restoreBuiltinTeams: () =>
+    request<{
+      teams: string[];
+      ceos: string[];
+      removedTeams: string[];
+      removedCeos: string[];
+      missingBuiltins: string[];
+    }>("/teams/builtin/restore", { method: "POST" }),
+  restoreBuiltinCeos: () =>
+    request<{
+      teams: string[];
+      ceos: string[];
+      removedTeams: string[];
+      removedCeos: string[];
+      missingBuiltins: string[];
+    }>("/ceos/builtin/restore", { method: "POST" }),
   createCeo: (body: Omit<CeoDraft, "id">) =>
     request<{ ceo: Ceo }>("/ceos", { method: "POST", body: JSON.stringify(body) }),
   updateCeo: (id: string, body: Omit<CeoDraft, "id">) =>
