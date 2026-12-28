@@ -64,6 +64,9 @@ export function Home({ settings, sidebarOpen, onOpenSettings, refreshSessions, r
   }, []);
 
   const currentWorkspace = workspace || settings?.settings.default_workspace || "";
+  // A mode is offered only while its materials exist (custom agent + its system prompt). The backend
+  // computes `available` for built-in and user modes alike; Settings warns about the hidden ones.
+  const visibleModes = modes.filter((mode) => mode.available !== false);
   const providerId = settings?.settings.default_provider ?? null;
   const modelId = settings?.settings.default_model ?? null;
   const provider = settings?.providers.find((p) => p.id === providerId) ?? null;
@@ -190,7 +193,7 @@ export function Home({ settings, sidebarOpen, onOpenSettings, refreshSessions, r
           onComboSelect={setComboChoice}
           taskMode={taskMode}
           onTaskModeChange={setTaskMode}
-          modes={modes}
+          modes={visibleModes}
           modeId={modeId}
           onModeSelect={selectMode}
           onOpenSettings={onOpenSettings}

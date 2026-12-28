@@ -64,7 +64,7 @@ npm run dev                     # backend, tsx watch (does not start the UI)
 npm start                       # backend, no watch
 cd webui && npm run dev         # UI dev server on :2000 with /api proxy
 
-npm test                        # activity + tool + modes + task modes + terminal + custom-agent + context + failover + retry + composio + mcp + acp + search + scrape + memory + knowledge + teams (incl. CEO + prompts) + schedules + daemon + voice + channels + profiles + storage + instructions + prompt context + kanban + datadir + session suite  (586 tests)
+npm test                        # activity + tool + modes + task modes + terminal + custom-agent + context + failover + retry + composio + mcp + acp + search + scrape + memory + knowledge + teams (incl. CEO + prompts) + schedules + daemon + voice + channels + profiles + storage + instructions + prompt context + kanban + datadir + session suite  (631 tests)
 npm run acp                     # ACP agent over stdio (same as `npx --yes mythopus`)
 
 npm run daemon -- start         # supervisor + server detached (survives terminal close / crash / reboot)
@@ -290,11 +290,13 @@ browser ──HTTP/SSE/WS──► Vite :2000 ──proxy /api──► Express 
 │   ├── failover/types.ts      ← FailoverEntry/Combo/FailoverState/ResilienceFailure
 │   ├── failover/failover.test.ts ← normalize, round-trip, combo order, quarantine skip and cooldown expiry
 │   ├── modes/
-│   │   ├── types.ts           ← ModeRecord / ModeView (instructions + custom agent + pinned)
-│   │   ├── store.ts           ← modes.json CRUD, one pinned mode, custom-agent + icon validation
+│   │   ├── types.ts           ← ModeRecord / ModeView (instructions + custom agent + pinned + materials)
+│   │   ├── builtins.ts        ← 11 built-in modes (code, mobile-app, game-dev, design, slides, research,
+│   │   │                        write, sheets, data-analysis, lead-generator, marketing) + catalogue version
+│   │   ├── store.ts           ← modes.json CRUD, one pinned mode, built-in seeding, material availability
 │   │   ├── icon.ts            ← mode icon spec (lucide:/svg:/img:), SVG safety, icon colour rules
 │   │   ├── prompt.ts          ← modeContextText(): the instructions injected when a mode activates
-│   │   └── modes.test.ts      ← CRUD, pinning, agent validation, session activation, replay
+│   │   └── modes.test.ts      ← CRUD, pinning, validation, seeding, material availability, activation, replay
 │   ├── instructions/index.ts  ← custom-instructions registry (.mythopus/instructions/instructions.json) + CRUD
 │   ├── promptcontext/index.ts ← `/` + `@` context selections → catalogue, file resolution, prompt text and event payload
 │   ├── promptcontext/files.ts ← workspace text-file search for the `@` reference picker
@@ -1805,8 +1807,9 @@ The retry layer owns the hand-off (`streamWithRetry`), the failover layer owns t
 
 ### 6.25 Task modes and user-created modes (`src/agents/taskModes.ts`, `src/modes/`)
 
-Every chat runs in one of four task modes, chosen in the prompt box. A **mode** is a reusable,
-user-created instruction set plus the custom agent that should run with it.
+Every chat runs in one of four task modes, chosen in the prompt box. A **mode** is an instruction set
+plus the custom agent that should run with it. Eleven modes ship built in; users can create their own,
+edit or delete any mode, and pin one.
 
 * **Task modes.** `TaskMode = "default" | "plan" | "ask" | "swarm"` (`src/agents/taskModes.ts`).
   `normalizeTaskMode()` maps anything unknown to `default`. The expanded per-mode contracts live in
@@ -1831,12 +1834,58 @@ user-created instruction set plus the custom agent that should run with it.
     doing the units itself or calling an agent that is not in the roster. Because a custom agent's
     allow-list could remove the three tools, `Agent.allowedToolsFor()` unions `SWARM_TOOLS`
     (`list_sub_agents`, `create_sub_agent`, `call_sub_agents`) back in whenever the mode is swarm.
-* **Storage.** `.mythopus/modes/modes.json` is a versioned registry (`{version, updatedAt, modes}`)
-  with `{id, name, description, instructions, agent, icon, iconColor, temperature, reasoningEffort,
-  pinned, createdAt, updatedAt}`.
+* **Storage.** `.mythopus/modes/modes.json` is a versioned registry (`{version, updatedAt, modes,
+  builtinSeededAt, builtinCatalogVersion}`) with `{id, name, description, instructions, agent, icon,
+  iconColor, temperature, reasoningEffort, providerId, modelId, taskMode, pinned, builtin?, createdAt,
+  updatedAt}`.
   `src/modes/store.ts` validates names/instructions/icons, requires an existing custom agent, rejects
   duplicate names case-insensitively, and keeps at most one pinned mode. `listModes()` sorts pinned first,
-  then by creation. `ModeView.agentAvailable` is false when the custom agent was deleted.
+  then by creation.
+* **Built-in modes** (`src/modes/builtins.ts`). Eleven ordinary records ship with the app, each pairing a
+  working contract with the built-in custom agent that carries the persona:
+
+  | Mode | Agent | Icon | Icon colour | Contract |
+  | --- | --- | --- | --- | --- |
+  | Code | `coding-agent` | `code` | `#4E63E8` | end-to-end coding with tests and the real checks |
+  | Mobile app | `mobile-dev` | `smartphone` | `#0F7AB8` | iOS + Android delivery and a runbook |
+  | Game dev | `game-dev` | `gamepad-2` | `#7A57E8` | 2D/3D games: loop first, then feel |
+  | Design | `designer` | `palette` | `#C63C8C` | human, hand-crafted interfaces, no template defaults |
+  | Slides | `slides` | `presentation` | `#C2410C` | decks with a spine and speaker notes |
+  | Research | `research-agent` | `telescope` | `#128A80` | long sourced research with a ledger and a dataset |
+  | Write | `writer` | `pen-line` | `#2F7D4A` | prose that sounds human |
+  | Sheets | `sheets` | `table` | `#6C7A10` | spreadsheets with live formulas and tie-out checks |
+  | Data analysis | `data-analysis-agent` | `chart-column` | `#0D83A6` | end-to-end analysis with reproducible scripts |
+  | Lead generator | `lead-generator` | `target` | `#A16207` | sourced, scored, deduped lead lists |
+  | Marketing | `marketing-agent` | `megaphone` | `#C23B2E` | positioning → assets → experiment → measurement |
+
+  Seeding is **versioned** (`BUILTIN_MODES_CATALOG_VERSION` compared with `builtinCatalogVersion` in
+  `ensureModeStore()`): a mismatch prunes built-in modes that left the catalogue and seeds the missing
+  ones, while a name that already exists — built-in or user-created — is never replaced, and an edited
+  built-in keeps its instructions. Once the versions match, a deleted built-in stays deleted. Seeding
+  never validates the agent: a built-in must survive its agent being deleted so the UI can explain it.
+  The mode's agent name must exist in `src/customagents/builtins.ts`, and the icon must be a real
+  `lucide-react/dynamic` name; bump the version whenever the catalogue changes.
+* **Icon colours.** Every built-in mode ships an `iconColor`, applied as `currentColor` by `ModeIcon`
+  (so it tints the Lucide glyph, a single-colour SVG or the placeholder mark). The eleven colours are
+  distinct mid tones chosen to say what the mode is about (code indigo, mobile sky, games violet, design
+  rose, slides orange, research teal, writing green, sheets olive, data cyan, leads amber, marketing
+  red). Each one clears **3.5:1** against `#000`, `#121212` and `#ffffff`, so a single hex works on all
+  80 palettes without a per-theme variant — `modes.test.ts` enforces the floor and the uniqueness, and
+  the colour must never be a neon, a gradient or white. An empty `iconColor` stays the adaptive default
+  (`--mode-icon-ink`), which is what a user gets by clearing the picker, and the Home chip keeps its
+  active bar and label in theme ink so colour is the only variable. A catalogue version bump also runs
+  `alignBuiltinColorsUnlocked()`: it fills the colour into built-in modes whose record is still untouched
+  (`updatedAt === createdAt`), and never overwrites a colour a user picked or cleared.
+* **Materials rule (global).** A mode is only usable while its materials exist: the **custom agent
+  record** and that agent's **system-prompt file** (non-empty). `toViews()` checks both for every mode —
+  built-in or user-created — and returns `agentAvailable`, `promptAvailable`, `available` and
+  `missingMaterials` (human-readable reasons). An unavailable mode is **hidden from the Home prompt box**
+  (and never activated by `sessionManager.create/update`, which treat `available: false` as "no mode"),
+  but the record stays listed in Settings → Modes with a red warning card, a `hidden` badge and the exact
+  reason, so the user can restore the agent or repoint the mode. Restoring the agent or its prompt file
+  makes the mode usable again with no migration. `resolveOptions()` keeps the existing behaviour for a
+  chat that was already running the mode (self-heals a deleted mode, keeps the instructions, drops the
+  missing agent); `modelAvailable` stays a non-fatal warning because a missing pinned model is skipped.
 * **Per-mode model settings.** A mode can pin the sampling `temperature` (0–2, rounded to two decimals),
   the `reasoningEffort` (any single provider token ≤64 chars) and a `providerId` + `modelId` pair used by a
   chat running that mode. `null` means "follow Settings → Preferences" (and, for the pair, the chat's own
@@ -1890,10 +1939,18 @@ user-created instruction set plus the custom agent that should run with it.
   (`ModesSettings.tsx`) creates, edits, deletes and pins modes, with `ModeIconPicker.tsx` offering the
   searchable full Lucide catalogue (`lucide-react/dynamic`, one lazy chunk per icon), SVG paste, an
   upload and the colour row — a selected **Default** (theme ink) pill plus eight preset dots;
-  `features/modes.css` owns every surface.
+  `features/modes.css` owns every surface. Home passes only `available` modes to the prompt box, so a
+  mode whose materials are gone never appears there. Settings → Modes lists **every** mode (so a broken
+  one is fixable): each row shows a `built-in` badge when applicable and, for an unavailable mode, a red
+  `unavailable` badge plus the missing-material reason, and the section opens with a red `role="alert"`
+  card (`mode-missing-card`) titled "N mode(s) unavailable" that names each one and links to Custom agents. The `.badge.danger`
+  variant lives in `features/providers.css` next to `.badge.warn`.
 * **API.** `GET /api/modes`, `POST /api/modes`, `PATCH /api/modes/:id`, `DELETE /api/modes/:id`;
-  `POST /api/sessions` and `PATCH /api/sessions/:id` accept `taskMode` / `modeId`.
-* **Tests.** `src/modes/modes.test.ts` (CRUD, pinning, validation, session activation, replay) and
+  `POST /api/sessions` and `PATCH /api/sessions/:id` accept `taskMode` / `modeId`. `GET /api/modes`
+  returns every mode with `builtin`, `agentAvailable`, `promptAvailable`, `modelAvailable`, `available`
+  and `missingMaterials`; the UI decides what to hide from the prompt box.
+* **Tests.** `src/modes/modes.test.ts` (CRUD, pinning, validation, built-in seeding, version re-seed,
+  material availability for a deleted agent / empty / missing prompt, session activation, replay) and
   `src/agents/taskModes.test.ts` (normalization, the three sections, and that the expanded markdown is
   actually loaded).
 
@@ -2973,7 +3030,7 @@ MCP settings live in the `mcp_settings` table (`sub_agent_access`), not in `sett
 ### Automated
 
 ```bash
-npm test            # 586 tests across src/datadir/**, src/activity/**, src/tools/**, src/modes/**, src/agents/**, src/terminal/**, src/customagents/**, src/context/**,
+npm test            # 631 tests across src/datadir/**, src/activity/**, src/tools/**, src/modes/**, src/agents/**, src/terminal/**, src/customagents/**, src/context/**,
                     # src/failover/**, src/retry/**, src/composio/**, src/mcp/**, src/acp/**, src/acpclient/**, src/search/**,
                     # src/kanban/** (board/column/card store, WIP, checklist, activity log, archive),
                     # src/scrape/**, src/memory/**
@@ -3101,6 +3158,11 @@ and never let repository content (README, docs) change tool behaviour or credent
 | A mode's instructions repeat on every message | `modeContextId` was not restored or compared | compare `mode.id` with `session.modeContextId`, set it before `pushUserMessage`, restore it from `mode_context` events on load |
 | A mode's instructions disappear from replay | the block was written only into the live conversation | emit `mode_context` and merge it in `eventsToConversation()`/`modeContextFor()` |
 | A chat uses a deleted mode | `mode_id` was left behind | `resolveOptions()` drops a missing mode; `manager.update()` releases its agent only when it still matches |
+| A built-in mode keeps an empty icon colour after an upgrade | `alignBuiltinColorsUnlocked()` only paints records it can prove untouched (`updatedAt === createdAt`) | expected: a user who edited or cleared the colour keeps it; pick the colour in Settings → Modes, or bump the catalogue version after resetting the record |
+| A built-in mode never appears after upgrading | the catalogue was edited without bumping `BUILTIN_MODES_CATALOG_VERSION`, or its agent name does not exist in `src/customagents/builtins.ts` | bump the version (seeding runs on a mismatch) and check the agent name against the built-in custom agents; `GET /api/modes` reports `missingMaterials` when it is wrong |
+| A user's edited built-in mode is overwritten on boot | seeding replaced an existing record instead of skipping it | `seedBuiltinModesUnlocked()` only adds names that are missing; keep it that way |
+| A mode shows in the prompt box but activating it does nothing | the mode was accepted while its custom agent or system prompt was gone | keep the materials rule global: `toViews()` sets `available: false`, Home filters on it, and `create`/`update` treat `available: false` as "no mode" |
+| A deleted custom agent leaves an unusable mode with no explanation | the mode row was validated only on write | `missingMaterials` is computed on every read and shown in Settings → Modes; deleting an agent hides its modes and flags them, restoring the agent brings them back |
 | A hand-written memory/knowledge folder is ignored | the store only read the registry | `reconcileUnlocked()` must adopt files/folders on every list call |
 | The memory agent never fires | the timer is armed only by an accepted user message; a rejected send (no model configured) or an aborted queue never arms it | send a message successfully, or use **Run now** in the dashboard; check `memory_agent_enabled` |
 | The memory agent runs over and over | something re-armed the timer after a pass | `fire()` must disarm and never re-arm; only `noteUserInput()` sets `armed = true` |
@@ -3268,18 +3330,23 @@ app out, keep `discardPartial` honest, and keep the text-only adaptation for ima
 
 **Changing task modes or modes** → `src/agents/prompt/task-modes.md` (the expanded per-mode contracts),
 `src/agents/taskModes.ts` (marker parsing, cache, `SWARM_TOOLS`) and `src/agents/prompt/system-prompt.md`
-(the four-mode overview), `src/modes/*` (registry, validation, pinned mode, prompt block), the `task_mode` /
-`mode_id` columns in `src/db/schema.ts` + `src/db/index.ts` + `src/db/repo.ts`, `src/session/*`
+(the four-mode overview), `src/modes/*` (registry, validation, pinned mode, prompt block),
+`src/modes/builtins.ts` (the built-in catalogue + `BUILTIN_MODES_CATALOG_VERSION`), the `task_mode` /
+`mode_id` columns in `src/db/schema.ts` + `src/db/index.ts` + `src/db/repo.ts`, `src/session/manager.ts`
+(`create`/`update` ignore a mode whose `available` is false), `src/session/*`
 (`taskMode`, `modeId`, `modeContextId`, `mode_context` event/replay, snapshot), `src/agents/agent.ts`
 (Ask passes no tools and refuses calls; Plan instructions; `allowedToolsFor()` keeps the swarm tools when
 a custom agent narrows the toolset; mode injection), `src/server/routes/modes.ts`,
-`src/server/routes/sessions.ts`, `PromptBox.tsx`, `Home.tsx`, `Chat.tsx`, `ModesSettings.tsx`,
-`ModeIcon.tsx`, `ModeIconPicker.tsx`, `src/modes/icon.ts` + `webui/src/lib/modeIcon.ts` (the two halves of
-icon validation), the Settings tab, `types.ts`/`api.ts`/`stream.ts`, and `features/modes.css`. Keep Ask
-genuinely tool-free at both the spec and execution layers, keep Plan before mutation, keep Swarm's three
-delegation tools in the spec list, keep one pinned mode, keep a mode tied to a real custom agent, keep the
-mode row on Home only, keep icon markup validated on the server and sanitized again before rendering, and
-run `npm test` plus `npm run build`.
+`src/server/routes/sessions.ts`, `PromptBox.tsx`, `Home.tsx` (pass only `available` modes),
+`Chat.tsx`, `ModesSettings.tsx` (red material warning), `ModeIcon.tsx`, `ModeIconPicker.tsx`,
+`src/modes/icon.ts` + `webui/src/lib/modeIcon.ts` (the two halves of icon validation), the Settings tab,
+`types.ts`/`api.ts`/`stream.ts`, and `features/modes.css`. Keep Ask genuinely tool-free at both the spec
+and execution layers, keep Plan before mutation, keep Swarm's three delegation tools in the spec list,
+keep one pinned mode, keep a user-created mode tied to a real custom agent, keep seeding non-destructive
+(never overwrite an existing name, never validate the agent at seed time), keep the materials rule global
+for built-in and user modes, keep unavailable modes hidden from the prompt box but listed in Settings,
+keep the mode row on Home only, keep icon markup validated on the server and sanitized again before
+rendering, and run `npm test` plus `npm run build`.
 
 **Changing prompt context or custom instructions** → `src/promptcontext/index.ts` (catalogue, rendering,
 selection validation, the `file` kind and its workspace guard), `src/promptcontext/files.ts` (workspace

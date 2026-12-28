@@ -1,6 +1,6 @@
 import type { TaskMode } from "../agents/taskModes.ts";
 
-/** A user-created mode: instructions plus the custom agent that should run with them. */
+/** A mode: instructions plus the custom agent that should run with them. */
 export interface ModeRecord {
   id: string;
   name: string;
@@ -23,15 +23,28 @@ export interface ModeRecord {
   /** Task mode applied when the mode activates; null keeps the chat's own task mode. */
   taskMode: TaskMode | null;
   pinned: boolean;
+  /** Shipped with the app (seeded catalogue entry). Drives the badge and the stale-entry prune. */
+  builtin?: boolean;
   createdAt: number;
   updatedAt: number;
 }
 
+/** A mode's materials are the custom agent and the system-prompt file it runs with. */
 export interface ModeView extends ModeRecord {
+  builtin: boolean;
   /** False when the selected custom agent was deleted after the mode was created. */
   agentAvailable: boolean;
-  /** False when the pinned provider or model no longer resolves. */
+  /** False when the agent's system-prompt file is missing, unreadable or empty. */
+  promptAvailable: boolean;
+  /** False when the pinned provider or model no longer resolves. Does not make the mode unusable. */
   modelAvailable: boolean;
+  /**
+   * False when a material is missing. An unavailable mode is hidden from the prompt box and flagged
+   * in Settings → Modes; the record stays so it comes back as soon as its materials are restored.
+   */
+  available: boolean;
+  /** Human-readable reasons for `available: false`, shown in Settings. */
+  missingMaterials: string[];
 }
 
 export interface ModeModelSettings {

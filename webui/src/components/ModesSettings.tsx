@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Bot, Cpu, ListChecks, Pencil, Pin, Plus, SlidersHorizontal, Sparkles, Trash2, X } from "lucide-react";
+import { Bot, Cpu, ListChecks, Pencil, Pin, Plus, SlidersHorizontal, Sparkles, Trash2, TriangleAlert, X } from "lucide-react";
 import { api } from "../lib/api.ts";
 import { AppSelect } from "./AppSelect.tsx";
 import { ModeModelPicker, type ModeProviderGroup } from "./ModeModelPicker.tsx";
@@ -194,6 +194,7 @@ export function ModesSettings() {
   };
 
   const noAgents = agents.length === 0;
+  const unavailable = modes.filter((mode) => mode.available === false);
 
   return (
     <>
@@ -211,6 +212,42 @@ export function ModesSettings() {
       </div>
 
       {error && <div className="error-box">{error}</div>}
+
+      {unavailable.length > 0 && (
+        <section className="settings-card mode-missing-card" role="alert">
+          <div className="settings-card-head">
+            <div>
+              <h3>
+                <TriangleAlert size={15} />{" "}
+                {unavailable.length === 1
+                  ? "1 mode is unavailable"
+                  : `${unavailable.length} modes are unavailable`}
+              </h3>
+              <p>
+                A mode needs its custom agent and that agent's system prompt. These modes are missing at
+                least one material, so they are not offered in the prompt box.
+              </p>
+            </div>
+            <button className="btn" onClick={() => navigate("/custom-agents")}>
+              Open Custom agents
+            </button>
+          </div>
+          <div className="settings-card-body">
+            <ul className="mode-missing-list">
+              {unavailable.map((mode) => (
+                <li key={mode.id}>
+                  <strong>{mode.name}</strong>
+                  <span>{mode.missingMaterials.join("; ")}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="hint">
+              Recreate the agent with its system prompt, or edit the mode to use an existing agent. An
+              unavailable mode returns to the prompt box as soon as its materials are back.
+            </p>
+          </div>
+        </section>
+      )}
 
       {noAgents && (
         <section className="settings-card">
@@ -368,7 +405,13 @@ export function ModesSettings() {
         <div className="settings-card-head">
           <div>
             <h3>Your modes</h3>
-            <p>{modes.length === 0 ? "No modes yet." : `${modes.length} mode${modes.length === 1 ? "" : "s"}`}</p>
+            <p>
+              {modes.length === 0
+                ? "No modes yet."
+                : `${modes.length} mode${modes.length === 1 ? "" : "s"}${
+                    unavailable.length ? ` · ${unavailable.length} unavailable` : ""
+                  }`}
+            </p>
           </div>
           <Sparkles size={18} />
         </div>
@@ -394,13 +437,23 @@ export function ModesSettings() {
                     <div className="mode-settings-name">
                       <ModeIcon className="mode-settings-icon" icon={mode.icon} color={mode.iconColor} size={15} />
                       {mode.name}
+                      {mode.builtin && <span className="badge">built-in</span>}
                       {mode.pinned && <span className="badge">pinned</span>}
-                      {!mode.agentAvailable && <span className="badge warn">agent missing</span>}
+                      {mode.available === false && (
+                        <span className="badge danger">
+                          <TriangleAlert size={11} /> unavailable
+                        </span>
+                      )}
                     </div>
                     {mode.description && <p>{mode.description}</p>}
                     <span className="mode-settings-agent">
                       <Bot size={12} /> {mode.agent}
                     </span>
+                    {mode.available === false && (
+                      <span className="mode-settings-missing">
+                        <TriangleAlert size={12} /> {mode.missingMaterials.join(" · ")}
+                      </span>
+                    )}
                     {(mode.providerId || mode.temperature != null || mode.reasoningEffort) && (
                       <span className={`mode-settings-model${mode.modelAvailable ? "" : " warn"}`}>
                         <SlidersHorizontal size={12} />{" "}

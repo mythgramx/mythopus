@@ -157,7 +157,9 @@ class SessionManager {
     let comboId = comboRaw && comboRaw.trim() ? comboRaw : null;
     if (comboId && !(await findCombo(comboId))) comboId = null;
     let taskMode = normalizeTaskMode(input.taskMode);
-    const mode = input.modeId ? await getMode(input.modeId).catch(() => null) : null;
+    const requestedMode = input.modeId ? await getMode(input.modeId).catch(() => null) : null;
+    // A mode whose materials are missing is hidden from the UI; never activate one through the API.
+    const mode = requestedMode?.available === false ? null : requestedMode;
     const modeId = mode?.id ?? null;
     // Activating a mode applies its preset: task mode, then the model it pins (when it still resolves).
     if (mode?.taskMode) taskMode = mode.taskMode;
@@ -893,7 +895,9 @@ class SessionManager {
     }
     if (patch.modeId !== undefined) {
       const previousMode = session.modeId ? await getMode(session.modeId).catch(() => null) : null;
-      const nextMode = patch.modeId ? await getMode(patch.modeId).catch(() => null) : null;
+      const requestedMode = patch.modeId ? await getMode(patch.modeId).catch(() => null) : null;
+      // An unavailable mode cannot be activated; selecting it behaves like clearing the mode.
+      const nextMode = requestedMode?.available === false ? null : requestedMode;
       session.modeId = nextMode?.id ?? null;
       session.modeContextId = null;
       dbPatch.mode_id = session.modeId;

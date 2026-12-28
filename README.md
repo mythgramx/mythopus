@@ -67,9 +67,14 @@ when the tab closes, and the UI attaches to a live event stream with gap-free re
   the agent can only answer questions, and **Swarm** turns the agent into an orchestrator: it splits the
   job into independent units, creates the sub-agents it does not have yet, and runs every unit in
   parallel. The agent knows all four from its system prompt.
-- **Your own modes.** A mode is reusable instructions plus a custom agent. Create it in Settings → Modes,
-  pin the one you use most, and select it under the prompt box. Selecting it activates both the
-  instructions and its agent; clearing it releases the agent.
+- **Modes.** A mode is reusable instructions plus the custom agent that runs them. Eleven modes ship
+  built in — Code, Mobile app, Game dev, Design, Slides, Research, Write, Sheets, Data analysis, Lead
+  generator and Marketing — each with its own icon and colour, paired with the built-in custom agent
+  that does that work. Create your own in Settings → Modes, pin the one you use most, and select any of them under
+  the prompt box: selecting a mode activates both the instructions and its agent, and clearing it
+  releases the agent. A mode is offered only while its custom agent and that agent's system prompt exist.
+  Delete either and the mode leaves the prompt box; Settings → Modes then names exactly what is missing
+  until you restore it or point the mode at another agent.
 - **Profiles.** Keep separate identities on one machine. Every profile has its own logo, chats,
   providers, keys, memory, skills, artifacts and SQLite database; switching restarts Mythopus into that
   profile, and a new profile starts completely empty. Logos are generated procedurally — scroll the

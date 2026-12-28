@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -8,15 +8,19 @@ const root = await mkdtemp(join(tmpdir(), "mythopus-modes-"));
 process.env.MYTHOPUS_ROOT = root;
 
 const { ensureDatadir } = await import("../datadir/index.ts");
-const { createCustomAgent, ensureCustomAgentStore } = await import("../customagents/store.ts");
+const { createCustomAgent, deleteCustomAgent, ensureCustomAgentStore, getCustomAgent } = await import(
+  "../customagents/store.ts"
+);
 const {
   createMode,
   deleteMode,
   ensureModeStore,
   getMode,
   listModes,
+  modesRegistryFile,
   updateMode,
 } = await import("./store.ts");
+const { BUILTIN_MODES, BUILTIN_MODES_CATALOG_VERSION } = await import("./builtins.ts");
 const { modeContextText } = await import("./prompt.ts");
 const { applyModeModelSettings } = await import("./types.ts");
 const { eventsToConversation, modeContextFor } = await import("../session/events.ts");
@@ -450,4 +454,190 @@ test("activating a mode applies its task mode and pinned model to the chat", asy
   assert.ok(!plain.providerId);
   assert.ok(!plain.modelId);
   await manager.delete(plain.id).catch(() => {});
+});
+
+test("seeds the built-in modes with their agent, icon and instructions", async () => {
+  const modes = await listModes();
+  assert.ok(BUILTIN_MODES.length >= 11);
+  assert.equal(new Set(BUILTIN_MODES.map((entry) => entry.name)).size, BUILTIN_MODES.length);
+  for (const builtin of BUILTIN_MODES) {
+    const mode = modes.find((entry) => entry.name === builtin.name);
+    assert.ok(mode, `missing built-in mode ${builtin.name}`);
+    assert.equal(mode.builtin, true);
+    assert.equal(mode.agent, builtin.agent);
+    assert.equal(mode.icon, builtin.icon);
+    assert.match(mode.icon, /^lucide:[a-z0-9-]+$/);
+    assert.equal(mode.iconColor, builtin.iconColor);
+    assert.ok(mode.instructions.length > 300);
+    assert.equal(mode.available, true);
+    assert.equal(mode.agentAvailable, true);
+    assert.equal(mode.promptAvailable, true);
+    assert.deepEqual(mode.missingMaterials, []);
+  }
+});
+
+test("hides a mode whose custom agent was deleted and cannot activate it", async () => {
+  await createCustomAgent({ name: "scratch-reviewer", description: "temp", systemPrompt: "You review." });
+  const mode = await createMode({
+    name: "Scratch reviewer",
+    instructions: "Review it.",
+    agent: "scratch-reviewer",
+  });
+  assert.equal(mode.available, true);
+
+  await deleteCustomAgent("scratch-reviewer");
+  const hidden = await getMode(mode.id);
+  assert.equal(hidden?.agentAvailable, false);
+  assert.equal(hidden?.promptAvailable, false);
+  assert.equal(hidden?.available, false);
+  assert.match(hidden?.missingMaterials.join(" "), /custom agent .* no longer exists/i);
+
+  // It stays listed for Settings, but the API never activates a mode without materials.
+  const session = await manager.create({ workspace: root, modeId: mode.id });
+  assert.equal(session.modeId, null);
+  assert.equal(session.customAgent, null);
+  await manager.delete(session.id).catch(() => {});
+  await deleteMode(mode.id);
+});
+
+test("hides a mode whose agent system prompt is empty or missing, and restores it when repaired", async () => {
+  await createCustomAgent({ name: "scratch-prompt", description: "temp", systemPrompt: "You exist." });
+  const agent = await getCustomAgent("scratch-prompt");
+  const mode = await createMode({ name: "Scratch prompt", instructions: "Do it.", agent: "scratch-prompt" });
+  assert.equal(mode.promptAvailable, true);
+
+  await writeFile(agent.systemPromptFile, "", "utf8");
+  const empty = await getMode(mode.id);
+  assert.equal(empty?.agentAvailable, true);
+  assert.equal(empty?.promptAvailable, false);
+  assert.equal(empty?.available, false);
+  assert.match(empty?.missingMaterials.join(" "), /system prompt .* is empty/i);
+
+  await rm(agent.systemPromptFile, { force: true });
+  const missing = await getMode(mode.id);
+  assert.equal(missing?.available, false);
+  assert.match(missing?.missingMaterials.join(" "), /system prompt .* is missing/i);
+
+  await writeFile(agent.systemPromptFile, "You exist again.\n", "utf8");
+  assert.equal((await getMode(mode.id))?.available, true);
+  await deleteMode(mode.id);
+});
+
+test("re-seeding after a catalogue version bump restores deleted built-ins and keeps edits and user modes", async () => {
+  const before = await listModes();
+  const edited = before.find((mode) => mode.builtin)!;
+  const removed = before.find((mode) => mode.builtin && mode.id !== edited.id)!;
+  const user = await createMode({ name: "My own mode", instructions: "Mine.", agent: "reviewer" });
+  await updateMode(edited.id, { instructions: "Edited by the user." });
+  await deleteMode(removed.id);
+
+  // Simulate an upgrade: the registry was written by an older catalogue version.
+  const file = modesRegistryFile();
+  const registry = JSON.parse(await readFile(file, "utf8")) as { builtinCatalogVersion?: number };
+  assert.equal(registry.builtinCatalogVersion, BUILTIN_MODES_CATALOG_VERSION);
+  registry.builtinCatalogVersion = 0;
+  await writeFile(file, `${JSON.stringify(registry, null, 2)}\n`, "utf8");
+
+  const reseeded = await ensureModeStore();
+  assert.ok(reseeded.find((mode) => mode.name === removed.name), "deleted built-in was re-seeded");
+  assert.equal(reseeded.find((mode) => mode.id === edited.id)?.instructions, "Edited by the user.");
+  assert.equal(reseeded.find((mode) => mode.id === user.id)?.instructions, "Mine.");
+  assert.equal(reseeded.filter((mode) => mode.name === edited.name).length, 1);
+});
+
+test("seeding never duplicates or replaces a user mode that uses a built-in name", async () => {
+  const builtin = BUILTIN_MODES[BUILTIN_MODES.length - 1];
+  const existing = (await listModes()).find((mode) => mode.name === builtin.name);
+  if (existing) await deleteMode(existing.id);
+  const mine = await createMode({
+    name: builtin.name,
+    instructions: "My version of it.",
+    agent: "reviewer",
+  });
+  assert.equal(mine.builtin, false);
+
+  const file = modesRegistryFile();
+  const registry = JSON.parse(await readFile(file, "utf8")) as { builtinCatalogVersion?: number };
+  registry.builtinCatalogVersion = 0;
+  await writeFile(file, `${JSON.stringify(registry, null, 2)}\n`, "utf8");
+
+  const reseeded = await ensureModeStore();
+  const matches = reseeded.filter((mode) => mode.name === builtin.name);
+  assert.equal(matches.length, 1);
+  assert.equal(matches[0].id, mine.id);
+  assert.equal(matches[0].builtin, false);
+  assert.equal(matches[0].instructions, "My version of it.");
+});
+
+/** Relative luminance of a six-digit hex colour (WCAG). */
+function luminance(hex: string): number {
+  const value = Number.parseInt(hex.slice(1), 16);
+  const channels = [(value >> 16) & 255, (value >> 8) & 255, value & 255].map((channel) => {
+    const c = channel / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+}
+
+function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+test("every built-in mode carries its own icon colour that reads on dark and light", async () => {
+  const modes = await listModes();
+  const builtins = modes.filter((mode) => mode.builtin);
+  assert.ok(builtins.length > 0);
+
+  for (const mode of builtins) {
+    const catalogue = BUILTIN_MODES.find((entry) => entry.name === mode.name);
+    assert.ok(catalogue, `unknown built-in ${mode.name}`);
+    assert.equal(mode.iconColor, catalogue.iconColor);
+    assert.match(mode.iconColor, /^#[0-9a-f]{6}$/i);
+    // One hex has to work on every palette: the black shell, the dark surface and white.
+    for (const background of ["#000000", "#121212", "#ffffff"]) {
+      assert.ok(
+        contrast(mode.iconColor, background) >= 3.5,
+        `${mode.name} ${mode.iconColor} vs ${background} is ${contrast(mode.iconColor, background).toFixed(2)}`,
+      );
+    }
+  }
+
+  const catalogueColors = BUILTIN_MODES.map((mode) => mode.iconColor);
+  assert.equal(new Set(catalogueColors).size, BUILTIN_MODES.length, "icon colours repeat");
+});
+
+test("a catalogue bump paints untouched built-ins and keeps an edited colour", async () => {
+  const builtins = (await listModes()).filter((mode) => mode.builtin);
+  const untouched = builtins[0];
+  const edited = builtins[1];
+  const user = await createMode({
+    name: "Colour check",
+    instructions: "Mine.",
+    agent: "reviewer",
+    iconColor: "#123456",
+  });
+
+  const file = modesRegistryFile();
+  const registry = JSON.parse(await readFile(file, "utf8")) as {
+    builtinCatalogVersion?: number;
+    modes: { id: string; iconColor: string; createdAt: number; updatedAt: number }[];
+  };
+  const clearColor = (id: string, editedByUser: boolean) => {
+    const record = registry.modes.find((entry) => entry.id === id)!;
+    record.iconColor = "";
+    // "Untouched" is what the old seed wrote; an edited mode has a later timestamp.
+    record.updatedAt = editedByUser ? record.createdAt + 1_000 : record.createdAt;
+  };
+  clearColor(untouched.id, false);
+  clearColor(edited.id, true);
+  registry.builtinCatalogVersion = 0;
+  await writeFile(file, `${JSON.stringify(registry, null, 2)}\n`, "utf8");
+
+  const reseeded = await ensureModeStore();
+  const catalogueColor = (name: string) => BUILTIN_MODES.find((entry) => entry.name === name)!.iconColor;
+  assert.equal(reseeded.find((mode) => mode.id === untouched.id)?.iconColor, catalogueColor(untouched.name));
+  assert.equal(reseeded.find((mode) => mode.id === edited.id)?.iconColor, "");
+  assert.equal(reseeded.find((mode) => mode.id === user.id)?.iconColor, "#123456");
+  await deleteMode(user.id);
 });

@@ -22,9 +22,18 @@ export interface Mode {
   /** Task mode applied when the mode activates; null keeps the chat's own task mode. */
   taskMode: TaskMode | null;
   pinned: boolean;
+  /** Shipped with the app (seeded catalogue entry). */
+  builtin: boolean;
+  /** False when the selected custom agent was deleted after the mode was created. */
   agentAvailable: boolean;
+  /** False when the agent's system-prompt file is missing, unreadable or empty. */
+  promptAvailable: boolean;
   /** False when the pinned provider or model no longer resolves. */
   modelAvailable: boolean;
+  /** False when a material (agent or its system prompt) is missing: hidden from the prompt box. */
+  available: boolean;
+  /** Human-readable reasons for `available: false`, shown in Settings. */
+  missingMaterials: string[];
   createdAt: number;
   updatedAt: number;
 }

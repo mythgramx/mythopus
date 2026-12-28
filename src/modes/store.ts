@@ -1,4 +1,4 @@
-import { mkdir, stat } from "node:fs/promises";
+import { mkdir, readFile, stat } from "node:fs/promises";
 import { datadir } from "../datadir/index.ts";
 import { TASK_MODES, type TaskMode } from "../agents/taskModes.ts";
 import { getCustomAgent, listCustomAgents } from "../customagents/store.ts";
@@ -8,6 +8,7 @@ import { Mutex } from "../util/async.ts";
 import { newId } from "../util/ids.ts";
 import { createLogger } from "../util/logger.ts";
 import { readJson, writeJson } from "../util/store.ts";
+import { BUILTIN_MODES, BUILTIN_MODES_CATALOG_VERSION, type BuiltinMode } from "./builtins.ts";
 import { safeIconColor, safeModeIcon, validateIconColor, validateModeIcon } from "./icon.ts";
 import type { ModeRecord, ModeView } from "./types.ts";
 
@@ -22,6 +23,8 @@ interface ModeRegistry {
   version: number;
   updatedAt: number;
   modes: ModeRecord[];
+  builtinSeededAt?: number;
+  builtinCatalogVersion?: number;
 }
 
 const lock = new Mutex();
@@ -178,6 +181,7 @@ function normalizeRecord(value: unknown): ModeRecord | null {
     ...storedModelPair(raw),
     taskMode: storedTaskMode(raw.taskMode),
     pinned: raw.pinned === true,
+    ...(raw.builtin === true ? { builtin: true } : {}),
     createdAt: typeof raw.createdAt === "number" ? raw.createdAt : now,
     updatedAt: typeof raw.updatedAt === "number" ? raw.updatedAt : now,
   };
@@ -207,6 +211,9 @@ async function readRegistry(): Promise<ModeRegistry> {
     version: parsed.version ?? REGISTRY_VERSION,
     updatedAt: parsed.updatedAt ?? Date.now(),
     modes,
+    builtinSeededAt: typeof parsed.builtinSeededAt === "number" ? parsed.builtinSeededAt : undefined,
+    builtinCatalogVersion:
+      typeof parsed.builtinCatalogVersion === "number" ? parsed.builtinCatalogVersion : undefined,
   };
 }
 
@@ -224,6 +231,74 @@ async function ensureStoreUnlocked(): Promise<void> {
   }
 }
 
+/** A catalogue entry as an ordinary record. The agent is not validated: a built-in must survive its
+ *  agent being deleted so the UI can explain what is missing (see `toViews`). */
+function builtinRecord(builtin: BuiltinMode, now: number): ModeRecord {
+  return {
+    id: newId("mode"),
+    name: builtin.name,
+    description: builtin.description,
+    instructions: builtin.instructions,
+    agent: builtin.agent,
+    icon: safeModeIcon(builtin.icon),
+    iconColor: safeIconColor(builtin.iconColor),
+    temperature: null,
+    reasoningEffort: null,
+    providerId: null,
+    modelId: null,
+    taskMode: null,
+    pinned: false,
+    builtin: true,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+/** Drop built-in modes that left the catalogue. User-created modes are never touched. */
+function pruneStaleBuiltinModesUnlocked(registry: ModeRegistry): number {
+  const catalog = new Set(BUILTIN_MODES.map((mode) => mode.name.toLowerCase()));
+  const stale = registry.modes.filter((mode) => mode.builtin && !catalog.has(mode.name.toLowerCase()));
+  if (!stale.length) return 0;
+  const ids = new Set(stale.map((mode) => mode.id));
+  registry.modes = registry.modes.filter((mode) => !ids.has(mode.id));
+  return ids.size;
+}
+
+/**
+ * Fill the catalogue colour into built-in modes the user never edited (`updatedAt === createdAt`), so an
+ * upgrade paints the existing records without overwriting a colour a user picked or cleared.
+ */
+function alignBuiltinColorsUnlocked(registry: ModeRegistry): number {
+  const catalogue = new Map(BUILTIN_MODES.map((mode) => [mode.name.toLowerCase(), mode]));
+  let changed = 0;
+  for (const mode of registry.modes) {
+    if (!mode.builtin || mode.iconColor) continue;
+    if (mode.updatedAt !== mode.createdAt) continue;
+    const builtin = catalogue.get(mode.name.toLowerCase());
+    const color = safeIconColor(builtin?.iconColor);
+    if (!color) continue;
+    mode.iconColor = color;
+    mode.updatedAt = Date.now();
+    changed++;
+  }
+  return changed;
+}
+
+/** Add every catalogue mode that is missing. A name that already exists — built-in or user-created —
+ *  is never replaced, so an edit survives and a user mode can never be duplicated by seeding. */
+function seedBuiltinModesUnlocked(registry: ModeRegistry): string[] {
+  const known = new Set(registry.modes.map((mode) => mode.name.toLowerCase()));
+  const created: string[] = [];
+  const now = Date.now();
+  for (const builtin of BUILTIN_MODES) {
+    if (known.has(builtin.name.toLowerCase())) continue;
+    registry.modes.push(builtinRecord(builtin, now));
+    known.add(builtin.name.toLowerCase());
+    created.push(builtin.name);
+  }
+  return created;
+}
+
 function sortModes(modes: ModeRecord[]): ModeRecord[] {
   return modes.toSorted((a, b) => {
     if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
@@ -231,8 +306,51 @@ function sortModes(modes: ModeRecord[]): ModeRecord[] {
   });
 }
 
+/** How a mode's materials currently stand: the custom agent record and its system-prompt file. */
+interface ModeMaterials {
+  agentAvailable: boolean;
+  promptAvailable: boolean;
+  missing: string[];
+}
+
+async function readMaterials(
+  mode: ModeRecord,
+  agents: Map<string, { name: string; systemPromptFile: string }>,
+): Promise<ModeMaterials> {
+  const agent = agents.get(mode.agent);
+  if (!agent) {
+    return {
+      agentAvailable: false,
+      promptAvailable: false,
+      missing: [`custom agent “${mode.agent}” no longer exists`],
+    };
+  }
+  const prompt = await readFile(agent.systemPromptFile, "utf8").catch(() => null);
+  if (prompt === null) {
+    return {
+      agentAvailable: true,
+      promptAvailable: false,
+      missing: [`system prompt of “${agent.name}” is missing (${agent.systemPromptFile})`],
+    };
+  }
+  if (!prompt.trim()) {
+    return {
+      agentAvailable: true,
+      promptAvailable: false,
+      missing: [`system prompt of “${agent.name}” is empty`],
+    };
+  }
+  return { agentAvailable: true, promptAvailable: true, missing: [] };
+}
+
+/**
+ * Mode views with live material checks. Availability is global: it is computed for built-in and
+ * user-created modes alike, so a mode whose agent or prompt disappeared is hidden everywhere and
+ * flagged in Settings instead of silently activating nothing.
+ */
 async function toViews(modes: ModeRecord[]): Promise<ModeView[]> {
-  const agents = new Set((await listCustomAgents()).map((agent) => agent.name));
+  const agents = new Map((await listCustomAgents()).map((agent) => [agent.name, agent]));
+  const materialCache = new Map<string, ModeMaterials>();
   const modelCache = new Map<string, Set<string>>();
   const views: ModeView[] = [];
   for (const mode of sortModes(modes)) {
@@ -245,7 +363,20 @@ async function toViews(modes: ModeRecord[]): Promise<ModeView[]> {
       }
       modelAvailable = ids.has(mode.modelId);
     }
-    views.push({ ...mode, agentAvailable: agents.has(mode.agent), modelAvailable });
+    let materials = materialCache.get(mode.agent);
+    if (!materials) {
+      materials = await readMaterials(mode, agents);
+      materialCache.set(mode.agent, materials);
+    }
+    views.push({
+      ...mode,
+      builtin: mode.builtin === true,
+      agentAvailable: materials.agentAvailable,
+      promptAvailable: materials.promptAvailable,
+      modelAvailable,
+      available: materials.agentAvailable && materials.promptAvailable,
+      missingMaterials: materials.missing,
+    });
   }
   return views;
 }
@@ -258,11 +389,23 @@ export function modesRegistryFile(): string {
   return registryFile();
 }
 
-/** Create the modes folder and registry on boot. */
+/** Create the modes folder and registry on boot, then seed the built-in catalogue once per version. */
 export async function ensureModeStore(): Promise<ModeView[]> {
   return lock.run(async () => {
     await ensureStoreUnlocked();
     const registry = await readRegistry();
+    if (registry.builtinCatalogVersion !== BUILTIN_MODES_CATALOG_VERSION) {
+      const removed = pruneStaleBuiltinModesUnlocked(registry);
+      const created = seedBuiltinModesUnlocked(registry);
+      const recolored = alignBuiltinColorsUnlocked(registry);
+      registry.builtinSeededAt ??= Date.now();
+      registry.builtinCatalogVersion = BUILTIN_MODES_CATALOG_VERSION;
+      await writeRegistry(registry);
+      log.info(
+        `seeded ${created.length} built-in modes (catalogue v${BUILTIN_MODES_CATALOG_VERSION})` +
+          `${removed ? `, removed ${removed} stale` : ""}${recolored ? `, coloured ${recolored}` : ""}`,
+      );
+    }
     return toViews(registry.modes);
   });
 }

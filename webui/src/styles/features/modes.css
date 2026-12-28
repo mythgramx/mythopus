@@ -705,3 +705,53 @@
 .mode-settings-model.warn {
   color: var(--warn);
 }
+
+/* A mode whose materials (custom agent or its system prompt) are gone. It is hidden from the prompt
+   box and stays listed here with the reason, so the user can repair or repoint it. */
+
+.mode-missing-card {
+  border-color: var(--danger-line);
+}
+
+.mode-missing-card .settings-card-head h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--danger-text);
+}
+
+.mode-missing-list {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.mode-missing-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.mode-missing-list strong {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.mode-missing-list span {
+  color: var(--danger-text);
+}
+
+.mode-settings-missing {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  margin-top: 5px;
+  color: var(--danger-text);
+  font-size: 11px;
+  line-height: 1.45;
+}

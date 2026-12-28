@@ -299,6 +299,11 @@
   border-color: rgba(216, 180, 90, 0.3);
 }
 
+.badge.danger {
+  color: var(--danger-text);
+  border-color: var(--danger-line);
+}
+
 .section-body {
   border-top: 1px solid var(--line);
   padding: 14px;
