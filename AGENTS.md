@@ -466,6 +466,7 @@ browser ──HTTP/SSE/WS──► Vite :2000 ──proxy /api──► Express 
         │   ├── McpLogo.tsx    ← MCP server logo (favicon/initials, local servers use McpIcon)
         │   ├── McpIcon.tsx    ← official Model Context Protocol mark (inline SVG, currentColor)
         │   ├── GithubIcon.tsx ← GitHub mark for the Home repository link (raster-free, currentColor)
+        │   ├── HomeFeatures.tsx ← twelve animated feature cards under the Home prompt box (SVG art + CSS)
         │   ├── ConnectorConnectCard.tsx ← pending/connected/failed connector card with OAuth Connect button
         │   ├── Sidebar.tsx    ← 52px icon rail that expands into a chat-history sidebar with per-chat menu
         │   ├── ProfileAvatar.tsx ← profile logo (generated or uploaded), app mark, initials fallback
@@ -2602,6 +2603,18 @@ lives in `connector_settings` and `connectors`.
   The sidebar's open state lives in `Shell` so the Home brand can hide immediately when it expands.
 * Home send flow: `navigate('/chat/session=' + id, {state:{draft, attachments}})`; `Chat` consumes the
   draft exactly once — guarded by a ref, because StrictMode double-invokes effects (unguarded = double send).
+* **Feature gallery** (`components/HomeFeatures.tsx`, `styles/features/home-features.css`) sits under the mode
+  and pinned-agent row: twelve 16:9 cards, one per rail destination — teams, board, automations, channels,
+  skills, memory/knowledge, sub-agents, custom agents, artifacts, slides, design, connectors. Every card is a
+  real button that navigates, so keyboard focus and Enter work; hovering lifts the card, wakes its arrow and
+  speeds its scene up. The artwork is inline SVG painted with theme tokens only (`--bg` for the screen,
+  `--surface-3` / `--line` / `--line-strong` for the shapes, `--accent` for the moving part), animated with
+  transforms, opacity and `stroke-dashoffset` — no gradients, no images, one animation clock per scene and a
+  `prefers-reduced-motion` switch that freezes every scene. The prompt column stays 720px; the gallery lives in
+  `.home-stack`, which is `container-type: inline-size`, so the grid shows **three** cards per line from
+  1024px of *container* width, **two** below that (an open sidebar narrows the container, not the viewport) and
+  **one** under a 640px viewport. Adding a card means one entry in `FEATURES` (unique SVG pattern id) and
+  nothing else.
 
 ### Chat header menu (`ChatActionsMenu.tsx`)
 

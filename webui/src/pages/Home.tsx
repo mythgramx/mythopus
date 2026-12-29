@@ -18,6 +18,7 @@ import type {
 } from "../lib/types.ts";
 import { AppSelect } from "../components/AppSelect.tsx";
 import { GithubIcon } from "../components/GithubIcon.tsx";
+import { HomeFeatures } from "../components/HomeFeatures.tsx";
 import { PromptBox } from "../components/PromptBox.tsx";
 import { VersionBadge } from "../components/VersionBadge.tsx";
 
@@ -172,70 +173,74 @@ export function Home({ settings, sidebarOpen, onOpenSettings, refreshSessions, r
         </button>
       </div>
 
-      <div className="home-inner">
-        <div className="hero">
-          <h1>What should Mythopus do?</h1>
+      <div className="home-stack">
+        <div className="home-inner">
+          <div className="hero">
+            <h1>What should Mythopus do?</h1>
+          </div>
+
+          {customAgents.length > 0 && (
+            <div className="home-agent-row">
+              <span className="home-agent-label">
+                <Bot size={14} /> Agent
+              </span>
+              <AppSelect
+                className="home-agent-select"
+                value={agent}
+                onChange={(nextAgent) => {
+                  setAgent(nextAgent);
+                  const activeMode = modes.find((mode) => mode.id === modeId);
+                  if (activeMode && activeMode.agent !== nextAgent) setModeId(null);
+                }}
+                options={[
+                  { value: "", label: "Default agent" },
+                  ...customAgents.map((item) => ({ value: item.name, label: item.name })),
+                ]}
+                ariaLabel="Choose the agent for this chat"
+              />
+            </div>
+          )}
+
+          <PromptBox
+            value={text}
+            onChange={setText}
+            onSubmit={submit}
+            busy={false}
+            workspace={currentWorkspace}
+            onWorkspaceChange={(path) => {
+              setWorkspace(path);
+              void api.setDefaultWorkspace(path).then(refreshSettings);
+            }}
+            providerId={providerId}
+            providerName={providerName}
+            provider={provider}
+            modelId={modelId}
+            onModelSelect={(nextProviderId, nextModelId) => void changeModel(nextProviderId, nextModelId)}
+            combos={combos}
+            comboId={comboChoice}
+            onComboSelect={setComboChoice}
+            taskMode={taskMode}
+            onTaskModeChange={setTaskMode}
+            modes={visibleModes}
+            modeId={modeId}
+            onModeSelect={selectMode}
+            pins={pins}
+            onPinOpen={(pin) => void openPinned(pin)}
+            pinBusyKey={pinBusy}
+            onOpenSettings={onOpenSettings}
+            uploadSession="unsorted"
+            autoFocus
+            onSettingsChanged={refreshSettings}
+          />
+
+          {error && <div className="error-box">{error}</div>}
+
+          {(busy || !mobileInput) && (
+            <div className="prompt-hint">{busy ? "Starting session…" : "Enter to send · Shift+Enter for a new line"}</div>
+          )}
         </div>
 
-        {customAgents.length > 0 && (
-          <div className="home-agent-row">
-            <span className="home-agent-label">
-              <Bot size={14} /> Agent
-            </span>
-            <AppSelect
-              className="home-agent-select"
-              value={agent}
-              onChange={(nextAgent) => {
-                setAgent(nextAgent);
-                const activeMode = modes.find((mode) => mode.id === modeId);
-                if (activeMode && activeMode.agent !== nextAgent) setModeId(null);
-              }}
-              options={[
-                { value: "", label: "Default agent" },
-                ...customAgents.map((item) => ({ value: item.name, label: item.name })),
-              ]}
-              ariaLabel="Choose the agent for this chat"
-            />
-          </div>
-        )}
-
-        <PromptBox
-          value={text}
-          onChange={setText}
-          onSubmit={submit}
-          busy={false}
-          workspace={currentWorkspace}
-          onWorkspaceChange={(path) => {
-            setWorkspace(path);
-            void api.setDefaultWorkspace(path).then(refreshSettings);
-          }}
-          providerId={providerId}
-          providerName={providerName}
-          provider={provider}
-          modelId={modelId}
-          onModelSelect={(nextProviderId, nextModelId) => void changeModel(nextProviderId, nextModelId)}
-          combos={combos}
-          comboId={comboChoice}
-          onComboSelect={setComboChoice}
-          taskMode={taskMode}
-          onTaskModeChange={setTaskMode}
-          modes={visibleModes}
-          modeId={modeId}
-          onModeSelect={selectMode}
-          pins={pins}
-          onPinOpen={(pin) => void openPinned(pin)}
-          pinBusyKey={pinBusy}
-          onOpenSettings={onOpenSettings}
-          uploadSession="unsorted"
-          autoFocus
-          onSettingsChanged={refreshSettings}
-        />
-
-        {error && <div className="error-box">{error}</div>}
-
-        {(busy || !mobileInput) && (
-          <div className="prompt-hint">{busy ? "Starting session…" : "Enter to send · Shift+Enter for a new line"}</div>
-        )}
+        <HomeFeatures />
       </div>
     </div>
   );

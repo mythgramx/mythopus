@@ -7,7 +7,7 @@
   display: flex;
   justify-content: center;
   align-items: flex-start;
-  padding: clamp(80px, 22vh, 260px) 24px 32px;
+  padding: clamp(56px, 13vh, 150px) 24px 48px;
   overflow-y: auto;
   background: var(--surface);
 }
@@ -57,6 +57,19 @@
 .home-action:focus-visible {
   outline: 1px solid var(--line-strong);
   outline-offset: 1px;
+}
+
+.home-stack {
+  width: 100%;
+  max-width: 1320px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 34px;
+  /* The gallery picks its column count from this width, not the viewport: an open sidebar
+     narrows Home without changing the media query. */
+  container-type: inline-size;
+  container-name: home;
 }
 
 .home-inner {

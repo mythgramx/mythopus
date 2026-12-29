@@ -1,0 +1,542 @@
+/* ---------- Home feature gallery ----------
+ *
+ * Twelve 16:9 cards under the prompt box: two per line on a normal screen, three when the Home
+ * column is wide enough, one on a phone. Every colour is a theme token and every effect is a
+ * transform / opacity / stroke-dash animation, so the gallery reads the same on all 80 palettes.
+ */
+
+.home-features {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+.home-features-head {
+  margin: 0;
+  color: var(--faint);
+  font-size: 12px;
+}
+
+.home-features-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@container home (min-width: 1024px) {
+  .home-features-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.feature-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface-2);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+}
+
+.feature-card:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-3);
+  transform: translateY(-2px);
+}
+
+.feature-card:active {
+  transform: translateY(0);
+}
+
+.feature-card:focus-visible {
+  outline: 1px solid var(--line-strong);
+  outline-offset: 2px;
+}
+
+.feature-art {
+  display: block;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.feature-art svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.feature-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 13px 15px 15px;
+}
+
+.feature-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.feature-title {
+  color: var(--fg);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.feature-arrow {
+  flex: none;
+  color: var(--faint);
+  transition: transform 0.18s ease, color 0.18s ease;
+}
+
+.feature-card:hover .feature-arrow {
+  color: var(--fg);
+  transform: translate(1px, -1px);
+}
+
+.feature-desc {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--faint);
+  font-size: 12.5px;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+/* ---- shared timing ---------------------------------------------------- */
+
+.hf-delay-1 {
+  animation-delay: 0.35s;
+}
+
+.hf-delay-2 {
+  animation-delay: 0.9s;
+}
+
+/* ---- teams: work flowing down the delegations -------------------------- */
+
+.hf-wire {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 1.2;
+  opacity: 0.7;
+}
+
+.hf-flow {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-dasharray: 6 10;
+  opacity: 0.8;
+  animation: hf-flow 2.4s linear infinite;
+}
+
+@keyframes hf-flow {
+  to {
+    stroke-dashoffset: -32;
+  }
+}
+
+.hf-halo {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0.35;
+  animation: hf-halo 3.4s ease-out infinite;
+}
+
+@keyframes hf-halo {
+  0% {
+    transform: scale(1);
+    opacity: 0.5;
+  }
+  70%,
+  100% {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+}
+
+.hf-blip {
+  opacity: 0.35;
+  animation: hf-blink 2.4s ease-in-out infinite;
+}
+
+@keyframes hf-blink {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  45% {
+    opacity: 1;
+  }
+}
+
+/* ---- board: one card travels across the columns ------------------------ */
+
+.hf-travel {
+  animation: hf-travel 7.2s cubic-bezier(0.5, 0, 0.2, 1) infinite;
+}
+
+@keyframes hf-travel {
+  0%,
+  10% {
+    transform: translate(0, 0);
+    opacity: 1;
+  }
+  26%,
+  42% {
+    transform: translate(97px, 0);
+    opacity: 1;
+  }
+  58%,
+  74% {
+    transform: translate(194px, 0);
+    opacity: 1;
+  }
+  82% {
+    transform: translate(194px, 0);
+    opacity: 0;
+  }
+  86% {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+  94%,
+  100% {
+    transform: translate(0, 0);
+    opacity: 1;
+  }
+}
+
+.hf-check {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: hf-check 7.2s ease-in-out infinite;
+}
+
+@keyframes hf-check {
+  0%,
+  62% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  70%,
+  92% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+}
+
+/* ---- automations: a swinging hand and a run list lighting up ----------- */
+
+.hf-hand,
+.hf-hand-dot {
+  transform-box: view-box;
+  transform-origin: 84px 90px;
+  animation: hf-spin 9s linear infinite;
+}
+
+@keyframes hf-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.hf-arc {
+  transform-box: view-box;
+  transform-origin: 84px 90px;
+  transform: rotate(-90deg);
+  animation: hf-arc 4.5s ease-in-out infinite;
+}
+
+@keyframes hf-arc {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+.hf-run {
+  animation: hf-run 4.8s ease-in-out infinite;
+}
+
+.hf-run-2 {
+  animation-delay: 1.6s;
+}
+
+.hf-run-3 {
+  animation-delay: 3.2s;
+}
+
+@keyframes hf-run {
+  0%,
+  18% {
+    fill: var(--accent-soft);
+    stroke: var(--accent-line);
+  }
+  34%,
+  100% {
+    fill: var(--surface-3);
+    stroke: var(--line);
+  }
+}
+
+/* ---- channels: a conversation arriving, then answered ------------------ */
+
+.hf-bubble {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: hf-arrive 6.6s ease-in-out infinite;
+}
+
+.hf-bubble-2 {
+  animation-delay: 0.7s;
+}
+
+.hf-bubble-3 {
+  animation-delay: 1.4s;
+}
+
+@keyframes hf-arrive {
+  0% {
+    transform: translateY(7px);
+    opacity: 0;
+  }
+  9%,
+  90% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(7px);
+    opacity: 0;
+  }
+}
+
+.hf-ping {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: hf-ping 2.8s ease-out infinite;
+}
+
+@keyframes hf-ping {
+  0% {
+    transform: scale(0.8);
+    opacity: 0.35;
+  }
+  45% {
+    transform: scale(1.4);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0.8);
+    opacity: 0.35;
+  }
+}
+
+/* ---- skills: the deck fans out ---------------------------------------- */
+
+.hf-deck {
+  animation: 7s ease-in-out infinite;
+}
+
+.hf-deck-1 {
+  animation-name: hf-deck-1;
+}
+
+.hf-deck-2 {
+  animation-name: hf-deck-2;
+}
+
+@keyframes hf-deck-1 {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(-6px, -5px);
+  }
+}
+
+@keyframes hf-deck-2 {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(4px, 4px);
+  }
+}
+
+/* ---- memory: the search lens drifting over the notes ------------------- */
+
+.hf-scan {
+  transform-box: view-box;
+  transform-origin: 240px 84px;
+  animation: hf-scan 5.5s ease-in-out infinite;
+}
+
+@keyframes hf-scan {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(-7px, -6px);
+  }
+}
+
+/* ---- custom agents: a setting being adjusted --------------------------- */
+
+.hf-knob {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: hf-knob 6s ease-in-out infinite;
+}
+
+@keyframes hf-knob {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(40px);
+  }
+}
+
+/* ---- artifacts: the saved file breathing ------------------------------- */
+
+.hf-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: hf-pop 4.5s ease-in-out infinite;
+}
+
+@keyframes hf-pop {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.04);
+  }
+}
+
+/* ---- slides: the deck advancing --------------------------------------- */
+
+.hf-step {
+  opacity: 0;
+  animation: hf-step 9s linear infinite;
+}
+
+.hf-step-1 {
+  animation-delay: 0s;
+}
+
+.hf-step-2 {
+  animation-delay: 3s;
+}
+
+.hf-step-3 {
+  animation-delay: 6s;
+}
+
+@keyframes hf-step {
+  0%,
+  2% {
+    opacity: 0;
+  }
+  6%,
+  26% {
+    opacity: 1;
+  }
+  32%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ---- design: the responsive block breathing ---------------------------- */
+
+.hf-breathe {
+  animation: hf-breathe 4.5s ease-in-out infinite;
+}
+
+@keyframes hf-breathe {
+  0%,
+  100% {
+    opacity: 0.5;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* ---- hover: the scene answers the pointer ------------------------------ */
+
+.feature-card:hover .hf-travel {
+  animation-duration: 4.2s;
+}
+
+.feature-card:hover .hf-hand,
+.feature-card:hover .hf-hand-dot {
+  animation-duration: 5s;
+}
+
+.feature-card:hover .hf-bubble {
+  animation-duration: 4.4s;
+}
+
+.feature-card:hover .hf-flow {
+  animation-duration: 1.4s;
+}
+
+.feature-card:hover .hf-knob {
+  animation-duration: 3s;
+}
+
+@media (max-width: 640px) {
+  .home-features-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-features * {
+    animation: none !important;
+  }
+
+  .hf-halo {
+    opacity: 0.3;
+  }
+
+  .hf-blip,
+  .hf-ping,
+  .hf-bubble,
+  .hf-travel,
+  .hf-check,
+  .hf-breathe {
+    opacity: 1;
+  }
+}

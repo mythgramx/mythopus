@@ -23,6 +23,7 @@
 @import "./components/badge.css";
 @import "./components/page.css";
 @import "./features/home.css";
+@import "./features/home-features.css";
 
 /* Prompt box and composer chrome */
 @import "./features/prompt.css";
