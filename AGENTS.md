@@ -64,7 +64,7 @@ npm run dev                     # backend, tsx watch (does not start the UI)
 npm start                       # backend, no watch
 cd webui && npm run dev         # UI dev server on :2000 with /api proxy
 
-npm test                        # activity + tool + modes + task modes + terminal + custom-agent + context + failover + retry + composio + mcp + acp + search + scrape + memory + knowledge + teams (incl. CEO + prompts) + schedules + daemon + voice + channels + profiles + storage + instructions + prompt context + kanban + datadir + session suite  (631 tests)
+npm test                        # activity + tool + modes + task modes + terminal + custom-agent + context + failover + retry + composio + mcp + acp + search + scrape + memory + knowledge + teams (incl. CEO + prompts) + schedules + daemon + voice + channels + profiles + storage + instructions + prompt context + kanban + permissions + datadir + session suite  (631 tests)
 npm run acp                     # ACP agent over stdio (same as `npx --yes mythopus`)
 
 npm run daemon -- start         # supervisor + server detached (survives terminal close / crash / reboot)
@@ -235,6 +235,13 @@ browser ──HTTP/SSE/WS──► Vite :2000 ──proxy /api──► Express 
 │   │   ├── store.ts           ← SQLite schedules + schedule_runs CRUD, run history, crash recovery
 │   │   ├── manager.ts         ← tick loop, run lifecycle, stop, webhook dispatch, test event
 │   │   └── schedules.test.ts  ← cron/timezone/next-run, store, tick, webhook auth/filter/idempotency
+│   ├── permissions/
+│   │   ├── types.ts           ← permission mode/request/decision records, PERMISSION_GATED_TOOLS
+│   │   ├── store.ts           ← `.mythopus/permissions/permissions.json`: modes (built-ins + custom),
+│   │   │                        the stored default, and the "approve for all sessions" grants
+│   │   ├── gate.ts            ← PermissionGate: asks before a gated tool runs, holds the request,
+│   │   │                        3-minute timeout, session/always grants, abort handling
+│   │   └── permissions.test.ts ← seeding/CRUD, grants, target text, every decision, timeout, abort
 │   ├── kanban/
 │   │   ├── types.ts           ← board/column/card records, templates, priority/column kinds
 │   │   ├── store.ts           ← board, column, card, checklist, label, comment and activity persistence
@@ -508,7 +515,7 @@ browser ──HTTP/SSE/WS──► Vite :2000 ──proxy /api──► Express 
             ├── index.css      ← single entry point; ordered @imports preserve the original cascade
             ├── foundations/   ← variables.css (default tokens), themes.css (80 palettes), reset.css, layout.css
             ├── components/    ← controls, modals, popovers, panel chrome
-            ├── features/      ← one file per screen/feature (sidebar, chat, messages, settings, …)
+            ├── features/      ← one file per screen/feature (sidebar, chat, messages, settings, permissions, …)
             ├── utilities/     ← motion keyframes, responsive rules, reduced-motion switch
             └── vendor/        ← highlight.js theme
 ```
@@ -2228,7 +2235,63 @@ writes the board with eight native tools. It is a normal page in the rail (**Boa
 * **Not a task queue.** The board never starts a chat: it records work. `read_todos`/`todo_write` remain the
   agent's per-turn scratch list.
 
+### 6.30 Permission modes: user-approved tool calls (`src/permissions/`)
+
+The user decides which agent actions need a human "yes". A **permission mode** is a name, an optional
+description and a set of tools; any call to a tool in that set pauses the run and asks on screen.
+
+* **Storage** — `.mythopus/permissions/permissions.json` (`{version, modes, grants, builtinVersion}`).
+  Two built-ins ship and **cannot be edited or deleted**: `ask` (default; gates `shall_tool`, `file_read`,
+  `file_write`, `str_replace`, `apply_patch`) and `full` (gates nothing). Custom modes are ordinary
+  records with `builtin: false`; names are free text (letters, numbers, spaces, dashes, underscores, ≤60
+  chars, unique case-insensitively) and unknown tool names are dropped on write.
+* **Default mode** — `default_permission_mode` in the `settings` table. `resolvePermissionMode(id)` falls
+  back to `ask` for an unknown or deleted id; deleting the mode that is the stored default clears the key.
+* **Grants** — `grants` in the same file are the tools a user approved **for all sessions**; they are
+  checked before anything is asked and survive a restart. A **session** grant lives on the
+  `PermissionGate` instance in RAM, so it lasts for the chat but not for the process. Both are resettable
+  from the picker (this chat) and from `POST /api/permissions/grants/reset`.
+* **Gate** (`gate.ts`) — `permissionGateFor(sessionId)` returns the per-chat instance. `guard(session,
+  call, modeId)` runs before every tool execution: `full` or a tool outside the mode's set returns
+  `{ allowed: true }` immediately; otherwise it emits `tool_permission`, waits for
+  `respondToPermission()` / abort / the 3-minute timeout (`MYTHOPUS_PERMISSION_TIMEOUT_MS` overrides it
+  for tests), then emits `tool_permission_resolved` and returns `{ allowed: false, output }` with an
+  actionable message when the answer was no, a cancellation, a timeout or an abort. A denial is a normal
+  tool result, so the model reads it and the turn continues.
+* **Choices** — `once` (runs, the next call asks again), `session` (adds a per-chat grant), `always`
+  (writes a global grant), `cancel` (refuses this call). A timeout behaves like `cancel` and is flagged
+  `timedOut` in the event.
+* **Wiring** — `sessions.permission_mode` (column + `ALTER TABLE` migration), `session.permissionMode`,
+  `sessionManager.create/update` accept it, and `resolveOptions()` passes the gate to `Agent` only for
+  interactive chats: **channel, team and scheduled sessions get no gate** (`channelId` / `teamId` /
+  `scheduleId`), because nobody is there to answer. `Agent.executeCalls()` calls `gate.guard()` first and
+  records the denial as the tool result. Abort cancels a pending request; deleting the chat drops the gate.
+* **Snapshot** — the session snapshot carries `permissionMode`, `permission` (the pending request, so a
+  refresh restores the card) and `permissionGrants` (the chat's `session` grants).
+* **UI** — `PermissionPicker` sits next to the workspace picker on Home and in a chat, lists the modes
+  (built-ins badged), creates/edits/deletes custom modes through `PermissionModeDialog` and resets grants.
+  Home persists the choice as the default; a chat PATCHes `permissionMode` on the session. The pending
+  request renders as `PermissionRequestCard` above the composer (never inside the collapsed tool
+  timeline) with a countdown and the four answers. Styles: `styles/features/permissions.css`.
+* **API** — `GET /api/permissions` (modes, default, grants, the tool catalogue),
+  `POST /api/permissions`, `PATCH|DELETE /api/permissions/:id`, `POST /api/permissions/default`,
+  `POST /api/permissions/grants/reset`, `POST /api/sessions/:id/permission/:requestId`
+  (`{decision}`), `POST /api/sessions/:id/permissions/reset` (`{scope, tool?}`).
+
 ## 7. API reference
+
+### Permission modes
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/permissions` | modes, stored default, all-session grants and the tool catalogue |
+| `POST` | `/api/permissions` | create `{name, description?, tools[]}` |
+| `PATCH` | `/api/permissions/:id` | update a custom mode's name/description/tools (built-ins are rejected) |
+| `DELETE` | `/api/permissions/:id` | delete a custom mode (and clear it as the default when it was) |
+| `POST` | `/api/permissions/default` | `{modeId}` — the mode a new chat starts with |
+| `POST` | `/api/permissions/grants/reset` | clear every "approve for all sessions" grant, or one with `{tool}` |
+| `POST` | `/api/sessions/:id/permission/:requestId` | `{decision: once\|session\|always\|cancel}` — answer a pending tool approval |
+| `POST` | `/api/sessions/:id/permissions/reset` | `{scope: "session"\|"always", tool?}` — clear this chat's grants |
 
 ### Kanban boards
 
@@ -3086,7 +3149,7 @@ The workspace and model pickers are centered overlays (`.picker-overlay` / `.pic
 `generative_ui` (true), `retry_enabled` (true), `retry_classify_errors` (true),
 `retry_delays_seconds` (`[5,10,15,25,30,60,120]`), `retry_max_attempts` (0 = forever, maximum 100),
 `acp_agent` (`default`, or a custom
-agent name used by ACP sessions), `search_provider` (`duckduckgo` default) and `scrape_provider`
+agent name used by ACP sessions), `default_permission_mode` (`ask` when absent), `search_provider` (`duckduckgo` default) and `scrape_provider`
 (`builtin` default), and the voice keys `voice_enabled` (true), `voice_auto_speak` (true),
 `voice_name`, `voice_length_scale` (1), `voice_noise_scale` (0.667), `voice_noise_w_scale` (0.8),
 `voice_volume` (1), `voice_sentence_silence` (0.15), `voice_speaker_id` (0), `voice_port` (5180),
@@ -3109,7 +3172,8 @@ npm test            # 631 tests across src/datadir/**, src/activity/**, src/tool
                     # (registry + background memory agent), src/knowledge/**, src/teams/** (types, chat,
                     # manager), src/schedules/** (cron, timezone, next-run, store, tick, webhook), src/voice/**
                     # (speakable text, WAV duration, clip storage, pruning), src/channels/** (store, delivery, adapters),
-                    # src/profiles/** (registry, logo generation/validation, per-profile datadir, active marker)
+                    # src/profiles/** (registry, logo generation/validation, per-profile datadir, active marker),
+                    # src/permissions/** (mode CRUD, grants, every approval decision, timeout, abort)
                     # and src/session/**;
                     # src/tools/generate_speech/tool.test.ts drives the whole tool against a local fake
                     # Piper server
@@ -3309,6 +3373,10 @@ and never let repository content (README, docs) change tool behaviour or credent
 | A completed turn loses its retry history after a refresh | the attempts were only kept in the global live stream | `materialize()` attaches them to the assistant message (`MessageView.retries`); the turn aggregates them, including superseded partial attempts |
 | The active retry card disappears when the composer re-renders | the composer read `SessionStream.retry`, which is also the session-meta field name | the live notice is `retryNotice`; the snapshot state is `retry: {active, attempts}` |
 | Retry settings break every request after a bad save | stored `retry_delays_seconds` was empty or not JSON | `normalizeRetrySettings()` falls back to the default schedule instead of throwing |
+| A gated tool waits forever and the turn hangs | the request had no answer path, or the run was a channel/team/schedule session nobody watches | the gate times out after 3 minutes and aborts with the run; `resolveOptions()` never attaches a gate to channel, team or scheduled chats |
+| The approval card shows “(no command)” | `permissionTarget()` read a property off the raw argument JSON string the model streams | `normalizeArgs()` parses a string argument before reading `command` / `file_path` |
+| A deleted permission mode stays the default | the mode row was removed but `default_permission_mode` still pointed at it | `DELETE /api/permissions/:id` clears the setting when it names the deleted mode; `resolvePermissionMode()` falls back to `ask` regardless |
+| Approving once turns into approving forever | the decision wrote a global grant | `once` writes nothing, `session` keeps the grant on the gate in RAM, only `always` writes `permissions.json` |
 | The composer retry notice never clears | `provider_retry` state was not reset on success | clear `SessionStream.retry` on text/reasoning/tool call, `message_end` (except `finishReason:"retry"`), `error` and any non-running status |
 
 ---
@@ -3624,6 +3692,17 @@ and `docs/channels.md`. Keep one chat per conversation, deliver only the final t
 `last_delivered_seq` idempotent, keep the busy notice and the queue, keep the UI-only tools filtered,
 keep secrets write-only, and verify a real webchat round trip (text, file, running notice, stop) before
 shipping. Run `npm test` and `npm run build`.
+
+**Changing permissions** → `src/permissions/*` (types, store, gate) and its test, the `tool_permission` /
+`tool_permission_resolved` events in `src/session/events.ts` + `webui/src/lib/stream.ts`, the
+`sessions.permission_mode` column + `ALTER TABLE` migration, `sessionManager.create/update` +
+`resolveOptions()` (never gate channel/team/scheduled sessions), `Agent.executeCalls()`, the session
+snapshot (`permission`, `permissionGrants`), `src/server/routes/permissions.ts` + the two session routes,
+`PermissionPicker.tsx`, `PermissionModeDialog.tsx`, `PermissionRequestCard.tsx`, `PromptBox.tsx`,
+`Home.tsx`, `Chat.tsx`, `lib/api.ts` / `lib/types.ts` and `styles/features/permissions.css`. Keep
+built-ins uneditable, keep `ask` the fallback for a missing or deleted mode, keep a denial a normal tool
+result (never an exception), keep the timeout and abort paths answering `cancel`, and verify a real
+approve/deny round trip with a mock provider before shipping. Run `npm test` and `npm run build`.
 
 **Changing kanban** → `src/kanban/types.ts` (records, templates, kinds), `src/kanban/store.ts` (board,
 column, card, checklist, activity, WIP rules, archive), the `kanban_*` tables in `src/db/schema.ts` +

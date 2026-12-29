@@ -35,6 +35,7 @@ import { ComboPicker } from "./ComboPicker.tsx";
 import { ModeIcon } from "./ModeIcon.tsx";
 import { ModelPicker } from "./ModelPicker.tsx";
 import { Logo } from "./Logo.tsx";
+import { PermissionPicker } from "./PermissionPicker.tsx";
 import { PromptContextChips, usePromptContextPalette } from "./PromptContext.tsx";
 import { ProviderLogo, type ProviderLogoSource } from "./ProviderLogo.tsx";
 import { StopPebble } from "./StopPebble.tsx";
@@ -58,6 +59,12 @@ interface Props {
   onComboSelect?: (comboId: string | null) => void;
   taskMode?: TaskMode;
   onTaskModeChange?: (mode: TaskMode) => void;
+  /** Permission mode: which tools wait for the user's approval before they run. */
+  permissionMode?: string | null;
+  onPermissionModeChange?: (modeId: string) => void;
+  /** Tools already approved for this chat, so the picker can offer a reset. */
+  permissionSessionGrants?: string[];
+  onResetPermissions?: () => void;
   modes?: Mode[];
   modeId?: string | null;
   onModeSelect?: (modeId: string | null) => void;
@@ -99,6 +106,10 @@ export function PromptBox({
   onComboSelect,
   taskMode = "default",
   onTaskModeChange,
+  permissionMode = null,
+  onPermissionModeChange,
+  permissionSessionGrants,
+  onResetPermissions,
   modes = [],
   modeId = null,
   onModeSelect,
@@ -345,6 +356,14 @@ export function PromptBox({
             <span className="prompt-workspace-name">{workspaceName}</span>
             <ChevronDown className="prompt-workspace-chevron" size={18} aria-hidden="true" />
           </button>
+          {onPermissionModeChange && (
+            <PermissionPicker
+              value={permissionMode ?? null}
+              onChange={onPermissionModeChange}
+              sessionGrants={permissionSessionGrants}
+              onResetSessionGrants={onResetPermissions}
+            />
+          )}
         </div>
 
         {pickerOpen && (

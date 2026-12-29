@@ -96,6 +96,9 @@ async function migrate(conn: SqliteDb): Promise<void> {
   if (!sessionColumns.some((column) => column.name === "mode_id")) {
     await conn.exec("ALTER TABLE sessions ADD COLUMN mode_id TEXT");
   }
+  if (!sessionColumns.some((column) => column.name === "permission_mode")) {
+    await conn.exec("ALTER TABLE sessions ADD COLUMN permission_mode TEXT");
+  }
 
   const teamColumns = await conn.all<{ name: string }>("PRAGMA table_info(agent_teams)");
   if (!teamColumns.some((column) => column.name === "builtin")) {

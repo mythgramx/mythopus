@@ -7,6 +7,8 @@ import { ensureDir } from "../fsutil.ts";
 import { buildAttachedPreview } from "../../attachments/preview.ts";
 import { getAttachedFile, listAttachedFiles } from "../../attachments/index.ts";
 import { respondToUserInput } from "../../interaction/index.ts";
+import { permissionGateFor, resetPermissionGrant, respondToPermission } from "../../permissions/gate.ts";
+import { listPermissionGrants } from "../../permissions/store.ts";
 import type { Attachment, UserInputAnswer, UserInputValue } from "../../session/events.ts";
 import { teamChatManager } from "../../teams/manager.ts";
 
@@ -18,7 +20,8 @@ sessionsRouter.get("/", async (_req, res) => {
 
 sessionsRouter.post("/", async (req, res, next) => {
   try {
-    const { workspace, providerId, modelId, comboId, taskMode, modeId, customAgent, title } = req.body ?? {};
+    const { workspace, providerId, modelId, comboId, taskMode, modeId, permissionMode, customAgent, title } =
+      req.body ?? {};
     const defaultWorkspace = (await repo.getSetting("default_workspace")) ?? process.cwd();
     const ws = typeof workspace === "string" && workspace.trim() ? workspace.trim() : defaultWorkspace;
     const session = await manager.create({
@@ -28,6 +31,7 @@ sessionsRouter.post("/", async (req, res, next) => {
       comboId: typeof comboId === "string" || comboId === null ? comboId : undefined,
       taskMode: taskMode === undefined ? undefined : normalizeTaskMode(taskMode),
       modeId: typeof modeId === "string" || modeId === null ? modeId : undefined,
+      permissionMode: typeof permissionMode === "string" || permissionMode === null ? permissionMode : undefined,
       customAgent: customAgent ?? null,
       title,
     });
@@ -139,6 +143,35 @@ sessionsRouter.post("/:id/input/:requestId", async (req, res, next) => {
   }
 });
 
+sessionsRouter.post("/:id/permission/:requestId", async (req, res, next) => {
+  try {
+    const decision = String(req.body?.decision ?? "");
+    if (decision !== "once" && decision !== "session" && decision !== "always" && decision !== "cancel") {
+      return res.status(400).json({ error: "decision must be once, session, always or cancel" });
+    }
+    const ok = respondToPermission(req.params.id, req.params.requestId, decision);
+    if (!ok) return res.status(404).json({ error: "This permission request is no longer active." });
+    res.json({ ok: true, decision });
+  } catch (err) {
+    next(err);
+  }
+});
+
+sessionsRouter.post("/:id/permissions/reset", async (req, res, next) => {
+  try {
+    const tool = typeof req.body?.tool === "string" && req.body.tool.trim() ? req.body.tool.trim() : undefined;
+    if (req.body?.scope === "always") await resetPermissionGrant(tool);
+    else permissionGateFor(req.params.id).resetSessionGrants(tool);
+    res.json({
+      ok: true,
+      sessionGrants: permissionGateFor(req.params.id).sessionGrantList(),
+      grants: await listPermissionGrants(),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 sessionsRouter.get("/:id", async (req, res, next) => {
   try {
     const snapshot = await manager.snapshot(req.params.id);
@@ -225,7 +258,8 @@ sessionsRouter.post("/:id/fork", async (req, res, next) => {
 
 sessionsRouter.patch("/:id", async (req, res, next) => {
   try {
-    const { title, workspace, providerId, modelId, comboId, taskMode, modeId, customAgent } = req.body ?? {};
+    const { title, workspace, providerId, modelId, comboId, taskMode, modeId, permissionMode, customAgent } =
+      req.body ?? {};
     const snapshot = await manager.update(req.params.id, {
       title,
       workspace,
@@ -234,6 +268,7 @@ sessionsRouter.patch("/:id", async (req, res, next) => {
       comboId,
       taskMode,
       modeId,
+      permissionMode,
       customAgent,
     });
     if (!snapshot) return res.status(404).json({ error: "Session not found" });

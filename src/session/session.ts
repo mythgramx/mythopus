@@ -47,6 +47,8 @@ export class AgentSession {
   taskMode: TaskMode;
   /** Selected user-created mode; its instructions are injected once per activation. */
   modeId: string | null;
+  /** Permission mode that decides which tools must be approved before they run. */
+  permissionMode: string | null;
   /** Mode whose instructions were already injected into the conversation. */
   modeContextId: string | null = null;
   customAgent: string | null;
@@ -95,6 +97,7 @@ export class AgentSession {
     this.comboId = row.combo_id ?? null;
     this.taskMode = normalizeTaskMode(row.task_mode);
     this.modeId = row.mode_id ?? null;
+    this.permissionMode = row.permission_mode ?? null;
     this.customAgent = row.custom_agent ?? null;
     this.teamId = row.team_id ?? null;
     this.scheduleId = row.schedule_id ?? null;
@@ -459,6 +462,7 @@ export class AgentSession {
       comboId: this.comboId,
       taskMode: this.taskMode,
       modeId: this.modeId,
+      permissionMode: this.permissionMode,
       customAgent: this.customAgent,
       teamId: this.teamId,
       scheduleId: this.scheduleId,

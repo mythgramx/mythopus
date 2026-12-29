@@ -157,6 +157,25 @@ export type AgentEvent =
       values?: UserInputValue[];
       answers?: UserInputAnswer[];
     }
+  | {
+      /** A tool the active permission mode gates is waiting for the user's answer. */
+      type: "tool_permission";
+      requestId: string;
+      sessionId: string;
+      toolCallId: string;
+      tool: string;
+      target: string;
+      reason: string;
+      createdAt: number;
+      expiresAt: number;
+    }
+  | {
+      type: "tool_permission_resolved";
+      requestId: string;
+      tool: string;
+      decision: "once" | "session" | "always" | "cancel";
+      timedOut?: boolean;
+    }
   | { type: "message_end"; messageId: string; finishReason?: string | null }
   | { type: "continued" }
   | { type: "retry"; userMessageId: string }

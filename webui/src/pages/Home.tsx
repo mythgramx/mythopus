@@ -45,6 +45,7 @@ export function Home({ settings, sidebarOpen, onOpenSettings, refreshSessions, r
   const [pinBusy, setPinBusy] = useState<string | null>(null);
   const [modeId, setModeId] = useState<string | null>(null);
   const [taskMode, setTaskMode] = useState<TaskMode>("default");
+  const [permissionModeId, setPermissionModeId] = useState<string | null>(null);
   const [agent, setAgent] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -64,6 +65,10 @@ export function Home({ settings, sidebarOpen, onOpenSettings, refreshSessions, r
     api
       .modes()
       .then((res) => setModes(res.modes))
+      .catch(() => {});
+    api
+      .permissions()
+      .then((res) => setPermissionModeId((current) => current ?? res.defaultId))
       .catch(() => {});
     api
       .pinnedAgents()
@@ -111,6 +116,7 @@ export function Home({ settings, sidebarOpen, onOpenSettings, refreshSessions, r
         comboId: comboChoice,
         taskMode,
         modeId,
+        permissionMode: permissionModeId,
         customAgent: agent || null,
       });
       clearDraft(draftKey);
@@ -221,6 +227,11 @@ export function Home({ settings, sidebarOpen, onOpenSettings, refreshSessions, r
             onComboSelect={setComboChoice}
             taskMode={taskMode}
             onTaskModeChange={setTaskMode}
+            permissionMode={permissionModeId}
+            onPermissionModeChange={(modeId) => {
+              setPermissionModeId(modeId);
+              void api.setDefaultPermissionMode(modeId).catch(() => {});
+            }}
             modes={visibleModes}
             modeId={modeId}
             onModeSelect={selectMode}

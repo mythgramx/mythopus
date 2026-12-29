@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS sessions (
   combo_id TEXT,
   task_mode TEXT NOT NULL DEFAULT 'default',
   mode_id TEXT,
+  permission_mode TEXT,
   custom_agent TEXT,
   team_id TEXT,
   ceo_id TEXT,

@@ -33,6 +33,8 @@ import { isContinuableStatus, loadContinueEnabled, repairConversationForContinue
 import { buildFailoverState } from "../failover/plan.ts";
 import { DEFAULT_COMBO_KEY, findCombo } from "../failover/store.ts";
 import { getMode } from "../modes/store.ts";
+import { cancelSessionPermissions, dropPermissionGate, pendingPermission, permissionGateFor } from "../permissions/gate.ts";
+import { resolvePermissionMode } from "../permissions/store.ts";
 import { applyModeModelSettings, type ModeView } from "../modes/types.ts";
 import { normalizeTaskMode, type TaskMode } from "../agents/taskModes.ts";
 import { resolvePromptContext } from "../promptcontext/index.ts";
@@ -148,6 +150,8 @@ class SessionManager {
     scheduleId?: string | null;
     /** Channel conversation that owns this chat, so the agent hides in-app tools. */
     channelId?: string | null;
+    /** Permission mode for this chat; a new chat inherits the stored default. */
+    permissionMode?: string | null;
   }) {
     const id = newSessionId();
     let providerId = input.providerId ?? (await repo.getSetting("default_provider"));
@@ -182,6 +186,10 @@ class SessionManager {
       const models = await getModels(providerId).catch(() => []);
       contextWindow = models.find((model) => model.id === modelId)?.contextWindow ?? null;
     }
+    const permissionMode =
+      input.permissionMode !== undefined
+        ? (await resolvePermissionMode(input.permissionMode)).id
+        : (await resolvePermissionMode(await repo.getSetting("default_permission_mode"))).id;
     await repo.createSession({
       id,
       title: input.title?.trim() || "New chat",
@@ -194,6 +202,7 @@ class SessionManager {
       customAgent,
       scheduleId: input.scheduleId ?? null,
       channelId: input.channelId ?? null,
+      permissionMode,
       contextWindow,
     });
     const row = (await repo.getSession(id))!;
@@ -217,6 +226,7 @@ class SessionManager {
         comboId: live?.comboId ?? row.combo_id ?? null,
         taskMode: live?.taskMode ?? normalizeTaskMode(row.task_mode),
         modeId: live?.modeId ?? row.mode_id ?? null,
+        permissionMode: live?.permissionMode ?? row.permission_mode ?? null,
         customAgent: live?.customAgent ?? row.custom_agent ?? null,
         teamId: live?.teamId ?? row.team_id ?? null,
         scheduleId: live?.scheduleId ?? row.schedule_id ?? null,
@@ -501,6 +511,10 @@ class SessionManager {
       temperature: modelSettings.temperature,
       maxTokens: Number.isFinite(maxTokens as number) ? maxTokens : null,
       channel: Boolean(session.channelId),
+      // Channels, team chats, sub-agents and ACP sessions have nobody to ask, so only a chat the
+      // user is watching in the app gets an interactive permission gate.
+      permissions:
+        session.channelId || session.teamId || session.scheduleId ? undefined : permissionGateFor(session.id),
     };
   }
 
@@ -517,13 +531,22 @@ class SessionManager {
       messages = materialize(withPendingTail(persisted, session.pending));
       this.snapshotCache.set(id, { seq: session.seq, messages });
     }
-    return { session: session.snapshot(), messages, lastSeq: session.seq, persistedSeq: session.persistedSeq };
+    return {
+      session: session.snapshot(),
+      messages,
+      lastSeq: session.seq,
+      persistedSeq: session.persistedSeq,
+      /** A gated tool waiting for the user, so a refresh reopens the approval card. */
+      permission: pendingPermission(id),
+      permissionGrants: permissionGateFor(id).sessionGrantList(),
+    };
   }
 
   async abort(id: string) {
     const session = await this.getOrLoad(id);
     if (!session) return false;
     cancelSessionUserInputs(id);
+    cancelSessionPermissions(id);
     session.abort();
     killSessionShells(id);
     session.setStatus("aborted");
@@ -853,6 +876,7 @@ class SessionManager {
       comboId?: string | null;
       taskMode?: TaskMode | null;
       modeId?: string | null;
+      permissionMode?: string | null;
       customAgent?: string | null;
     },
   ) {
@@ -892,6 +916,11 @@ class SessionManager {
     if (patch.taskMode !== undefined) {
       session.taskMode = normalizeTaskMode(patch.taskMode);
       dbPatch.task_mode = session.taskMode;
+    }
+    if (patch.permissionMode !== undefined) {
+      session.permissionMode = (await resolvePermissionMode(patch.permissionMode)).id;
+      dbPatch.permission_mode = session.permissionMode;
+      permissionGateFor(session.id).invalidate();
     }
     if (patch.modeId !== undefined) {
       const previousMode = session.modeId ? await getMode(session.modeId).catch(() => null) : null;
@@ -951,6 +980,7 @@ class SessionManager {
     this.sessions.delete(id);
     this.snapshotCache.delete(id);
     cancelSessionUserInputs(id);
+    dropPermissionGate(id);
     await repo.deleteSession(id);
     await deleteSessionAttachedFiles(id);
     await deleteSessionTodos(id);

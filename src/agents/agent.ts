@@ -22,6 +22,7 @@ import { CHANNEL_PROMPT_SECTION } from "../channels/prompt.ts";
 import { normalizeTaskMode, SWARM_TOOLS, taskModeSection, type TaskMode } from "./taskModes.ts";
 import { modeContextText } from "../modes/prompt.ts";
 import type { ModeView } from "../modes/types.ts";
+import type { PermissionGate } from "../permissions/gate.ts";
 
 const log = createLogger("agent");
 
@@ -77,6 +78,8 @@ export interface AgentOptions {
   team?: TeamToolRuntime;
   /** Set for a chat owned by a messaging channel: hides in-app tools and the generated-UI prompt. */
   channel?: boolean;
+  /** Interactive approval gate: a tool the active permission mode gates waits for the user. */
+  permissions?: PermissionGate;
   /**
    * Read each finished answer aloud with the local Piper voice. Team agents turn this off: a
    * member's report is an internal message, not something to speak to the user.
@@ -108,6 +111,8 @@ export interface AgentRunSession {
   running: boolean;
   /** Mode whose instructions were already injected; restored from the event log on load. */
   modeContextId?: string | null;
+  /** Permission mode id; chats that never chose one fall back to the stored default. */
+  permissionMode?: string | null;
   resetAbortController(): void;
   takeQueued(): QueuedMessage | undefined;
   pushUserMessage(
@@ -546,6 +551,30 @@ export class Agent {
         durationMs: 0,
       }));
     }
+    // A permission mode gates some tools: ask before they touch the machine. The user can approve
+    // the call once, for this chat, or for every chat — cancelling returns a tool result so the
+    // model knows the call never ran.
+    const refused = new Map<string, ToolExecution>();
+    if (this.opts.permissions) {
+      for (const call of calls) {
+        const verdict = await this.opts.permissions.guard(
+          session,
+          { id: call.id, name: call.name, args: call.args },
+          session.permissionMode ?? null,
+        );
+        if (!verdict.allowed) {
+          refused.set(call.id, {
+            name: call.name,
+            callId: call.id,
+            args: {},
+            result: { output: verdict.output, isError: true },
+            durationMs: 0,
+          });
+        }
+      }
+    }
+    const runnable = refused.size ? calls.filter((call) => !refused.has(call.id)) : calls;
+
     const ctxFor = (call: AccumulatedToolCall): ToolContext => ({
       workspace: session.workspace,
       sessionId: session.id,
@@ -558,19 +587,41 @@ export class Agent {
       team: this.opts.team,
     });
 
-    const allReadOnly = calls.every((c) => getTool(c.name)?.readOnly);
-    if (allReadOnly && calls.length > 1) {
+    const allReadOnly = runnable.every((c) => getTool(c.name)?.readOnly);
+    const executed = new Map<string, ToolExecution>();
+    if (allReadOnly && runnable.length > 1) {
       const { mapLimit } = await import("../util/async.ts");
-      return mapLimit(calls, 8, (call) => executeTool(call.name, call.id, call.args, ctxFor(call)));
-    }
-    const out: ToolExecution[] = [];
-    for (const call of calls) {
-      if (session.controller.signal.aborted) {
-        out.push({ name: call.name, callId: call.id, args: {}, result: { output: "Aborted before execution", isError: true }, durationMs: 0 });
-        continue;
+      for (const result of await mapLimit(runnable, 8, (call) => executeTool(call.name, call.id, call.args, ctxFor(call)))) {
+        executed.set(result.callId, result);
       }
-      out.push(await executeTool(call.name, call.id, call.args, ctxFor(call)));
+    } else {
+      for (const call of runnable) {
+        if (session.controller.signal.aborted) {
+          executed.set(call.id, {
+            name: call.name,
+            callId: call.id,
+            args: {},
+            result: { output: "Aborted before execution", isError: true },
+            durationMs: 0,
+          });
+          continue;
+        }
+        const result = await executeTool(call.name, call.id, call.args, ctxFor(call));
+        executed.set(call.id, result);
+      }
     }
-    return out;
+
+    // Results stay aligned with the calls array: the caller zips them back into tool messages.
+    return calls.map(
+      (call) =>
+        refused.get(call.id) ??
+        executed.get(call.id) ?? {
+          name: call.name,
+          callId: call.id,
+          args: {},
+          result: { output: "The tool did not run.", isError: true },
+          durationMs: 0,
+        },
+    );
   }
 }

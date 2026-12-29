@@ -19,6 +19,9 @@ import type {
   InstructionRecord,
   InstructionsResponse,
   PinnedAgentsResponse,
+  PermissionDecision,
+  PermissionMode,
+  PermissionsPayload,
   PromptContextResponse,
   TeamAvatarStylesResponse,
   PromptContextFileResponse,
@@ -159,9 +162,15 @@ export const api = {
     comboId?: string | null;
     taskMode?: TaskMode;
     modeId?: string | null;
+    permissionMode?: string | null;
     customAgent?: string | null;
     title?: string;
   }) => request<{ session: SessionMeta }>("/sessions", { method: "POST", body: JSON.stringify(body) }),
+  setSessionPermissionMode: (id: string, permissionMode: string | null) =>
+    request<{ session: SessionMeta }>(`/sessions/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ permissionMode }),
+    }),
   snapshot: (id: string) => request<Snapshot>(`/sessions/${id}`),
   sendMessage: (id: string, text: string, attachments: Attachment[] = [], context: PromptContextSelection[] = []) =>
     request<{ ok: boolean; queued: boolean; queue?: QueuedPrompt[] }>(`/sessions/${id}/messages`, {
@@ -459,6 +468,45 @@ export const api = {
     request<{ session: SessionMeta }>(`/sessions/${id}`, { method: "PATCH", body: JSON.stringify({ taskMode }) }),
   setSessionMode: (id: string, modeId: string | null) =>
     request<{ session: SessionMeta }>(`/sessions/${id}`, { method: "PATCH", body: JSON.stringify({ modeId }) }),
+
+  permissions: () => request<PermissionsPayload>("/permissions"),
+  createPermissionMode: (body: { name: string; description?: string; tools: string[] }) =>
+    request<{ mode: PermissionMode; modes: PermissionMode[] }>("/permissions", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  updatePermissionMode: (
+    id: string,
+    body: { name?: string; description?: string; tools?: string[] },
+  ) =>
+    request<{ mode: PermissionMode; modes: PermissionMode[] }>(`/permissions/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
+  deletePermissionMode: (id: string) =>
+    request<{ ok: boolean; modes: PermissionMode[] }>(`/permissions/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }),
+  setDefaultPermissionMode: (modeId: string) =>
+    request<{ defaultId: string }>("/permissions/default", {
+      method: "POST",
+      body: JSON.stringify({ modeId }),
+    }),
+  resetPermissionGrants: (tool?: string) =>
+    request<{ ok: boolean; grants: string[] }>("/permissions/grants/reset", {
+      method: "POST",
+      body: JSON.stringify({ tool }),
+    }),
+  decidePermission: (sessionId: string, requestId: string, decision: PermissionDecision) =>
+    request<{ ok: boolean; decision: PermissionDecision }>(
+      `/sessions/${sessionId}/permission/${encodeURIComponent(requestId)}`,
+      { method: "POST", body: JSON.stringify({ decision }) },
+    ),
+  resetSessionPermissions: (sessionId: string, body: { scope: "session" | "always"; tool?: string }) =>
+    request<{ ok: boolean; sessionGrants: string[]; grants: string[] }>(
+      `/sessions/${sessionId}/permissions/reset`,
+      { method: "POST", body: JSON.stringify(body) },
+    ),
 
   modes: () => request<ModesResponse>("/modes"),
   createMode: (body: {

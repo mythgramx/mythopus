@@ -11,6 +11,7 @@ export interface SessionRow {
   combo_id?: string | null;
   task_mode?: string | null;
   mode_id?: string | null;
+  permission_mode?: string | null;
   custom_agent: string | null;
   team_id?: string | null;
   ceo_id?: string | null;
@@ -178,12 +179,13 @@ export const repo = {
     customAgent?: string | null;
     scheduleId?: string | null;
     channelId?: string | null;
+    permissionMode?: string | null;
     contextWindow: number | null;
   }) {
     const now = Date.now();
     await db.exec(
-      `INSERT INTO sessions(id,title,workspace,status,provider_id,model_id,combo_id,task_mode,mode_id,custom_agent,schedule_id,channel_id,created_at,updated_at,last_seq,persisted_seq,context_window)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,0,?)`,
+      `INSERT INTO sessions(id,title,workspace,status,provider_id,model_id,combo_id,task_mode,mode_id,permission_mode,custom_agent,schedule_id,channel_id,created_at,updated_at,last_seq,persisted_seq,context_window)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,0,?)`,
       [
         row.id,
         row.title,
@@ -194,6 +196,7 @@ export const repo = {
         row.comboId ?? null,
         row.taskMode ?? "default",
         row.modeId ?? null,
+        row.permissionMode ?? null,
         row.customAgent ?? null,
         row.scheduleId ?? null,
         row.channelId ?? null,
@@ -221,7 +224,7 @@ export const repo = {
   },
   async updateSession(
     id: string,
-    patch: Partial<Pick<SessionRow, "title" | "workspace" | "status" | "provider_id" | "model_id" | "combo_id" | "task_mode" | "mode_id" | "custom_agent" | "context_window" | "archived" | "error">>,
+    patch: Partial<Pick<SessionRow, "title" | "workspace" | "status" | "provider_id" | "model_id" | "combo_id" | "task_mode" | "mode_id" | "permission_mode" | "custom_agent" | "context_window" | "archived" | "error">>,
   ) {
     const fields: string[] = [];
     const params: unknown[] = [];

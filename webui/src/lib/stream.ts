@@ -4,6 +4,7 @@ import type {
   ContextLast,
   FailoverStateView,
   MessageView,
+  PermissionRequest,
   PromptContextItem,
   QueuedPrompt,
   RetryAttempt,
@@ -51,6 +52,11 @@ export class SessionStream {
   comboId: string | null = null;
   taskMode: TaskMode = "default";
   modeId: string | null = null;
+  permissionMode: string | null = null;
+  /** A gated tool call waiting for the user's answer. */
+  permission: PermissionRequest | null = null;
+  /** Tools already approved for this chat. */
+  permissionGrants: string[] = [];
   contextWindow: number | null = null;
   archived = false;
   createdAt = 0;
@@ -118,6 +124,8 @@ export class SessionStream {
       const snap = await this.loadSnapshot(id);
       if (this.disposed || token !== this.openToken) return;
       this.applySnapshot(snap.session, snap.messages, snap.lastSeq);
+      this.permission = snap.permission ?? null;
+      this.permissionGrants = snap.permissionGrants ?? [];
       this.loading = false;
       this.notify();
       this.connect();
@@ -142,6 +150,7 @@ export class SessionStream {
     this.comboId = meta.comboId ?? null;
     this.taskMode = meta.taskMode ?? "default";
     this.modeId = meta.modeId ?? null;
+    this.permissionMode = meta.permissionMode ?? null;
     this.contextWindow = meta.contextWindow;
     this.archived = meta.archived;
     this.createdAt = meta.createdAt;
@@ -362,6 +371,17 @@ export class SessionStream {
         };
         this.messages = [...this.messages, message];
         this.byId.set(message.id, message);
+        break;
+      }
+      case "tool_permission": {
+        const request = payload as unknown as PermissionRequest;
+        this.permission = request;
+        break;
+      }
+      case "tool_permission_resolved": {
+        if (!this.permission || this.permission.requestId === (payload as { requestId?: string }).requestId) {
+          this.permission = null;
+        }
         break;
       }
       case "queue":

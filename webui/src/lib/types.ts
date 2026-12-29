@@ -299,6 +299,8 @@ export interface SessionMeta {
   taskMode?: TaskMode;
   /** Active user-created mode. */
   modeId?: string | null;
+  /** Permission mode that decides which tools wait for the user's approval. */
+  permissionMode?: string | null;
   /** Set when this chat is a multi-agent team chat. */
   teamId?: string | null;
   /** Set when an automation started this chat. */
@@ -328,7 +330,50 @@ export interface Snapshot {
   messages: MessageView[];
   lastSeq: number;
   persistedSeq: number;
+  /** A gated tool call waiting for the user, restored on refresh. */
+  permission?: PermissionRequest | null;
+  /** Tools approved for this chat in this process. */
+  permissionGrants?: string[];
 }
+
+/** A permission mode: the set of tools that must be approved before they run. */
+export interface PermissionMode {
+  id: string;
+  name: string;
+  description: string;
+  tools: string[];
+  toolCount: number;
+  builtin?: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface PermissionTool {
+  name: string;
+  description: string;
+  readOnly: boolean;
+}
+
+export interface PermissionsPayload {
+  modes: PermissionMode[];
+  defaultId: string;
+  grants: string[];
+  tools: PermissionTool[];
+}
+
+/** One tool call waiting for an answer. */
+export interface PermissionRequest {
+  requestId: string;
+  sessionId: string;
+  toolCallId: string;
+  tool: string;
+  target: string;
+  reason: string;
+  createdAt: number;
+  expiresAt: number;
+}
+
+export type PermissionDecision = "once" | "session" | "always" | "cancel";
 
 export interface SessionSummary {
   id: string;

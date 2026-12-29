@@ -12,6 +12,7 @@ import { sessionAssetIds, sessionEmbeddedUrls } from "../lib/sessionAssets.ts";
 import { onOpenSubAgentRequest } from "../lib/subAgentBus.ts";
 import { onOpenAcpRunRequest } from "../lib/acpBus.ts";
 import type {
+  PermissionDecision,
   Attachment,
   Combo,
   ContextRunSummary,
@@ -34,6 +35,7 @@ import { MessageList } from "../components/Messages.tsx";
 import { RetryComposerStatus } from "../components/RetryStatus.tsx";
 import { ContinueBar, canContinueStatus } from "../components/ContinueButton.tsx";
 import { PromptBox } from "../components/PromptBox.tsx";
+import { PermissionRequestCard } from "../components/PermissionRequestCard.tsx";
 import { QueuedPrompts } from "../components/QueuedPrompts.tsx";
 import { SearchDialog } from "../components/SearchDialog.tsx";
 import { ChatSidePanel, type PanelTab } from "../components/ChatSidePanel.tsx";
@@ -58,6 +60,7 @@ export function Chat({ id, embedded = false, settings, onOpenSettings, refreshSe
   const draftKey = chatDraftKey(id, settings?.profileId);
   const [text, setText] = usePersistentDraft(draftKey);
   const [error, setError] = useState<string | null>(null);
+  const [permissionBusy, setPermissionBusy] = useState(false);
   const [combos, setCombos] = useState<Combo[]>([]);
   const [modes, setModes] = useState<Mode[]>([]);
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -525,6 +528,44 @@ export function Chat({ id, embedded = false, settings, onOpenSettings, refreshSe
     }
   };
 
+  const changePermissionMode = async (modeId: string) => {
+    if (!id || isTeamChat) return;
+    setError(null);
+    try {
+      const res = await api.setSessionPermissionMode(id, modeId);
+      streamRef.current?.applySession(res.session);
+      bump();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+
+  const answerPermission = async (decision: PermissionDecision) => {
+    const request = streamRef.current?.permission;
+    if (!id || !request) return;
+    setPermissionBusy(true);
+    try {
+      await api.decidePermission(id, request.requestId, decision);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setPermissionBusy(false);
+    }
+  };
+
+  const resetSessionPermissions = async () => {
+    if (!id) return;
+    try {
+      const res = await api.resetSessionPermissions(id, { scope: "session" });
+      if (streamRef.current) {
+        streamRef.current.permissionGrants = res.sessionGrants;
+        bump();
+      }
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+
   const changeMode = async (modeId: string | null) => {
     if (!id || isTeamChat) return;
     setError(null);
@@ -907,6 +948,13 @@ export function Chat({ id, embedded = false, settings, onOpenSettings, refreshSe
             history={stream?.retryHistory ?? []}
             onAbort={() => void abort()}
           />
+          {stream?.permission && (
+            <PermissionRequestCard
+              request={stream.permission}
+              busy={permissionBusy}
+              onDecide={(decision) => void answerPermission(decision)}
+            />
+          )}
           <QueuedPrompts
             items={stream?.queuedMessages ?? []}
             onRemove={(queueId) => void removeQueued(queueId)}
@@ -929,6 +977,10 @@ export function Chat({ id, embedded = false, settings, onOpenSettings, refreshSe
             onComboSelect={(comboId) => void changeCombo(comboId)}
             taskMode={stream?.taskMode ?? "default"}
             onTaskModeChange={isTeamChat ? undefined : (mode) => void changeTaskMode(mode)}
+            permissionMode={stream?.permissionMode ?? null}
+            onPermissionModeChange={isTeamChat ? undefined : (modeId) => void changePermissionMode(modeId)}
+            permissionSessionGrants={stream?.permissionGrants ?? []}
+            onResetPermissions={() => void resetSessionPermissions()}
             modes={isTeamChat ? [] : modes}
             modeId={isTeamChat ? null : stream?.modeId ?? null}
             onModeSelect={isTeamChat ? undefined : (modeId) => void changeMode(modeId)}

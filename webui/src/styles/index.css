@@ -27,6 +27,7 @@
 
 /* Prompt box and composer chrome */
 @import "./features/prompt.css";
+@import "./features/permissions.css";
 
 /* Chat surface: header, context, messages, streaming, tools, composer */
 @import "./features/chat.css";
