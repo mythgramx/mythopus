@@ -6,6 +6,13 @@ import { publish } from "../../session/bus.ts";
 import { teamChatManager } from "../../teams/manager.ts";
 import { builtinTeamNames } from "../../teams/builtins.ts";
 import {
+  normalizeAvatarBackground,
+  parseAvatarFile,
+  renderAvatarSvg,
+  TEAM_AVATAR_DEFAULT_STYLE,
+  TEAM_AVATAR_STYLES,
+} from "../../teams/avatars.ts";
+import {
   createTeam,
   deleteTeam,
   findTeamAgentChat,
@@ -26,6 +33,35 @@ export const teamsRouter = Router();
 function badRequest(res: import("express").Response, err: unknown) {
   res.status(400).json({ error: (err as Error).message });
 }
+
+// ---- avatars -------------------------------------------------------------
+
+/** The DiceBear catalogue the avatar picker renders (labels and groups included). */
+teamsRouter.get("/avatars", (_req, res) => {
+  res.json({
+    styles: TEAM_AVATAR_STYLES,
+    defaultStyle: TEAM_AVATAR_DEFAULT_STYLE,
+    count: TEAM_AVATAR_STYLES.length,
+  });
+});
+
+/**
+ * Render one avatar. The style + seed pair is the identity, so the response is immutable: a browser
+ * keeps it for a year and a card grid costs one request per distinct avatar, not per render.
+ */
+teamsRouter.get("/avatars/:style/:file", (req, res) => {
+  const parsed = parseAvatarFile(req.params.style, req.params.file);
+  if (!parsed) return res.status(404).json({ error: "Avatar not found" });
+  const background = req.query.bg === undefined ? null : normalizeAvatarBackground(req.query.bg);
+  if (req.query.bg !== undefined && !background) return res.status(404).json({ error: "Avatar not found" });
+  res.set({
+    "Content-Type": "image/svg+xml; charset=utf-8",
+    "Cache-Control": "public, max-age=31536000, immutable",
+    // The SVG is rendered from user-chosen values; deny scripts even if it is opened directly.
+    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'",
+  });
+  res.send(renderAvatarSvg(parsed.style, parsed.seed, background));
+});
 
 // ---- assets --------------------------------------------------------------
 

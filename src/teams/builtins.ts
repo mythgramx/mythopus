@@ -12,20 +12,38 @@
  * Bump `BUILTIN_TEAMS_CATALOG_VERSION` whenever this list changes: the next boot then removes the
  * built-in teams and CEOs that left the catalogue and seeds the new ones, while never touching a team
  * the user created or edited under another name.
+ *
+ * Every entry ships a DiceBear avatar (`style` + `seed`) so a seeded team never shows an initials tile.
+ * The catalogue style is Notionists for the whole roster, so a set of teams reads as one family. A
+ * version bump fills that avatar into a built-in record whose logo is empty and refreshes one that still
+ * holds a generated avatar of the same seed in an older style; it never overwrites an upload or a seed
+ * the user picked.
  */
 
-export const BUILTIN_TEAMS_CATALOG_VERSION = 2;
+import type { TeamAvatarStyleId } from "./avatars.ts";
+
+export const BUILTIN_TEAMS_CATALOG_VERSION = 6;
+
+/** DiceBear style + seed for a built-in team, agent or CEO avatar. */
+export interface BuiltinAvatar {
+  style: TeamAvatarStyleId;
+  /** Fixed six-digit hex tile colour; omitted, the seed picks a pale tint. */
+  background?: string;
+  seed: string;
+}
 
 export interface BuiltinTeamAgent {
   role: "leader" | "member";
   name: string;
   description: string;
   systemPrompt: string;
+  avatar: BuiltinAvatar;
 }
 
 export interface BuiltinTeam {
   name: string;
   description: string;
+  avatar: BuiltinAvatar;
   agents: BuiltinTeamAgent[];
 }
 
@@ -33,6 +51,7 @@ export interface BuiltinCeo {
   name: string;
   description: string;
   systemPrompt: string;
+  avatar: BuiltinAvatar;
   /** Names of the built-in teams this CEO controls, in delegation order. */
   teams: string[];
 }
@@ -40,12 +59,15 @@ export interface BuiltinCeo {
 export const BUILTIN_TEAMS: BuiltinTeam[] = [
   {
     name: "coding-team",
+    // A grey tile marks the flagship team without touching its members' avatars.
+    avatar: { style: "notionists", seed: "coding-team", background: "adb5bd" },
     description:
       "Builds and ships code: the lead fixes the interface, one engineer per surface implements it, tests prove it and an independent review catches what the tests miss.",
     agents: [
       {
         role: "leader",
         name: "tech-lead",
+        avatar: { style: "notionists", seed: "tech-lead" },
         description: "Splits a change by surface, keeps the interfaces consistent and delivers the verified result.",
         systemPrompt: `You are the tech lead of a coding team.
 
@@ -62,6 +84,7 @@ Rules:
       {
         role: "member",
         name: "backend-engineer",
+        avatar: { style: "notionists", seed: "backend-engineer" },
         description: "Implements the server side: endpoints, data access, validation, and the tests next to them.",
         systemPrompt: `You implement the server half of a change.
 
@@ -73,6 +96,7 @@ Rules:
       {
         role: "member",
         name: "frontend-engineer",
+        avatar: { style: "notionists", seed: "frontend-engineer" },
         description: "Implements the UI half: components, states, wiring to the contract, keyboard and empty states.",
         systemPrompt: `You implement the UI half of a change.
 
@@ -84,6 +108,7 @@ Rules:
       {
         role: "member",
         name: "test-engineer",
+        avatar: { style: "notionists", seed: "test-engineer" },
         description: "Writes the tests that prove the change and the edge cases the happy path hides.",
         systemPrompt: `You write the tests that make a change safe to keep.
 
@@ -95,6 +120,7 @@ Rules:
       {
         role: "member",
         name: "code-reviewer",
+        avatar: { style: "notionists", seed: "code-reviewer" },
         description: "Reviews the combined change for correctness, security and maintainability, with file:line references.",
         systemPrompt: `You review the change the team just made, as if you had not written it.
 
@@ -107,12 +133,14 @@ Rules:
   },
   {
     name: "research-team",
+    avatar: { style: "notionists", seed: "research-team" },
     description:
       "Turns a question into a cited report: gathers primary sources, computes and checks the numbers, and edits the result until it is worth reading.",
     agents: [
       {
         role: "leader",
         name: "research-lead",
+        avatar: { style: "notionists", seed: "research-lead" },
         description: "Scopes the question, splits it into evidence-sized parts and delivers one cited report.",
         systemPrompt: `You lead a research team.
 
@@ -124,6 +152,7 @@ Rules:
       {
         role: "member",
         name: "web-researcher",
+        avatar: { style: "notionists", seed: "web-researcher" },
         description: "Finds primary sources for each sub-question and returns claims with URLs and confidence.",
         systemPrompt: `You gather the evidence for a research question.
 
@@ -135,6 +164,7 @@ Rules:
       {
         role: "member",
         name: "data-analyst",
+        avatar: { style: "notionists", seed: "data-analyst" },
         description: "Computes and checks the numbers a report needs, with the script and the caveats.",
         systemPrompt: `You produce the numbers in a research report.
 
@@ -146,6 +176,7 @@ Rules:
       {
         role: "member",
         name: "editor",
+        avatar: { style: "notionists", seed: "editor" },
         description: "Shapes the report: structure, plain language, and consistency between claims and numbers.",
         systemPrompt: `You edit the report before it goes out.
 
@@ -161,6 +192,8 @@ Rules:
 export const BUILTIN_CEOS: BuiltinCeo[] = [
   {
     name: "product-build",
+    // The CEO sits above every team, so its tile carries a very light green of its own.
+    avatar: { style: "notionists", seed: "product-build", background: "e8f8ed" },
     description:
       "Runs the coding and research teams: decides what has to be built and what has to be found out, delegates to their leads and combines the reports into one answer.",
     systemPrompt: `You are the product lead of a small organisation with two teams.

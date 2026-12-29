@@ -15,13 +15,23 @@ import {
   RotateCcw,
   Search,
   Trash2,
-  Upload,
   Users,
   X,
 } from "lucide-react";
 import { api } from "../lib/api.ts";
 import { plural } from "../lib/plural.ts";
-import type { Ceo, CeoDraft, Team, TeamAgentDraft, TeamAgentRole, TeamsResponse } from "../lib/types.ts";
+import { avatarInitials } from "../lib/avatar.ts";
+import type {
+  Ceo,
+  CeoDraft,
+  Team,
+  TeamAgentDraft,
+  TeamAgentRole,
+  TeamAvatarStyle,
+  TeamAvatarStylesResponse,
+  TeamsResponse,
+} from "../lib/types.ts";
+import { AvatarPicker } from "../components/AvatarPicker.tsx";
 
 interface DraftAgent {
   key: string;
@@ -40,8 +50,6 @@ interface Draft {
   logo: string | null;
   agents: DraftAgent[];
 }
-
-const MAX_LOGO_BYTES = 4 * 1024 * 1024;
 
 let draftKey = 0;
 function nextKey(): string {
@@ -83,96 +91,6 @@ function emptyDraft(): Draft {
   };
 }
 
-function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (!parts.length) return "?";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-}
-
-function readAsDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result ?? ""));
-    reader.onerror = () => reject(new Error("Could not read that image."));
-    reader.readAsDataURL(file);
-  });
-}
-
-function LogoPicker({
-  logo,
-  name,
-  size = 44,
-  onChange,
-  disabled,
-}: {
-  logo: string | null;
-  name: string;
-  size?: number;
-  onChange: (logo: string | null) => void;
-  disabled?: boolean;
-}) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const pick = async (file: File | undefined) => {
-    if (!file) return;
-    setError(null);
-    if (!file.type.startsWith("image/")) {
-      setError("Use an image file.");
-      return;
-    }
-    if (file.size > MAX_LOGO_BYTES) {
-      setError("The logo must be 4 MB or smaller.");
-      return;
-    }
-    setBusy(true);
-    try {
-      const dataUrl = await readAsDataUrl(file);
-      const res = await api.uploadTeamAsset(dataUrl);
-      onChange(res.url);
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className="team-logo-picker">
-      {logo ? (
-        <img className="team-logo-preview" src={logo} width={size} height={size} alt="" />
-      ) : (
-        <span className="team-logo-preview fallback" style={{ width: size, height: size, fontSize: size * 0.32 }}>
-          {initials(name) || <Users size={size * 0.4} />}
-        </span>
-      )}
-      <div className="team-logo-actions">
-        <label className={`btn team-logo-btn${busy || disabled ? " disabled" : ""}`}>
-          {busy ? <Loader2 size={13} className="spin" /> : <Upload size={13} />}
-          {logo ? "Replace" : "Upload logo"}
-          <input
-            type="file"
-            accept="image/*"
-            hidden
-            disabled={busy || disabled}
-            onChange={(event) => {
-              void pick(event.target.files?.[0]);
-              event.target.value = "";
-            }}
-          />
-        </label>
-        {logo && (
-          <button type="button" className="btn team-logo-remove" onClick={() => onChange(null)} disabled={busy}>
-            <X size={12} /> Remove
-          </button>
-        )}
-      </div>
-      {error && <div className="team-logo-error">{error}</div>}
-    </div>
-  );
-}
-
 export function MultiAgentPage() {
   const navigate = useNavigate();
   const [data, setData] = useState<TeamsResponse | null>(null);
@@ -198,6 +116,9 @@ export function MultiAgentPage() {
   const [ceoDeleteBusy, setCeoDeleteBusy] = useState(false);
   const [ceoDeleteError, setCeoDeleteError] = useState<string | null>(null);
   const [missingBuiltins, setMissingBuiltins] = useState<string[]>([]);
+  const [avatarStyles, setAvatarStyles] = useState<TeamAvatarStyle[]>([]);
+  const [avatarStylesError, setAvatarStylesError] = useState<string | null>(null);
+  const [avatarDefaultStyle, setAvatarDefaultStyle] = useState<string | null>(null);
   const [restoreBusy, setRestoreBusy] = useState(false);
   const noticeTimer = useRef<number | null>(null);
 
@@ -209,9 +130,16 @@ export function MultiAgentPage() {
 
   const load = useCallback(async () => {
     try {
+      const avatars = await api.teamAvatarStyles().catch((err: Error) => {
+        setAvatarStylesError(err.message);
+        return { styles: [], defaultStyle: "", count: 0 };
+      });
       const [teams, ceoList] = await Promise.all([api.teams(), api.ceos()]);
       setData(teams);
       setCeos(ceoList.ceos);
+      setAvatarStyles(avatars.styles);
+      setAvatarDefaultStyle(avatars.defaultStyle || null);
+      if (avatars.styles.length) setAvatarStylesError(null);
       setMissingBuiltins([...new Set([...teams.missingBuiltins, ...ceoList.missingBuiltins])]);
       setError(null);
     } catch (err) {
@@ -561,7 +489,7 @@ export function MultiAgentPage() {
                         <img className="ceo-card-logo" src={ceo.logo} width={40} height={40} alt="" loading="lazy" />
                       ) : (
                         <span className="ceo-card-logo fallback" aria-hidden="true">
-                          {initials(ceo.name)}
+                          {avatarInitials(ceo.name)}
                         </span>
                       )}
                       <div className="ceo-card-title">
@@ -629,7 +557,12 @@ export function MultiAgentPage() {
                     <div className="ceo-card-teams">
                       {ceo.teams.map((team) => (
                         <span className="team-chip" key={team.id} title={team.description}>
-                          <Users size={11} /> {team.name}
+                          {team.logo ? (
+                            <img className="team-chip-avatar" src={team.logo} width={16} height={16} alt="" loading="lazy" />
+                          ) : (
+                            <Users size={11} />
+                          )}
+                          {team.name}
                         </span>
                       ))}
                       {ceo.teams.length === 0 && <span className="ceo-card-note">No teams selected</span>}
@@ -722,7 +655,7 @@ export function MultiAgentPage() {
                       <img className="team-card-logo" src={team.logo} width={44} height={44} alt="" loading="lazy" />
                     ) : (
                       <span className="team-card-logo fallback" aria-hidden="true">
-                        {initials(team.name)}
+                        {avatarInitials(team.name)}
                       </span>
                     )}
                     <div className="team-card-title">
@@ -794,11 +727,19 @@ export function MultiAgentPage() {
                   <div className="team-card-agents">
                     {team.leader && (
                       <span className="team-chip leader" title={team.leader.description}>
-                        <Crown size={11} /> {team.leader.name}
+                        {team.leader.logo ? (
+                          <img className="team-chip-avatar" src={team.leader.logo} width={16} height={16} alt="" loading="lazy" />
+                        ) : (
+                          <Crown size={11} />
+                        )}
+                        {team.leader.name}
                       </span>
                     )}
                     {team.members.map((member) => (
                       <span className="team-chip" key={member.id} title={member.description}>
+                        {member.logo && (
+                          <img className="team-chip-avatar" src={member.logo} width={16} height={16} alt="" loading="lazy" />
+                        )}
                         {member.name}
                       </span>
                     ))}
@@ -858,8 +799,11 @@ export function MultiAgentPage() {
               <section className="team-dialog-section">
                 <h3>Team</h3>
                 <div className="team-dialog-team-head">
-                  <LogoPicker
+                  <AvatarPicker
                     logo={draft.logo}
+                    styles={avatarStyles}
+                    stylesError={avatarStylesError}
+                    defaultStyle={avatarDefaultStyle}
                     name={draft.name}
                     size={52}
                     onChange={(logo) => updateDraft({ logo })}
@@ -894,8 +838,11 @@ export function MultiAgentPage() {
                 {leader && (
                   <div className="team-agent-editor">
                     <div className="team-agent-editor-head">
-                      <LogoPicker
+                      <AvatarPicker
                         logo={leader.logo}
+                        styles={avatarStyles}
+                        stylesError={avatarStylesError}
+                        defaultStyle={avatarDefaultStyle}
                         name={leader.name}
                         onChange={(logo) => updateAgent(leader.key, { logo })}
                         disabled={draftBusy}
@@ -960,8 +907,11 @@ export function MultiAgentPage() {
                 {members.map((member, index) => (
                   <div className="team-agent-editor" key={member.key}>
                     <div className="team-agent-editor-head">
-                      <LogoPicker
+                      <AvatarPicker
                         logo={member.logo}
+                        styles={avatarStyles}
+                        stylesError={avatarStylesError}
+                        defaultStyle={avatarDefaultStyle}
                         name={member.name}
                         onChange={(logo) => updateAgent(member.key, { logo })}
                         disabled={draftBusy}
@@ -1077,8 +1027,11 @@ export function MultiAgentPage() {
               <section className="team-dialog-section">
                 <h3>CEO agent</h3>
                 <div className="team-dialog-team-head">
-                  <LogoPicker
+                  <AvatarPicker
                     logo={ceoDraft.logo}
+                    styles={avatarStyles}
+                    stylesError={avatarStylesError}
+                    defaultStyle={avatarDefaultStyle}
                     name={ceoDraft.name}
                     size={52}
                     onChange={(logo) => updateCeoDraft({ logo })}
@@ -1145,7 +1098,7 @@ export function MultiAgentPage() {
                             <img className="ceo-team-logo" src={team.logo} width={28} height={28} alt="" loading="lazy" />
                           ) : (
                             <span className="ceo-team-logo fallback" aria-hidden="true">
-                              {initials(team.name)}
+                              {avatarInitials(team.name)}
                             </span>
                           )}
                           <span className="ceo-team-copy">

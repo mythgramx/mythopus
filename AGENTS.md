@@ -1368,9 +1368,39 @@ and each leader keeps running its own members exactly as in a team chat. The hie
 * **Routes** (`/api/teams`, §7). `PATCH /api/teams/chats/:chatId` updates the model/workspace of every
   conversation. `POST /api/sessions/:id/messages` rejects team chats with a 400 pointing at the team
   routes, and `DELETE /api/sessions/:id` disposes the live runs before deleting rows.
+* **Avatars.** A team, each of its agents and a CEO carry a `logo` URL, and every picker offers a
+  **DiceBear avatar** instead of only an upload: `src/teams/avatars.ts` owns the style allow-list
+  (`@dicebear/core` + `@dicebear/collection`, rendered locally, no network and no build step),
+  `renderAvatarSvg(style, seed, background?)` (deterministic, `radius: 50`, a pale background picked from
+  the seed hash unless a six-digit hex is given) and `avatarUrl(style, seed, background?)` →
+  `/api/teams/avatars/<style>/<seed>.svg[?bg=rrggbb]`. The seed is validated (`[A-Za-z0-9]` start, ≤48
+  chars, no path characters) and the background is normalised from `#RRGGBB`/`RRGGBB` (anything else falls
+  back to the seed tint) before rendering; a malformed `bg` answers 404. The colour is part of the URL
+  identity, so a coloured team tile and a plain agent tile are different immutable cache entries. The route
+  answers with a one-year immutable cache plus a `default-src 'none'` CSP. The stored value is a plain URL, so a generated
+  avatar and an uploaded asset are interchangeable on every surface (`<img src>`, the chat rail, the
+  roster). `GET /api/teams/avatars` returns the catalogue. `avatarUrlForName()` derives a seed from a
+  free-text name for a renamed built-in, so it clips the name to the allowed characters instead of
+  throwing during seeding. Built-ins ship an `avatar` spec in `builtins.ts`, and the whole catalogue uses
+  the **Notionists** style with a per-name seed so a roster reads as one family.
+  `alignBuiltinAvatars()` runs on a catalogue version bump and (1) fills a built-in team/agent/CEO logo that
+  is still empty, (2) rewrites a logo that is still the generated avatar of the same seed in an older style,
+  and (3) leaves an upload or a generated avatar with a different seed alone — that is a choice the user
+  made; a style *or background* change counts as a stale default, so the version bump reaches a tile colour
+  too. Each statement repeats the value it read, so a concurrent pick is never clobbered.
+  Two built-in tiles carry a colour of their own — the `coding-team` team is **grey** (`adb5bd`) and the
+  `product-build` CEO is an **extremely light green** (`e8f8ed`); every agent and the research team keep the
+  seed tint.
+  `AvatarPicker` is one round trigger with a `Choose` / `Change` / `Close` caption; its panel floats over
+  the form (absolute, `--shadow-lg`, flipped above when the dialog scroller leaves no room below) so opening
+  it never reflows the fields, and a failed catalogue request still leaves **Upload** usable. The panel
+  opens on the record's own style, else the catalogue `defaultStyle` (Notionists), so every new team stays
+  in the same family. `New set` reshuffles the seeds and keeps the current selection; `Random` changes the
+  seed inside the selected style instead of jumping to another one. A fixed tile colour belongs to the
+  record, so picking another seed or pressing `Random` keeps the `?bg=` value it already had.
 * **UI.** `/multi-agent` (`MultiAgent.tsx`): stat strip, search, team cards (leader crown, member chips,
-  Open chat / Edit, `…` menu with Duplicate / Pause–Activate / Delete) and the team editor (logo upload,
-  name, description, leader block, **Add team member**, per-member delete, Save). A team chat is the normal
+  Open chat / Edit, `…` menu with Duplicate / Pause–Activate / Delete) and the team editor
+  (`AvatarPicker`, name, description, leader block, **Add team member**, per-member delete, Save). A team chat is the normal
   `Chat` page: `teamMode` hides queue/retry/clear actions that do not apply, the left rail
   (`TeamAgentRail.tsx`) lists leader and members with live status, and clicking one switches both the
   transcript and the SSE stream. Messages between agents render as a right-aligned `From <name>` bubble
@@ -1399,7 +1429,7 @@ and each leader keeps running its own members exactly as in a team chat. The hie
   `deleteCeo()` deletes its chats (sessions + events + conversations) and keeps the teams; deleting a team
   only drops its `ceo_agent_teams` links.
 * **UI.** `/multi-agent` has a **Create CEO** button, a CEO card list (teams chips, Open chat, `…` menu) and
-  a CEO dialog (name, description, system prompt, logo, team multi-select with a live count). A CEO chat is
+  a CEO dialog (name, description, system prompt, `AvatarPicker`, team multi-select with a live count). A CEO chat is
   the normal `Chat` page with a `Briefcase` badge: the left rail lists the CEO, then **only the team
   leaders**; opening a leader drops its members down beneath it (`TeamAgentRail.tsx`, `openTeams` state).
 
@@ -2248,6 +2278,8 @@ writes the board with eight native tools. It is a normal page in the rail (**Boa
 
 | Method | Path | Purpose |
 | --- | --- | --- |
+| `GET` | `/api/teams/avatars` | DiceBear style catalogue (`{styles: [{id, label, group}], defaultStyle, count}`; the default is `notionists`) |
+| `GET` | `/api/teams/avatars/:style/:seed.svg?bg=rrggbb` | render one avatar (deterministic, immutable cache; `bg` is optional) |
 | `GET` | `/api/teams` | teams + storage paths + counts |
 | `POST` | `/api/teams` | create `{name, description?, logo?, enabled?, agents[]}` |
 | `GET` | `/api/teams/:id` | one team with its agents |
@@ -3484,7 +3516,11 @@ functions, `createCeoChat` + `roster(chatId, forAgentId)` + `sweepReports` in `m
 CEO, member → own team), keep the `down`/`up` bookkeeping in `deliver()`, keep every agent's conversation on
 the normal `TeamAgentChat` flush path, and run `npm test` plus `npm run build`.
 
-**Changing multi-agent teams** → `src/teams/*` (types, store, chat, manager, prompt), `src/db/schema.ts`
+**Changing multi-agent teams** → `src/teams/*` (types, store, chat, manager, prompt), the avatar layer
+(`src/teams/avatars.ts` + `avatars.test.ts`, `webui/src/components/AvatarPicker.tsx`,
+`webui/src/lib/avatar.ts`, the `/api/teams/avatars` routes in `src/server/routes/teams.ts` and
+`features/teams.css`; keep seeds validated, rendering deterministic, built-in avatars non-destructive and
+the picker usable at 44px), `src/db/schema.ts`
 (`teams`, `team_agents`, `team_chats`, `team_agent_chats`, `team_agent_events`) + `src/worker/writer.ts`
 allow-list, `src/db/repo.ts` (`deleteSession` cascade), the three tools in `src/tools/` (+ their tests),
 `src/subagents/tools.ts` / `src/acp/tools.ts` (blocked lists), `src/agents/agent.ts` (`TeamToolRuntime`,

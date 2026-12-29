@@ -26,10 +26,9 @@
 
 .team-card-logo,
 .team-rail-logo,
-.team-agent-avatar,
-.team-logo-preview {
+.team-agent-avatar {
   flex: none;
-  border-radius: 10px;
+  border-radius: 50%;
   object-fit: cover;
   border: 1px solid var(--line);
   background: var(--surface-2);
@@ -37,8 +36,7 @@
 
 .team-card-logo.fallback,
 .team-rail-logo.fallback,
-.team-agent-avatar.fallback,
-.team-logo-preview.fallback {
+.team-agent-avatar.fallback {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -121,6 +119,18 @@
 .team-chip.leader {
   color: var(--fg);
   border-color: var(--line-strong);
+}
+
+.team-chip-avatar {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.team-chip:has(.team-chip-avatar) {
+  padding-left: 3px;
 }
 
 .team-card-actions {
@@ -268,53 +278,187 @@
   color: var(--faint);
 }
 
-.team-logo-picker {
+/* ---- avatar picker ---- */
+
+.team-avatar-picker {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   flex: none;
 }
 
-.team-logo-preview {
-  width: 44px;
-  height: 44px;
-}
-
-.team-logo-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.team-logo-btn,
-.team-logo-remove {
-  padding: 4px 8px;
+.team-avatar-trigger {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--muted);
   font-size: 11px;
   cursor: pointer;
 }
 
-.team-logo-btn {
+.team-avatar-trigger:hover:not(:disabled) .team-avatar-frame {
+  border-color: var(--line-strong);
+}
+
+.team-avatar-trigger:hover:not(:disabled) .team-avatar-label {
+  color: var(--fg);
+}
+
+.team-avatar-trigger:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.team-avatar-label {
+  font-size: 10.5px;
+  color: var(--faint);
+}
+
+.team-avatar-frame {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  object-fit: cover;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.team-avatar-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  width: min(300px, calc(100vw - 56px));
+}
+
+.team-avatar-panel.above {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+.team-avatar-styles {
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: thin;
+}
+
+.team-avatar-style {
+  flex: none;
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.team-avatar-style:hover {
+  color: var(--fg);
+  border-color: var(--line-strong);
+}
+
+.team-avatar-style.active {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+  color: var(--info-text);
+}
+
+.team-avatar-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
+  gap: 6px;
+  max-height: 168px;
+  overflow-y: auto;
+  padding: 2px;
+}
+
+.team-avatar-option {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  line-height: 0;
+}
+
+.team-avatar-option img {
+  width: 100%;
+  height: auto;
+  border-radius: 50%;
+  display: block;
+}
+
+.team-avatar-option:hover {
+  border-color: var(--line-strong);
+}
+
+.team-avatar-option.active {
+  border-color: var(--accent);
+}
+
+.team-avatar-check {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  padding: 1px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--bg);
+}
+
+.team-avatar-panel-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.team-avatar-more {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  padding: 3px 8px;
+  font-size: 11px;
 }
 
-.team-logo-btn.disabled {
-  opacity: 0.6;
-  pointer-events: none;
-}
-
-.team-logo-remove {
+.team-avatar-hint {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  color: var(--muted);
+  gap: 5px;
+  font-size: 10.5px;
+  color: var(--faint);
+  min-width: 0;
 }
 
-.team-logo-error {
+.team-avatar-error {
   font-size: 11px;
   color: var(--danger-text);
-  max-width: 150px;
+  max-width: 220px;
 }
 
 /* ---- agent rail in a team chat ---- */
@@ -340,7 +484,7 @@
 .team-rail-logo {
   width: 26px;
   height: 26px;
-  border-radius: 8px;
+  border-radius: 50%;
 }
 
 .team-rail-logo.fallback {
@@ -420,7 +564,7 @@
 .team-agent-avatar {
   width: 30px;
   height: 30px;
-  border-radius: 9px;
+  border-radius: 50%;
 }
 
 .team-agent-copy {
@@ -549,11 +693,6 @@
     gap: 12px;
   }
 
-  .team-dialog-team-head .team-logo-picker {
-    flex-direction: row;
-    align-items: center;
-    gap: 10px;
-  }
 
   .team-dialog-section-head {
     flex-wrap: wrap;
@@ -606,7 +745,7 @@
   width: 40px;
   height: 40px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 50%;
   background: var(--surface-2);
   object-fit: cover;
 }
@@ -744,7 +883,7 @@
   width: 28px;
   height: 28px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 50%;
   background: var(--surface-2);
   object-fit: cover;
 }

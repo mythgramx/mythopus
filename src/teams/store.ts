@@ -3,6 +3,7 @@ import { basename, extname, join, resolve } from "node:path";
 import { datadir } from "../datadir/index.ts";
 import { db } from "../db/index.ts";
 import { repo } from "../db/repo.ts";
+import { avatarUrl, avatarUrlForName, TEAM_AVATAR_URL_PREFIX } from "./avatars.ts";
 import { BUILTIN_CEOS, BUILTIN_TEAMS, BUILTIN_TEAMS_CATALOG_VERSION } from "./builtins.ts";
 import { newId, newSessionId } from "../util/ids.ts";
 import { isInside } from "../util/store.ts";
@@ -791,9 +792,11 @@ export interface SeedBuiltinTeamsResult {
   removedTeams: string[];
   /** Names of the built-in CEOs removed because they left the catalogue. */
   removedCeos: string[];
+  /** Built-in teams, agents and CEOs that received their catalogue avatar this call. */
+  avatars: number;
 }
 
-const EMPTY_SEED: SeedBuiltinTeamsResult = { teams: [], ceos: [], removedTeams: [], removedCeos: [] };
+const EMPTY_SEED: SeedBuiltinTeamsResult = { teams: [], ceos: [], removedTeams: [], removedCeos: [], avatars: 0 };
 
 /** Built-in team names that are not in the store right now. */
 export function missingBuiltinTeams(teams: TeamView[]): string[] {
@@ -841,8 +844,15 @@ export async function seedBuiltinTeams(force = false): Promise<SeedBuiltinTeamsR
     const created = await createTeam({
       name: team.name,
       description: team.description,
-      agents: team.agents,
+      logo: avatarUrl(team.avatar.style, team.avatar.seed),
       enabled: true,
+      agents: team.agents.map((agent) => ({
+        role: agent.role,
+        name: agent.name,
+        description: agent.description,
+        systemPrompt: agent.systemPrompt,
+        logo: avatarUrl(agent.avatar.style, agent.avatar.seed),
+      })),
     });
     await db.exec("UPDATE agent_teams SET builtin = 1 WHERE id = ?", [created.id]);
     teamNames.add(team.name.trim().toLowerCase());
@@ -861,6 +871,7 @@ export async function seedBuiltinTeams(force = false): Promise<SeedBuiltinTeamsR
       name: ceo.name,
       description: ceo.description,
       systemPrompt: ceo.systemPrompt,
+      logo: avatarUrl(ceo.avatar.style, ceo.avatar.seed),
       teamIds,
     });
     await db.exec("UPDATE ceo_agents SET builtin = 1 WHERE id = ?", [created.id]);
@@ -868,6 +879,88 @@ export async function seedBuiltinTeams(force = false): Promise<SeedBuiltinTeamsR
     createdCeos.push(ceo.name);
   }
 
+  const avatars = await alignBuiltinAvatars();
   await repo.setSetting(BUILTIN_TEAMS_VERSION_KEY, String(BUILTIN_TEAMS_CATALOG_VERSION));
-  return { teams: createdTeams, ceos: createdCeos, removedTeams, removedCeos };
+  return { teams: createdTeams, ceos: createdCeos, removedTeams, removedCeos, avatars };
+}
+
+/**
+ * A logo this app generated for `seed` in any style. Those URLs are catalogue defaults, not user
+ * choices, which is what lets a style change reach an install that already has avatars.
+ */
+function isGeneratedAvatarFor(logo: string, seed: string): boolean {
+  const path = logo.split("?")[0];
+  return path.startsWith(`${TEAM_AVATAR_URL_PREFIX}/`) && path.endsWith(`/${encodeURIComponent(seed)}.svg`);
+}
+
+/**
+ * Give every built-in team, agent and CEO its catalogue avatar.
+ *
+ * Empty logos are filled, and a logo that is still the generated avatar of the same seed in an older
+ * style (or with a different background) is rewritten to the current catalogue URL. Anything else — an
+ * upload, a brand URL, or a generated avatar with another seed — is a choice the user made and is never
+ * touched. Each statement repeats the value it read, so a concurrent pick is not clobbered.
+ */
+export async function alignBuiltinAvatars(): Promise<number> {
+  const statements: { sql: string; params?: unknown[] }[] = [];
+  const fill = (table: string, id: string, current: string | null, logo: string, seed: string) => {
+    if (current) {
+      if (current === logo || !isGeneratedAvatarFor(current, seed)) return;
+      statements.push({ sql: `UPDATE ${table} SET logo = ? WHERE id = ? AND logo = ?`, params: [logo, id, current] });
+      return;
+    }
+    statements.push({
+      sql: `UPDATE ${table} SET logo = ? WHERE id = ? AND (logo IS NULL OR logo = '')`,
+      params: [logo, id],
+    });
+  };
+
+  for (const team of await listTeams()) {
+    if (!team.builtin) continue;
+    const builtin = BUILTIN_TEAMS.find((entry) => entry.name.trim().toLowerCase() === team.name.trim().toLowerCase());
+    if (!builtin) continue;
+    fill(
+      "agent_teams",
+      team.id,
+      team.logo,
+      avatarUrl(builtin.avatar.style, builtin.avatar.seed, builtin.avatar.background),
+      builtin.avatar.seed,
+    );
+    for (const agent of team.agents) {
+      const spec = builtin.agents.find((entry) => entry.name.trim().toLowerCase() === agent.name.trim().toLowerCase());
+      if (spec) {
+        fill(
+          "agent_team_agents",
+          agent.id,
+          agent.logo,
+          avatarUrl(spec.avatar.style, spec.avatar.seed, spec.avatar.background),
+          spec.avatar.seed,
+        );
+        continue;
+      }
+      // A renamed built-in agent has no catalogue spec: derive the seed from its name.
+      const logo = avatarUrlForName(agent.name);
+      fill("agent_team_agents", agent.id, agent.logo, logo, logo.split("/")[4]);
+    }
+  }
+
+  for (const ceo of await listCeos()) {
+    if (!ceo.builtin) continue;
+    const spec = BUILTIN_CEOS.find((entry) => entry.name.trim().toLowerCase() === ceo.name.trim().toLowerCase());
+    if (spec) {
+      fill(
+        "ceo_agents",
+        ceo.id,
+        ceo.logo,
+        avatarUrl(spec.avatar.style, spec.avatar.seed, spec.avatar.background),
+        spec.avatar.seed,
+      );
+      continue;
+    }
+    const logo = avatarUrlForName(ceo.name);
+    fill("ceo_agents", ceo.id, ceo.logo, logo, logo.split("/")[4]);
+  }
+
+  if (statements.length) await db.execMany(statements);
+  return statements.length;
 }

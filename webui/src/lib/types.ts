@@ -1288,6 +1288,22 @@ export interface Team {
   members: TeamAgent[];
 }
 
+export type TeamAvatarGroup = "people" | "fun" | "abstract";
+
+/** One DiceBear style the avatar picker offers. */
+export interface TeamAvatarStyle {
+  id: string;
+  label: string;
+  group: TeamAvatarGroup;
+}
+
+export interface TeamAvatarStylesResponse {
+  styles: TeamAvatarStyle[];
+  /** Style a new team, agent or CEO starts from. */
+  defaultStyle: string;
+  count: number;
+}
+
 export interface TeamsResponse {
   teams: Team[];
   dir: string;

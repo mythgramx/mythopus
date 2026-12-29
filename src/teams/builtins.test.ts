@@ -24,6 +24,7 @@ const {
   seedBuiltinTeams,
 } = await import("./store.ts");
 const { ensureAttachedFilesStore } = await import("../attachments/index.ts");
+const { avatarUrl, isTeamAvatarStyle, normalizeAvatarBackground, parseAvatarFile } = await import("./avatars.ts");
 
 ensureDatadir();
 await ensureAttachedFilesStore();
@@ -47,7 +48,13 @@ test("the catalogue is two teams with one leader each and one CEO", () => {
     assert.ok(team.description.length > 20, `${team.name} needs a description`);
     const names = new Set(team.agents.map((agent) => agent.name));
     assert.equal(names.size, team.agents.length, `${team.name} has duplicate agent names`);
+    assert.ok(isTeamAvatarStyle(team.avatar.style), `${team.name} needs a valid avatar style`);
+    assert.equal(team.avatar.style, "notionists", `${team.name} must use the catalogue avatar style`);
+    assert.ok(team.avatar.seed.length > 0, `${team.name} needs an avatar seed`);
     for (const agent of team.agents) {
+      assert.ok(isTeamAvatarStyle(agent.avatar.style), `${team.name}/${agent.name} needs a valid avatar style`);
+      assert.equal(agent.avatar.style, "notionists", `${team.name}/${agent.name} must use the catalogue avatar style`);
+      assert.ok(agent.avatar.seed.length > 0, `${team.name}/${agent.name} needs an avatar seed`);
       assert.ok(agent.description.length > 0, `${team.name}/${agent.name} needs a description`);
       assert.ok(agent.systemPrompt.split("\n").length >= 3, `${team.name}/${agent.name} prompt is too thin`);
       assert.ok(agent.systemPrompt.length <= 4000, `${team.name}/${agent.name} prompt is too long`);
@@ -59,6 +66,9 @@ test("the CEO catalogue only links teams that exist in the catalogue", () => {
   const known = new Set(builtinTeamNames());
   for (const ceo of BUILTIN_CEOS) {
     assert.ok(ceo.systemPrompt.length > 200, "the CEO prompt must explain the delegation model");
+    assert.ok(isTeamAvatarStyle(ceo.avatar.style), `${ceo.name} needs a valid avatar style`);
+    assert.equal(ceo.avatar.style, "notionists", `${ceo.name} must use the catalogue avatar style`);
+    assert.ok(ceo.avatar.seed.length > 0, `${ceo.name} needs an avatar seed`);
     assert.ok(ceo.teams.length >= 1);
     for (const name of ceo.teams) assert.ok(known.has(name), `CEO links an unknown team: ${name}`);
   }
@@ -86,10 +96,138 @@ test("booting seeds the two teams and the CEO, and links the CEO to both", async
   assert.deepEqual(missingBuiltinCeos(ceos), []);
 });
 
+test("seeded teams, agents and the CEO carry resolvable Notionists avatars", async () => {
+  const logoSeed = (logo: string | null) => {
+    assert.ok(logo, "a built-in must ship with an avatar instead of an initials tile");
+    const [path, query] = logo.split("?");
+    const parts = path.split("/");
+    const parsed = parseAvatarFile(parts[4], parts[5]);
+    assert.ok(parsed, `not an avatar URL: ${logo}`);
+    assert.equal(parsed.style, "notionists", `${logo} is not a Notionists avatar`);
+    return { seed: parsed.seed, background: query ? new URLSearchParams(query).get("bg") : null };
+  };
+
+  for (const team of await listTeams()) {
+    if (!team.builtin) continue;
+    assert.equal(logoSeed(team.logo).seed, team.name, "the team seed is its name");
+    for (const agent of team.agents) {
+      assert.equal(logoSeed(agent.logo).seed, agent.name);
+      assert.equal(logoSeed(agent.logo).background, null, `${agent.name} keeps the plain tile`);
+    }
+  }
+  for (const ceo of await listCeos()) {
+    if (ceo.builtin) assert.equal(logoSeed(ceo.logo).seed, ceo.name);
+  }
+});
+
+test("only the CEO and the coding team carry a colour tile", () => {
+  const coloured = [
+    ...BUILTIN_TEAMS.filter((team) => team.avatar.background).map((team) => team.name),
+    ...BUILTIN_CEOS.filter((ceo) => ceo.avatar.background).map((ceo) => ceo.name),
+  ];
+  assert.deepEqual(coloured.sort(), ["coding-team", "product-build"]);
+  for (const team of BUILTIN_TEAMS) {
+    for (const agent of team.agents) assert.equal(agent.avatar.background, undefined, `${agent.name} must stay plain`);
+  }
+  for (const entry of [...BUILTIN_TEAMS, ...BUILTIN_CEOS]) {
+    if (!entry.avatar.background) continue;
+    assert.ok(normalizeAvatarBackground(entry.avatar.background), `${entry.name} needs a six-digit hex tile colour`);
+  }
+});
+
+test("the coloured tiles reach the stored logos", async () => {
+  const tileOf = (logo: string | null) => {
+    assert.ok(logo);
+    const query = logo.split("?")[1];
+    return query ? new URLSearchParams(query).get("bg") : null;
+  };
+  const coding = (await listTeams()).find((team) => team.name === "coding-team")!;
+  const research = (await listTeams()).find((team) => team.name === "research-team")!;
+  const [ceo] = await listCeos();
+  assert.equal(tileOf(coding.logo), "adb5bd", "the coding team keeps its grey tile");
+  for (const agent of coding.agents) assert.equal(tileOf(agent.logo), null);
+  assert.equal(tileOf(research.logo), null, "the research team stays on the seed tint");
+  assert.equal(tileOf(ceo.logo), "e8f8ed", "the built-in CEO keeps its very light green tile");
+});
+
+test("the CEO tile is an extremely light green", () => {
+  const ceo = BUILTIN_CEOS.find((entry) => entry.name === "product-build")!;
+  const hex = ceo.avatar.background!;
+  const [red, green, blue] = [0, 2, 4].map((offset) => parseInt(hex.slice(offset, offset + 2), 16));
+  assert.ok(green > red && green > blue, "the green channel must dominate");
+  assert.ok([red, green, blue].every((channel) => channel >= 0xe0), `${hex} is not light enough`);
+  assert.ok(red >= 0xe0 && blue >= 0xe0, "a green-tinted near-white, not a saturated green");
+});
+
+test("a catalogue style change refreshes a generated avatar but keeps a picked one", async () => {
+  const team = (await listTeams()).find((entry) => entry.name === "coding-team")!;
+  const leader = team.leader!;
+  const member = team.members[0]!;
+  // The team still holds its old default, the leader holds a default of another style with the same
+  // seed (what an older catalogue left behind), the member holds a seed the user picked by hand.
+  const picked = avatarUrl("personas", "a-name-the-user-chose");
+  await db.exec("UPDATE agent_teams SET logo = ? WHERE id = ?", [
+    avatarUrl("rings", team.name),
+    team.id,
+  ]);
+  await db.exec("UPDATE agent_team_agents SET logo = ? WHERE id = ?", [
+    avatarUrl("rings", leader.name),
+    leader.id,
+  ]);
+  await db.exec("UPDATE agent_team_agents SET logo = ? WHERE id = ?", [picked, member.id]);
+  await db.exec("INSERT OR REPLACE INTO settings(key, value) VALUES ('builtin_teams_version', '0')");
+
+  const result = await seedBuiltinTeams();
+  assert.ok(result.avatars >= 2, "both stale defaults must be refreshed");
+
+  const spec = BUILTIN_TEAMS.find((entry) => entry.name === team.name)!;
+  const leaderSpec = spec.agents.find((entry) => entry.name === leader.name)!;
+  const after = (await listTeams()).find((entry) => entry.id === team.id)!;
+  assert.equal(after.logo, avatarUrl(spec.avatar.style, spec.avatar.seed, spec.avatar.background));
+  assert.equal(after.leader?.logo, avatarUrl(leaderSpec.avatar.style, leaderSpec.avatar.seed, leaderSpec.avatar.background));
+  assert.equal(
+    after.members.find((entry) => entry.id === member.id)?.logo,
+    picked,
+    "a generated avatar with another seed is the user's pick",
+  );
+});
+
+test("a version bump fills an empty built-in avatar and never replaces a chosen one", async () => {
+  const team = (await listTeams()).find((entry) => entry.name === "coding-team")!;
+  const leader = team.leader!;
+  const chosen = "/api/teams/assets/mine.png";
+  await db.exec("UPDATE agent_teams SET logo = NULL WHERE id = ?", [team.id]);
+  await db.exec("UPDATE agent_team_agents SET logo = ? WHERE id = ?", [chosen, leader.id]);
+  await db.exec("INSERT OR REPLACE INTO settings(key, value) VALUES ('builtin_teams_version', '0')");
+
+  const result = await seedBuiltinTeams();
+  assert.ok(result.avatars >= 1, "the empty team logo must be refilled");
+
+  const after = (await listTeams()).find((entry) => entry.id === team.id)!;
+  assert.ok(after.logo, "the built-in team got its catalogue avatar back");
+  assert.equal(after.leader?.logo, chosen, "a logo the user picked is never overwritten");
+});
+
+test("alignment leaves a user team without a logo alone", async () => {
+  const mine = await createTeam({
+    name: "Plain Team",
+    description: "No logo on purpose",
+    agents: [
+      { role: "leader", name: "Lead", description: "Leads", systemPrompt: "Lead." },
+      { role: "member", name: "Member", description: "Works", systemPrompt: "Work." },
+    ],
+  });
+  assert.equal(mine.logo, null);
+  await seedBuiltinTeams(true);
+  const after = (await listTeams()).find((team) => team.id === mine.id)!;
+  assert.equal(after.logo, null, "only built-in records are aligned");
+  assert.equal(after.leader?.logo ?? null, null, "a user agent keeps its empty logo");
+});
+
 test("seeding is idempotent once the catalogue version is stored", async () => {
   const before = { teams: (await listTeams()).length, ceos: (await listCeos()).length };
   const result = await seedBuiltinTeams();
-  assert.deepEqual(result, { teams: [], ceos: [], removedTeams: [], removedCeos: [] });
+  assert.deepEqual(result, { teams: [], ceos: [], removedTeams: [], removedCeos: [], avatars: 0 });
   assert.deepEqual({ teams: (await listTeams()).length, ceos: (await listCeos()).length }, before);
 });
 

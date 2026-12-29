@@ -19,6 +19,7 @@ import type {
   InstructionRecord,
   InstructionsResponse,
   PromptContextResponse,
+  TeamAvatarStylesResponse,
   PromptContextFileResponse,
   PromptContextSelection,
   StorageOverview,
@@ -221,6 +222,7 @@ export const api = {
     request<{ team: Team }>(`/teams/${id}/activate`, { method: "POST" }),
   deactivateTeam: (id: string) =>
     request<{ team: Team }>(`/teams/${id}/deactivate`, { method: "POST" }),
+  teamAvatarStyles: () => request<TeamAvatarStylesResponse>("/teams/avatars"),
   uploadTeamAsset: (dataUrl: string) =>
     request<{ path: string; url: string }>("/teams/assets", {
       method: "POST",
