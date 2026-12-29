@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowUpRight } from "lucide-react";
 import { REPO_URL } from "../lib/links";
+import { Logo } from "./Logo";
 
 /**
  * Home gallery. Every card is one capability of the app and links to the screen that owns it.
@@ -67,6 +68,42 @@ function Window({ x, y, w, h, r = 8 }: { x: number; y: number; w: number; h: num
         <circle cx={x + 20} cy={y + 7.5} r={2.4} />
         <circle cx={x + 29} cy={y + 7.5} r={2.4} />
       </g>
+    </g>
+  );
+}
+
+const favicon = (domain: string) => `https://www.google.com/s2/favicons?sz=128&domain=${domain}`;
+
+/** Brand marks come from the same sources the app itself uses: the server-side channel logo cache
+ *  for chat platforms, the favicon service for providers, apps and agents. */
+const channelLogo = (kind: string) => `/api/channels/logos/${kind}`;
+
+function Brand({ x, y, size, src }: { x: number; y: number; size: number; src: string }) {
+  return (
+    <image
+      href={src}
+      x={x}
+      y={y}
+      width={size}
+      height={size}
+      preserveAspectRatio="xMidYMid meet"
+      style={{ pointerEvents: "none" }}
+    />
+  );
+}
+
+function McpMark({ x, y, size, color = "var(--fg)" }: { x: number; y: number; size: number; color?: string }) {
+  return (
+    <g
+      transform={`translate(${x} ${y}) scale(${size / 180})`}
+      fill="none"
+      stroke={color}
+      strokeWidth="15"
+      strokeLinecap="round"
+    >
+      <path d="M23.5996 85.2532L86.2021 22.6507C94.8457 14.0071 108.86 14.0071 117.503 22.6507C126.147 31.2942 126.147 45.3083 117.503 53.9519L70.2254 101.23" />
+      <path d="M70.8789 100.578L117.504 53.952C126.148 45.3083 140.163 45.3083 148.806 53.952L149.132 54.278C157.776 62.9216 157.776 76.9357 149.132 85.5792L92.5139 142.198C89.6327 145.079 89.6327 149.75 92.5139 152.631L104.14 164.257" />
+      <path d="M101.853 38.3013L55.553 84.6011C46.9094 93.2447 46.9094 107.258 55.553 115.902C64.1966 124.546 78.2106 124.546 86.8543 115.902L133.154 69.6025" />
     </g>
   );
 }
@@ -730,12 +767,10 @@ const CONNECT: Feature[] = [
           <rect x="30" y="94" width="260" height="26" rx="8" />
           <rect x="30" y="126" width="260" height="26" rx="8" />
         </g>
-        <g fill="var(--surface-3)" stroke="var(--line-strong)">
-          <circle cx="46" cy="43" r="7" />
-          <circle cx="46" cy="75" r="7" />
-          <circle cx="46" cy="107" r="7" />
-          <circle cx="46" cy="139" r="7" />
-        </g>
+        <Brand x={38} y={35} size={16} src={favicon("openai.com")} />
+        <Brand x={38} y={67} size={16} src={favicon("anthropic.com")} />
+        <Brand x={38} y={99} size={16} src={favicon("google.com")} />
+        <Brand x={38} y={131} size={16} src={favicon("ollama.com")} />
         <Bars items={[[62, 40, 70, 5], [62, 72, 92, 5], [62, 104, 58, 5], [62, 136, 84, 5]]} />
         <g fill="var(--line-strong)">
           <circle cx="276" cy="43" r="3.4" />
@@ -759,24 +794,28 @@ const CONNECT: Feature[] = [
       <svg viewBox="0 0 320 180" role="img" aria-label="Messages arriving from chat apps and an answer going back">
         <Dots id="channels" />
 
+        <Panel x={16} y={14} w={64} h={40} r={10} />
+        <Panel x={88} y={14} w={64} h={40} r={10} />
+        <Panel x={160} y={14} w={64} h={40} r={10} />
+        <Panel x={232} y={14} w={64} h={40} r={10} />
+        <Brand x={36} y={27} size={24} src={channelLogo("telegram")} />
+        <Brand x={108} y={27} size={24} src={channelLogo("whatsapp")} />
+        <Brand x={180} y={27} size={24} src={channelLogo("discord")} />
+        <Brand x={252} y={27} size={24} src={channelLogo("slack")} />
+
         <g className="hf-bubble hf-bubble-1">
-          <rect x="16" y="28" width="150" height="42" rx="12" fill="var(--surface-3)" stroke="var(--line-strong)" />
-          <Bars items={[[32, 42, 96, 4.2], [32, 54, 62, 4.2]]} fill="var(--muted)" />
+          <rect x="16" y="68" width="164" height="34" rx="11" fill="var(--surface-3)" stroke="var(--line-strong)" />
+          <Bars items={[[32, 79, 100, 4.2], [32, 89, 64, 4.2]]} fill="var(--muted)" />
         </g>
 
         <g className="hf-bubble hf-bubble-2">
-          <rect x="152" y="84" width="152" height="42" rx="12" fill="var(--accent-soft)" stroke="var(--accent-line)" />
-          <Bars items={[[168, 98, 80, 4.2], [168, 110, 48, 4.2]]} fill="var(--accent)" />
-          <path d="M280 99l3.6 4 6.6-7.4" fill="none" stroke="var(--accent)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+          <rect x="140" y="114" width="164" height="34" rx="11" fill="var(--accent-soft)" stroke="var(--accent-line)" />
+          <Bars items={[[156, 125, 86, 4.2], [156, 135, 52, 4.2]]} fill="var(--accent)" />
+          <path d="M286 126l3.4 3.8 6.2-7" fill="none" stroke="var(--accent)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
         </g>
 
-        <g className="hf-bubble hf-bubble-3">
-          <rect x="16" y="138" width="100" height="30" rx="11" fill="var(--surface-3)" stroke="var(--line-strong)" />
-          <Bars items={[[30, 151, 54, 4.2]]} fill="var(--muted)" />
-        </g>
-
-        <circle className="hf-ping" cx="300" cy="42" r="4.4" fill="var(--ok)" />
-        <circle className="hf-ping hf-delay-1" cx="16" cy="104" r="4" fill="var(--accent)" />
+        <circle className="hf-ping" cx="300" cy="70" r="4" fill="var(--ok)" />
+        <circle className="hf-ping hf-delay-1" cx="12" cy="116" r="4" fill="var(--accent)" />
       </svg>
     ),
   },
@@ -810,16 +849,10 @@ const CONNECT: Feature[] = [
         <Panel x={230} y={32} w={64} h={36} r={8} />
         <Panel x={26} y={112} w={64} h={36} r={8} />
         <Panel x={230} y={112} w={64} h={36} r={8} />
-        <g fill="var(--line-strong)">
-          <circle cx="44" cy="50" r="4" />
-          <rect x="54" y="47" width="24" height="4" rx="2" />
-          <circle cx="248" cy="50" r="4" />
-          <rect x="258" y="47" width="24" height="4" rx="2" />
-          <circle cx="44" cy="130" r="4" />
-          <rect x="54" y="127" width="24" height="4" rx="2" />
-          <circle cx="248" cy="130" r="4" />
-          <rect x="258" y="127" width="24" height="4" rx="2" />
-        </g>
+        <Brand x={47} y={39} size={22} src={favicon("gmail.com")} />
+        <Brand x={251} y={39} size={22} src={favicon("notion.so")} />
+        <Brand x={47} y={119} size={22} src={favicon("github.com")} />
+        <Brand x={251} y={119} size={22} src={favicon("slack.com")} />
         <circle className="hf-ping" cx="160" cy="90" r="30" fill="none" stroke="var(--accent-line)" strokeWidth="1.2" />
       </svg>
     ),
@@ -834,9 +867,8 @@ const CONNECT: Feature[] = [
         <Dots id="mcp" />
 
         <Panel x={24} y={52} w={86} h={76} r={10} />
-        <Bars items={[[38, 68, 58, 5], [38, 84, 40, 4]]} />
-        <circle cx="38" cy="106" r="3" fill="var(--ok)" />
-        <Bars items={[[48, 104, 30, 3.4]]} fill="var(--line)" />
+        <McpMark x={42} y={62} size={36} />
+        <Bars items={[[38, 106, 58, 4]]} />
 
         <Panel x={176} y={42} w={116} h={28} r={8} />
         <Panel x={176} y={80} w={116} h={28} r={8} />
@@ -867,11 +899,8 @@ const CONNECT: Feature[] = [
         <Dots id="acp-agents" />
 
         <Panel x={24} y={64} w={62} h={52} r={12} />
-        <g fill="var(--accent)">
-          <rect x="42" y="76" width="7" height="7" rx="1.8" />
-          <rect x="58" y="76" width="7" height="7" rx="1.8" opacity="0.7" />
-          <rect x="42" y="92" width="7" height="7" rx="1.8" opacity="0.7" />
-          <rect x="58" y="92" width="7" height="7" rx="1.8" />
+        <g transform="translate(39 74)" style={{ color: "var(--accent)" }}>
+          <Logo size={32} />
         </g>
 
         <path className="hf-wire" d="M88 90C122 90 138 64 192 64" />
@@ -881,10 +910,12 @@ const CONNECT: Feature[] = [
 
         <Panel x={194} y={42} w={102} h={44} r={10} />
         <Panel x={194} y={94} w={102} h={44} r={10} />
-        <Bars items={[[208, 54, 48, 4], [208, 64, 30, 3.2], [208, 106, 56, 4], [208, 116, 34, 3.2]]} />
+        <Brand x={206} y={54} size={20} src={favicon("claude.ai")} />
+        <Brand x={206} y={106} size={20} src={favicon("openai.com")} />
+        <Bars items={[[234, 56, 44, 4], [234, 66, 26, 3.2], [234, 108, 44, 4], [234, 118, 28, 3.2]]} />
         <g fill="var(--accent)">
-          <circle cx="282" cy="56" r="3.2" />
-          <circle cx="282" cy="108" r="3.2" opacity="0.7" />
+          <circle cx={286} cy={58} r={3} />
+          <circle cx={286} cy={110} r={3} opacity="0.7" />
         </g>
       </svg>
     ),
@@ -915,6 +946,8 @@ const CONNECT: Feature[] = [
           <rect x="34" y="122" width="16" height="3.6" rx="1.8" opacity="0.6" />
         </g>
         <line className="hf-caret" x1="134" y1="118" x2="134" y2="130" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" />
+        <Brand x={174} y={42} size={18} src={favicon("zed.dev")} />
+        <Brand x={174} y={138} size={18} src={favicon("jetbrains.com")} />
 
         <Panel x={212} y={20} w={92} h={140} r={10} />
         <rect x="222" y="32" width="72" height="22" rx="8" fill="var(--accent-soft)" stroke="var(--accent-line)" />
@@ -1153,7 +1186,6 @@ const GROUPS: Group[] = [
  */
 export function HomeFeatures() {
   const navigate = useNavigate();
-  const total = GROUPS.reduce((count, group) => count + group.items.length, 0);
 
   const open = (feature: Feature) => {
     if (feature.href) window.open(feature.href, "_blank", "noopener,noreferrer");
@@ -1163,10 +1195,11 @@ export function HomeFeatures() {
   return (
     <section className="home-features" aria-label="What Mythopus can do">
       <header className="home-features-top">
-        <span className="home-features-mark" aria-hidden="true" />
-        <h2 className="home-features-title">Do more with Mythopus</h2>
+        <span className="home-features-mark" aria-hidden="true">
+          <Logo size={13} />
+        </span>
+        <h2 className="home-features-title">Explore Mythopus</h2>
         <span className="home-features-rule" aria-hidden="true" />
-        <span className="home-features-count">{total} features</span>
       </header>
 
       {GROUPS.map((group) => (

@@ -19,19 +19,23 @@
 }
 
 .home-features-mark {
+  display: grid;
   flex: none;
-  width: 3px;
-  height: 15px;
-  border-radius: 2px;
-  background: var(--accent);
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--accent-line);
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .home-features-title {
   margin: 0;
   color: var(--fg);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
   white-space: nowrap;
 }
 
@@ -39,13 +43,6 @@
   flex: 1;
   height: 1px;
   background: var(--line);
-}
-
-.home-features-count {
-  flex: none;
-  color: var(--faint);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
 }
 
 .home-feature-group {
@@ -87,6 +84,10 @@
   text-align: left;
   text-decoration: none;
   cursor: pointer;
+  /* Off-screen cards are skipped entirely, which stops their scenes from animating and keeps the
+   * page at a steady frame rate no matter how long the gallery gets. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 300px;
   transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
 }
 
@@ -111,6 +112,7 @@
   overflow: hidden;
   border-bottom: 1px solid var(--line);
   background: var(--bg);
+  contain: paint;
 }
 
 .feature-art svg {

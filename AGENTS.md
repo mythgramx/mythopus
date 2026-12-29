@@ -2611,8 +2611,12 @@ lives in `connector_settings` and `connectors`.
   ACP agents, editor integration) and **Run it** (context management, failover, storage and backup, import and
   export, archive, daemon). Every card opens the screen that owns the feature — a `to` route (`/settings?tab=…`
   for a Settings surface) or an `href` for the README-only daemon — so adding a feature means one entry in the
-  right group (`FEATURES`-style array, unique SVG pattern id) and nothing else. The header is a designed row
-  (accent tick, "Do more with Mythopus", hairline, `<n> features`), and each group carries a 12px faint label.
+  right group (one array per group, unique SVG pattern id) and nothing else. The header is a designed row —
+  the app mark in a 26px accent-tinted tile, "Explore Mythopus", a hairline rule — and each group carries a
+  12px faint label. Cards for things the user *adds* show the real brand marks: chat platforms come from the
+  server-side channel logo cache (`/api/channels/logos/<kind>`), providers, apps, agents and editors from the
+  same favicon service `ProviderLogo`/`ConnectorLogo` use, and MCP/Brand marks are drawn inline (the official
+  MCP paths, the app's own `Logo`).
   The prompt column stays 720px; the gallery lives in `.home-stack`, which is `container-type: inline-size`, so
   each grid shows **three** cards per line from 1024px of *container* width, **two** below that (an open
   sidebar narrows the container, not the viewport) and **one** under a 640px viewport. The artwork is inline
@@ -2620,7 +2624,12 @@ lives in `connector_settings` and `connectors`.
   shapes, `--accent` for the moving part, `--ok` / `--danger` for a status dot), built from a few shared
   helpers (`Dots`, `Bars`, `Panel`, `Window`, `Person`) so every scene shares one drawing language. Animation
   is transforms, opacity and `stroke-dashoffset` only; hovering lifts a card, wakes its arrow and speeds its
-  scene up, and `prefers-reduced-motion` freezes every scene.
+  scene up, and `prefers-reduced-motion` freezes every scene. **Performance is load-bearing:** thirty live
+  scenes are a real cost, so `.feature-card` is `content-visibility: auto` with
+  `contain-intrinsic-size: auto 300px` and `.feature-art` is `contain: paint`. Off-screen cards are then
+  never styled, laid out or painted — their animations stop, and their brand images do not load until they
+  approach the viewport. Never remove those two declarations: the gallery is long, and without the
+  containment the whole page keeps animating every card at once (which reads as a laggy UI).
 
 ### Chat header menu (`ChatActionsMenu.tsx`)
 
