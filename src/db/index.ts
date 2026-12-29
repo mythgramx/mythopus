@@ -102,9 +102,22 @@ async function migrate(conn: SqliteDb): Promise<void> {
     await conn.exec("ALTER TABLE agent_teams ADD COLUMN builtin INTEGER NOT NULL DEFAULT 0");
   }
 
+  if (!teamColumns.some((column) => column.name === "pinned")) {
+    await conn.exec("ALTER TABLE agent_teams ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0");
+  }
+  if (!teamColumns.some((column) => column.name === "pinned_at")) {
+    await conn.exec("ALTER TABLE agent_teams ADD COLUMN pinned_at INTEGER");
+  }
+
   const ceoColumns = await conn.all<{ name: string }>("PRAGMA table_info(ceo_agents)");
   if (!ceoColumns.some((column) => column.name === "builtin")) {
     await conn.exec("ALTER TABLE ceo_agents ADD COLUMN builtin INTEGER NOT NULL DEFAULT 0");
+  }
+  if (!ceoColumns.some((column) => column.name === "pinned")) {
+    await conn.exec("ALTER TABLE ceo_agents ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0");
+  }
+  if (!ceoColumns.some((column) => column.name === "pinned_at")) {
+    await conn.exec("ALTER TABLE ceo_agents ADD COLUMN pinned_at INTEGER");
   }
 
   const scheduleColumns = await conn.all<{ name: string }>("PRAGMA table_info(schedules)");

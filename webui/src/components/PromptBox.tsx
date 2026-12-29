@@ -7,7 +7,15 @@ import {
   voiceTranscript,
   type VoiceRecognition,
 } from "../lib/speechRecognition.ts";
-import type { Attachment, Combo, Mode, PromptContextItem, PromptContextSelection, TaskMode } from "../lib/types.ts";
+import type {
+  Attachment,
+  Combo,
+  Mode,
+  PinnedAgent,
+  PromptContextItem,
+  PromptContextSelection,
+  TaskMode,
+} from "../lib/types.ts";
 import {
   ArrowUp,
   AudioLines,
@@ -53,6 +61,11 @@ interface Props {
   modes?: Mode[];
   modeId?: string | null;
   onModeSelect?: (modeId: string | null) => void;
+  /** Pinned multi-agent teams and CEO agents, shown ahead of the modes in the same row. */
+  pins?: PinnedAgent[];
+  onPinOpen?: (pin: PinnedAgent) => void;
+  /** Which pin is currently opening a chat, so its shortcut can show progress. */
+  pinBusyKey?: string | null;
   /** Show the mode row under the box. Home does; a chat picks its mode when it is created. */
   modesRow?: boolean;
   onOpenSettings: () => void;
@@ -89,6 +102,9 @@ export function PromptBox({
   modes = [],
   modeId = null,
   onModeSelect,
+  pins = [],
+  onPinOpen,
+  pinBusyKey = null,
   modesRow = true,
   onOpenSettings,
   uploadSession,
@@ -565,16 +581,47 @@ export function PromptBox({
         </div>
       </div>
 
-      {modesRow && modes.length > 0 && onModeSelect && (
-        <div className="prompt-modes" role="group" aria-label="Modes">
-          {modes.map((mode) => {
+      {modesRow && (pins.length > 0 || (modes.length > 0 && onModeSelect)) && (
+        <div className="prompt-modes" role="group" aria-label={pins.length ? "Pinned agents and modes" : "Modes"}>
+          {pins.map((pin) => {
+            const key = `${pin.kind}:${pin.id}`;
+            const opening = pinBusyKey === key;
+            const blocked = !pin.enabled;
+            return (
+              <button
+                key={key}
+                type="button"
+                className={`mode-chip pin-chip${opening ? " busy" : ""}`}
+                onClick={() => onPinOpen?.(pin)}
+                disabled={opening || blocked}
+                title={
+                  blocked
+                    ? `${pin.name} is paused. Activate it on the Multi-agent page.`
+                    : `Open the ${pin.name} chat`
+                }
+              >
+                <span className="pin-chip-logo" aria-hidden="true">
+                  {pin.logo ? (
+                    <img src={pin.logo} alt="" width={22} height={22} loading="lazy" />
+                  ) : (
+                    <span className="pin-chip-initials">{pin.name.slice(0, 2).toUpperCase()}</span>
+                  )}
+                </span>
+                <span className="mode-chip-name">{pin.name}</span>
+              </button>
+            );
+          })}
+          {pins.length > 0 && modes.length > 0 && onModeSelect && (
+            <span className="prompt-modes-sep" aria-hidden="true" />
+          )}
+          {(onModeSelect ? modes : []).map((mode) => {
             const active = mode.id === modeId;
             return (
               <button
                 key={mode.id}
                 type="button"
                 className={`mode-chip${active ? " active" : ""}${mode.pinned ? " pinned" : ""}`}
-                onClick={() => onModeSelect(active ? null : mode.id)}
+                onClick={() => onModeSelect?.(active ? null : mode.id)}
                 title={mode.description || `Use ${mode.name}`}
                 aria-pressed={active}
               >

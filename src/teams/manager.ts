@@ -27,6 +27,8 @@ import {
   createCeoChat,
   createTeamAgentChat,
   createTeamChat,
+  latestCeoChatId,
+  latestTeamChatId,
   ensureTeamsStore,
   seedBuiltinTeams,
   findTeamAgentChat,
@@ -107,7 +109,17 @@ class TeamChatManager {
 
   // ---- chats -------------------------------------------------------------
 
-  async createChat(teamId: string): Promise<TeamChatView> {
+  /**
+   * Open a team chat. `reuse` returns the newest existing chat instead of creating another one, which
+   * is what a pinned Home shortcut needs: clicking it twice must not litter the sidebar.
+   */
+  async createChat(teamId: string, options: { reuse?: boolean } = {}): Promise<TeamChatView> {
+    if (options.reuse) {
+      const existingId = await latestTeamChatId(teamId);
+      const existing = existingId ? await this.getChat(existingId) : null;
+      if (existing) return existing;
+    }
+
     const team = await getTeam(teamId);
     if (!team) throw new Error("Multi-agent team not found.");
     if (!team.enabled) throw new Error("Activate this multi-agent team before starting a chat.");
@@ -155,7 +167,13 @@ class TeamChatManager {
    * Create a chat for a CEO agent: one conversation for the CEO plus the full roster of every team
    * it controls, so the user can open any leader or member and read the work as it happens.
    */
-  async createCeoChat(ceoId: string): Promise<TeamChatView> {
+  async createCeoChat(ceoId: string, options: { reuse?: boolean } = {}): Promise<TeamChatView> {
+    if (options.reuse) {
+      const existingId = await latestCeoChatId(ceoId);
+      const existing = existingId ? await this.getChat(existingId) : null;
+      if (existing) return existing;
+    }
+
     const ceo = await getCeo(ceoId);
     if (!ceo) throw new Error("CEO agent not found.");
     const teams = ceo.teams.filter((team) => team.leader);

@@ -19,6 +19,7 @@ import {
   type CeoChatRecord,
   type CeoInput,
   type CeoRecord,
+  type PinnedAgentView,
   type TeamAgentChatRecord,
   type TeamAgentInput,
   type TeamAgentRecord,
@@ -36,6 +37,8 @@ interface TeamRow {
   logo: string | null;
   enabled: number;
   builtin?: number;
+  pinned?: number;
+  pinned_at?: number | null;
   created_at: number;
   updated_at: number;
 }
@@ -68,6 +71,8 @@ interface CeoRow {
   system_prompt: string;
   logo: string | null;
   builtin?: number;
+  pinned?: number;
+  pinned_at?: number | null;
   created_at: number;
   updated_at: number;
 }
@@ -131,6 +136,8 @@ function teamFromRow(row: TeamRow): TeamRecord {
     logo: row.logo,
     enabled: row.enabled === 1,
     builtin: row.builtin === 1,
+    pinned: row.pinned === 1,
+    pinnedAt: row.pinned_at ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -216,6 +223,43 @@ export async function listTeams(): Promise<TeamView[]> {
     byTeam.set(agent.teamId, [...(byTeam.get(agent.teamId) ?? []), agent]);
   }
   return teams.map((row) => view(teamFromRow(row), byTeam.get(row.id) ?? []));
+}
+
+/**
+ * Pinned shortcuts for the prompt box: teams first, then CEO agents, each group in pin order with the
+ * name breaking ties. The groups keep the row stable — a CEO never sits between two teams — while a
+ * newly pinned team still lands after the teams already there.
+ */
+export async function listPinnedAgents(): Promise<PinnedAgentView[]> {
+  const [teams, ceos] = await Promise.all([listTeams(), listCeos()]);
+  const pinned: PinnedAgentView[] = [
+    ...teams
+      .filter((team) => team.pinned)
+      .map((team) => ({
+        kind: "team" as const,
+        id: team.id,
+        name: team.name,
+        logo: team.logo,
+        enabled: team.enabled,
+        pinnedAt: team.pinnedAt,
+      })),
+    ...ceos
+      .filter((ceo) => ceo.pinned)
+      .map((ceo) => ({
+        kind: "ceo" as const,
+        id: ceo.id,
+        name: ceo.name,
+        logo: ceo.logo,
+        enabled: true,
+        pinnedAt: ceo.pinnedAt,
+      })),
+  ];
+  return pinned.sort(
+    (a, b) =>
+      (a.kind === b.kind ? 0 : a.kind === "team" ? -1 : 1) ||
+      (a.pinnedAt ?? 0) - (b.pinnedAt ?? 0) ||
+      a.name.localeCompare(b.name),
+  );
 }
 
 export async function getTeam(id: string): Promise<TeamView | null> {
@@ -356,6 +400,25 @@ export async function setTeamEnabled(id: string, enabled: boolean): Promise<Team
   return updateTeam(id, { enabled });
 }
 
+/**
+ * Pin or unpin a team's Home shortcut. The timestamp decides the shortcut order, and `updated_at`
+ * marks the record as user-owned so a later catalogue bump never re-pins it.
+ */
+export async function setTeamPinned(id: string, pinned: boolean): Promise<TeamView> {
+  const team = await getTeam(id);
+  if (!team) throw new Error("Multi-agent team not found.");
+  const now = Date.now();
+  await db.exec("UPDATE agent_teams SET pinned = ?, pinned_at = ?, updated_at = ? WHERE id = ?", [
+    pinned ? 1 : 0,
+    pinned ? now : null,
+    now,
+    id,
+  ]);
+  const next = await getTeam(id);
+  if (!next) throw new Error("Multi-agent team not found.");
+  return next;
+}
+
 export async function deleteTeam(id: string): Promise<string[]> {
   const chats = await db.all<{ id: string }>("SELECT id FROM team_chats WHERE team_id = ?", [id]);
   const statements: { sql: string; params?: unknown[] }[] = [];
@@ -428,6 +491,15 @@ export async function createTeamChat(input: {
   );
   const row = (await db.get<ChatRow>("SELECT * FROM team_chats WHERE id = ?", [input.chatId]))!;
   return chatFromRow(row);
+}
+
+/** Newest chat of one team — what a pinned shortcut reopens instead of starting another chat. */
+export async function latestTeamChatId(teamId: string): Promise<string | null> {
+  const row = await db.get<{ id: string }>(
+    "SELECT id FROM team_chats WHERE team_id = ? ORDER BY created_at DESC LIMIT 1",
+    [teamId],
+  );
+  return row?.id ?? null;
 }
 
 export async function getTeamChat(chatId: string): Promise<TeamChatRecord | null> {
@@ -610,6 +682,8 @@ function ceoFromRow(row: CeoRow, teams: TeamView[]): CeoRecord {
     systemPrompt: row.system_prompt ?? "",
     logo: row.logo,
     builtin: row.builtin === 1,
+    pinned: row.pinned === 1,
+    pinnedAt: row.pinned_at ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     teams,
@@ -735,6 +809,22 @@ export async function updateCeo(id: string, patch: UpdateCeoPatch): Promise<CeoR
 }
 
 /** Delete a CEO agent, its team links and every chat it started. Returns the deleted chat ids. */
+/** Pin or unpin a CEO agent's Home shortcut, mirroring `setTeamPinned()`. */
+export async function setCeoPinned(id: string, pinned: boolean): Promise<CeoRecord> {
+  const ceo = await getCeo(id);
+  if (!ceo) throw new Error("CEO agent not found.");
+  const now = Date.now();
+  await db.exec("UPDATE ceo_agents SET pinned = ?, pinned_at = ?, updated_at = ? WHERE id = ?", [
+    pinned ? 1 : 0,
+    pinned ? now : null,
+    now,
+    id,
+  ]);
+  const next = await getCeo(id);
+  if (!next) throw new Error("CEO agent not found.");
+  return next;
+}
+
 export async function deleteCeo(id: string): Promise<string[]> {
   const chats = await db.all<{ id: string }>("SELECT id FROM ceo_chats WHERE ceo_id = ?", [id]);
   const statements: { sql: string; params?: unknown[] }[] = [];
@@ -768,6 +858,15 @@ export async function createCeoChat(input: { chatId: string; ceoId: string }): P
   ]);
   const row = (await db.get<CeoChatRow>("SELECT * FROM ceo_chats WHERE id = ?", [input.chatId]))!;
   return { id: row.id, ceoId: row.ceo_id, createdAt: row.created_at, updatedAt: row.updated_at };
+}
+
+/** Newest chat of one CEO agent — what a pinned shortcut reopens. */
+export async function latestCeoChatId(ceoId: string): Promise<string | null> {
+  const row = await db.get<{ id: string }>(
+    "SELECT id FROM ceo_chats WHERE ceo_id = ? ORDER BY created_at DESC LIMIT 1",
+    [ceoId],
+  );
+  return row?.id ?? null;
 }
 
 export async function getCeoChat(chatId: string): Promise<CeoChatRecord | null> {
@@ -844,14 +943,14 @@ export async function seedBuiltinTeams(force = false): Promise<SeedBuiltinTeamsR
     const created = await createTeam({
       name: team.name,
       description: team.description,
-      logo: avatarUrl(team.avatar.style, team.avatar.seed),
+      logo: avatarUrl(team.avatar.style, team.avatar.seed, team.avatar.background),
       enabled: true,
       agents: team.agents.map((agent) => ({
         role: agent.role,
         name: agent.name,
         description: agent.description,
         systemPrompt: agent.systemPrompt,
-        logo: avatarUrl(agent.avatar.style, agent.avatar.seed),
+        logo: avatarUrl(agent.avatar.style, agent.avatar.seed, agent.avatar.background),
       })),
     });
     await db.exec("UPDATE agent_teams SET builtin = 1 WHERE id = ?", [created.id]);
@@ -871,7 +970,7 @@ export async function seedBuiltinTeams(force = false): Promise<SeedBuiltinTeamsR
       name: ceo.name,
       description: ceo.description,
       systemPrompt: ceo.systemPrompt,
-      logo: avatarUrl(ceo.avatar.style, ceo.avatar.seed),
+      logo: avatarUrl(ceo.avatar.style, ceo.avatar.seed, ceo.avatar.background),
       teamIds,
     });
     await db.exec("UPDATE ceo_agents SET builtin = 1 WHERE id = ?", [created.id]);
@@ -880,6 +979,7 @@ export async function seedBuiltinTeams(force = false): Promise<SeedBuiltinTeamsR
   }
 
   const avatars = await alignBuiltinAvatars();
+  await alignBuiltinPins();
   await repo.setSetting(BUILTIN_TEAMS_VERSION_KEY, String(BUILTIN_TEAMS_CATALOG_VERSION));
   return { teams: createdTeams, ceos: createdCeos, removedTeams, removedCeos, avatars };
 }
@@ -901,6 +1001,33 @@ function isGeneratedAvatarFor(logo: string, seed: string): boolean {
  * upload, a brand URL, or a generated avatar with another seed — is a choice the user made and is never
  * touched. Each statement repeats the value it read, so a concurrent pick is not clobbered.
  */
+/**
+ * Pre-pin the built-in catalogue so Home opens with a shortcut per team and for the CEO.
+ *
+ * Only a record the user has never touched (`updated_at === created_at`) is pinned, so a built-in the
+ * user unpinned or edited stays exactly as they left it — the same rule the avatar alignment uses.
+ * Returns how many shortcuts this call created.
+ */
+export async function alignBuiltinPins(): Promise<number> {
+  const now = Date.now();
+  let pinned = 0;
+  const targets: Array<{ table: "agent_teams" | "ceo_agents"; name: string }> = [
+    ...BUILTIN_TEAMS.map((team) => ({ table: "agent_teams" as const, name: team.name })),
+    ...BUILTIN_CEOS.map((ceo) => ({ table: "ceo_agents" as const, name: ceo.name })),
+  ];
+  for (const target of targets) {
+    const row = await db.get<{ id: string }>(
+      `SELECT id FROM ${target.table}
+        WHERE name = ? AND builtin = 1 AND pinned = 0 AND updated_at = created_at`,
+      [target.name],
+    );
+    if (!row) continue;
+    await db.exec(`UPDATE ${target.table} SET pinned = 1, pinned_at = ? WHERE id = ?`, [now, row.id]);
+    pinned += 1;
+  }
+  return pinned;
+}
+
 export async function alignBuiltinAvatars(): Promise<number> {
   const statements: { sql: string; params?: unknown[] }[] = [];
   const fill = (table: string, id: string, current: string | null, logo: string, seed: string) => {

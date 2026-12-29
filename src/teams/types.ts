@@ -19,6 +19,9 @@ export interface TeamRecord {
   enabled: boolean;
   /** Seeded from `src/teams/builtins.ts`; drives the badge, restore and the catalogue migration. */
   builtin: boolean;
+  /** Pinned teams are shortcuts under the Home prompt box, in `pinnedAt` order. */
+  pinned: boolean;
+  pinnedAt: number | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -156,10 +159,24 @@ export interface CeoRecord {
   logo: string | null;
   /** Seeded from `src/teams/builtins.ts`; drives the badge, restore and the catalogue migration. */
   builtin: boolean;
+  /** Pinned agents are shortcuts under the Home prompt box, in `pinnedAt` order. */
+  pinned: boolean;
+  pinnedAt: number | null;
   createdAt: number;
   updatedAt: number;
   /** Teams this CEO controls, in selection order. */
   teams: TeamView[];
+}
+
+/** One pinned shortcut under the prompt box: a team or a CEO agent. */
+export interface PinnedAgentView {
+  kind: "team" | "ceo";
+  id: string;
+  name: string;
+  logo: string | null;
+  /** A paused team keeps its shortcut but cannot start a new chat. */
+  enabled: boolean;
+  pinnedAt: number | null;
 }
 
 export interface CeoInput {

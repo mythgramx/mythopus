@@ -960,3 +960,57 @@
     max-height: 220px;
   }
 }
+
+/* Pinned team and CEO shortcuts. The chip shares the mode chip layout, so the row reads as one
+   control strip: avatar first, then the name, exactly like a mode. */
+
+.pin-chip .pin-chip-logo {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--surface-3);
+}
+
+.pin-chip .pin-chip-logo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pin-chip .pin-chip-initials {
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.pin-chip .mode-chip-name {
+  max-width: 86px;
+}
+
+.pin-chip.busy {
+  cursor: progress;
+  opacity: 0.55;
+}
+
+.pin-chip:disabled:not(.busy) {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+/* Pin toggle on a team or CEO card footer: outlined when free, filled and in full ink when pinned. */
+.team-card-actions .icon-btn.pin-btn,
+.ceo-card-actions .icon-btn.pin-btn {
+  flex: none;
+  width: 34px;
+  height: 34px;
+}
+
+.icon-btn.pin-btn.pinned {
+  color: var(--fg);
+}

@@ -18,6 +18,7 @@ import type {
   ContextRunSummary,
   InstructionRecord,
   InstructionsResponse,
+  PinnedAgentsResponse,
   PromptContextResponse,
   TeamAvatarStylesResponse,
   PromptContextFileResponse,
@@ -228,8 +229,18 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ dataUrl }),
     }),
-  createTeamChat: (teamId: string) =>
-    request<TeamChatView>(`/teams/${teamId}/chats`, { method: "POST" }),
+  /** `reuse` reopens the newest chat of that team instead of starting another one. */
+  createTeamChat: (teamId: string, options: { reuse?: boolean } = {}) =>
+    request<TeamChatView>(`/teams/${teamId}/chats`, {
+      method: "POST",
+      body: JSON.stringify({ reuse: options.reuse === true }),
+    }),
+  pinnedAgents: () => request<PinnedAgentsResponse>("/teams/pinned"),
+  setTeamPinned: (id: string, pinned: boolean) =>
+    request<{ team: Team }>(`/teams/${id}/pin`, {
+      method: "PATCH",
+      body: JSON.stringify({ pinned }),
+    }),
   teamChat: (chatId: string) => request<TeamChatView>(`/teams/chats/${chatId}`),
   ceos: () => request<CeosResponse>("/ceos"),
   restoreBuiltinTeams: () =>
@@ -253,8 +264,16 @@ export const api = {
   updateCeo: (id: string, body: Omit<CeoDraft, "id">) =>
     request<{ ceo: Ceo }>(`/ceos/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
   deleteCeo: (id: string) => request<{ ok: boolean }>(`/ceos/${id}`, { method: "DELETE" }),
-  createCeoChat: (ceoId: string) =>
-    request<TeamChatView>(`/ceos/${ceoId}/chats`, { method: "POST" }),
+  createCeoChat: (ceoId: string, options: { reuse?: boolean } = {}) =>
+    request<TeamChatView>(`/ceos/${ceoId}/chats`, {
+      method: "POST",
+      body: JSON.stringify({ reuse: options.reuse === true }),
+    }),
+  setCeoPinned: (id: string, pinned: boolean) =>
+    request<{ ceo: Ceo }>(`/ceos/${id}/pin`, {
+      method: "PATCH",
+      body: JSON.stringify({ pinned }),
+    }),
   updateTeamChatSettings: (
     chatId: string,
     body: { workspace?: string; providerId?: string; modelId?: string; contextWindow?: number | null },

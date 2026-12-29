@@ -177,3 +177,32 @@ test("CEO team ids are de-duplicated and trimmed", () => {
   assert.deepEqual(normalizeCeoTeamIds([" team_a ", "team_a", "team_b"]), ["team_a", "team_b"]);
   assert.throws(() => normalizeCeoTeamIds("team_a"), /at least one/i);
 });
+
+test("a pinned shortcut reopens the newest team chat instead of creating another", async () => {
+  const team = await seedTeam("Shortcuts", "Rae", ["Ivo"]);
+  const first = await teamChatManager.createChat(team.id, { reuse: true });
+  const again = await teamChatManager.createChat(team.id, { reuse: true });
+  assert.equal(again.session.id, first.session.id, "reuse must not start a second chat");
+
+  const fresh = await teamChatManager.createChat(team.id);
+  assert.notEqual(fresh.session.id, first.session.id, "a plain open still starts a new chat");
+
+  const newest = await teamChatManager.createChat(team.id, { reuse: true });
+  assert.equal(newest.session.id, fresh.session.id, "the newest chat wins");
+});
+
+test("a pinned CEO shortcut reopens its newest chat too", async () => {
+  const team = await seedTeam("Directors", "Nia", ["Otto"]);
+  const ceo = await createCeo({
+    name: "Chair",
+    description: "Coordinates the directors.",
+    systemPrompt: "You coordinate directors and combine their reports.",
+    teamIds: [team.id],
+  });
+
+  const first = await teamChatManager.createCeoChat(ceo.id, { reuse: true });
+  const again = await teamChatManager.createCeoChat(ceo.id, { reuse: true });
+  assert.equal(again.session.id, first.session.id);
+  const view = await teamChatManager.getChat(first.session.id as string);
+  assert.equal(view?.ceo?.id, ceo.id);
+});

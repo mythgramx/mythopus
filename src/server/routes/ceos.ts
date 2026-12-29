@@ -9,6 +9,7 @@ import {
   listCeos,
   missingBuiltinCeos,
   seedBuiltinTeams,
+  setCeoPinned,
   updateCeo,
 } from "../../teams/store.ts";
 
@@ -54,8 +55,20 @@ ceosRouter.post("/", async (req, res) => {
 
 ceosRouter.post("/:id/chats", async (req, res) => {
   try {
-    const view = await teamChatManager.createCeoChat(req.params.id);
-    res.status(201).json(view);
+    const reuse = req.body?.reuse === true;
+    const view = await teamChatManager.createCeoChat(req.params.id, { reuse });
+    res.status(reuse ? 200 : 201).json(view);
+  } catch (err) {
+    badRequest(res, err);
+  }
+});
+
+ceosRouter.patch("/:id/pin", async (req, res) => {
+  try {
+    const { pinned } = req.body ?? {};
+    if (typeof pinned !== "boolean") throw new Error("Send { pinned: true } or { pinned: false }.");
+    const ceo = await setCeoPinned(req.params.id, pinned);
+    res.json({ ceo });
   } catch (err) {
     badRequest(res, err);
   }

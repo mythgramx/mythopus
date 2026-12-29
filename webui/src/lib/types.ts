@@ -1281,6 +1281,9 @@ export interface Team {
   logo: string | null;
   enabled: boolean;
   builtin: boolean;
+  /** A pinned team is a shortcut under the Home prompt box. */
+  pinned: boolean;
+  pinnedAt: number | null;
   createdAt: number;
   updatedAt: number;
   agents: TeamAgent[];
@@ -1362,9 +1365,28 @@ export interface Ceo {
   systemPrompt: string;
   logo: string | null;
   builtin: boolean;
+  /** A pinned CEO agent is a shortcut under the Home prompt box. */
+  pinned: boolean;
+  pinnedAt: number | null;
   createdAt: number;
   updatedAt: number;
   teams: Team[];
+}
+
+/** One pinned shortcut under the Home prompt box: a multi-agent team or a CEO agent. */
+export interface PinnedAgent {
+  kind: "team" | "ceo";
+  id: string;
+  name: string;
+  logo: string | null;
+  /** A paused team keeps its shortcut but cannot start a chat. */
+  enabled: boolean;
+  pinnedAt: number | null;
+}
+
+export interface PinnedAgentsResponse {
+  pinned: PinnedAgent[];
+  count: number;
 }
 
 export interface CeosResponse {

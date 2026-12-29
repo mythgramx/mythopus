@@ -18,10 +18,13 @@ const {
   deleteCeo,
   deleteTeam,
   listCeos,
+  listPinnedAgents,
   listTeams,
   missingBuiltinCeos,
   missingBuiltinTeams,
   seedBuiltinTeams,
+  setCeoPinned,
+  setTeamPinned,
 } = await import("./store.ts");
 const { ensureAttachedFilesStore } = await import("../attachments/index.ts");
 const { avatarUrl, isTeamAvatarStyle, normalizeAvatarBackground, parseAvatarFile } = await import("./avatars.ts");
@@ -289,4 +292,69 @@ test("a catalogue version bump prunes built-ins that left it and keeps the rest"
     "SELECT value FROM settings WHERE key = 'builtin_teams_version'",
   );
   assert.equal(Number(stored?.value), BUILTIN_TEAMS_CATALOG_VERSION);
+});
+
+test("the built-in teams and the CEO start pinned as Home shortcuts", async () => {
+  const pinned = await listPinnedAgents();
+  assert.deepEqual(
+    pinned.map((entry) => `${entry.kind}:${entry.name}`),
+    ["team:coding-team", "team:research-team", "ceo:product-build"],
+    "teams come first, then the CEO, each in catalogue order",
+  );
+  for (const entry of pinned) {
+    assert.ok(entry.logo, `${entry.name} needs a logo to render a shortcut`);
+    assert.equal(entry.enabled, true);
+    assert.ok(entry.pinnedAt && entry.pinnedAt > 0);
+  }
+});
+
+test("a user team is never pinned by seeding, and pinning it joins the team group", async () => {
+  const team = await createTeam({
+    name: "Evening Shift",
+    description: "User team.",
+    enabled: true,
+    agents: [
+      { role: "leader", name: "Evening Lead", description: "Leads.", systemPrompt: "Lead the evening shift." },
+    ],
+  });
+  let pinned = await listPinnedAgents();
+  assert.ok(!pinned.some((entry) => entry.id === team.id), "seeding must not pin a user team");
+
+  const updated = await setTeamPinned(team.id, true);
+  assert.equal(updated.pinned, true);
+  pinned = await listPinnedAgents();
+  assert.deepEqual(
+    pinned.map((entry) => `${entry.kind}:${entry.name}`),
+    ["team:coding-team", "team:research-team", "team:Evening Shift", "ceo:product-build"],
+    "the new pin joins the team group, ahead of the CEO",
+  );
+
+  await setTeamPinned(team.id, false);
+  pinned = await listPinnedAgents();
+  assert.ok(!pinned.some((entry) => entry.id === team.id));
+  await deleteTeam(team.id);
+});
+
+test("unpinning a built-in survives a catalogue version bump", async () => {
+  const team = (await listTeams()).find((entry) => entry.name === "research-team")!;
+  const [ceo] = await listCeos();
+  await setTeamPinned(team.id, false);
+  await setCeoPinned(ceo.id, false);
+  assert.deepEqual(
+    (await listPinnedAgents()).map((entry) => entry.name),
+    ["coding-team"],
+    "only the untouched built-in stays pinned",
+  );
+
+  await db.exec("INSERT OR REPLACE INTO settings(key, value) VALUES ('builtin_teams_version', '0')");
+  await seedBuiltinTeams();
+  assert.deepEqual(
+    (await listPinnedAgents()).map((entry) => entry.name),
+    ["coding-team"],
+    "a bumped catalogue must not re-pin what the user unpinned",
+  );
+
+  // Restore the catalogue default for the remaining tests in this file.
+  await setTeamPinned(team.id, true);
+  await setCeoPinned(ceo.id, true);
 });

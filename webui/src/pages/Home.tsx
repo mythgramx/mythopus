@@ -11,6 +11,7 @@ import type {
   Combo,
   CustomAgent,
   Mode,
+  PinnedAgent,
   PromptContextSelection,
   SettingsResponse,
   TaskMode,
@@ -39,6 +40,8 @@ export function Home({ settings, sidebarOpen, onOpenSettings, refreshSessions, r
   const [combos, setCombos] = useState<Combo[]>([]);
   const [comboChoice, setComboChoice] = useState<string | null>(null);
   const [modes, setModes] = useState<Mode[]>([]);
+  const [pins, setPins] = useState<PinnedAgent[]>([]);
+  const [pinBusy, setPinBusy] = useState<string | null>(null);
   const [modeId, setModeId] = useState<string | null>(null);
   const [taskMode, setTaskMode] = useState<TaskMode>("default");
   const [agent, setAgent] = useState("");
@@ -61,6 +64,10 @@ export function Home({ settings, sidebarOpen, onOpenSettings, refreshSessions, r
       .modes()
       .then((res) => setModes(res.modes))
       .catch(() => {});
+    api
+      .pinnedAgents()
+      .then((res) => setPins(res.pinned))
+      .catch(() => {});
   }, []);
 
   const currentWorkspace = workspace || settings?.settings.default_workspace || "";
@@ -71,6 +78,25 @@ export function Home({ settings, sidebarOpen, onOpenSettings, refreshSessions, r
   const modelId = settings?.settings.default_model ?? null;
   const provider = settings?.providers.find((p) => p.id === providerId) ?? null;
   const providerName = provider?.name ?? null;
+
+  /** A pinned shortcut reopens that team's or CEO's newest chat instead of starting another one. */
+  const openPinned = async (pin: PinnedAgent) => {
+    const key = `${pin.kind}:${pin.id}`;
+    setPinBusy(key);
+    setError(null);
+    try {
+      const view =
+        pin.kind === "ceo"
+          ? await api.createCeoChat(pin.id, { reuse: true })
+          : await api.createTeamChat(pin.id, { reuse: true });
+      refreshSessions();
+      navigate(`/chat/session=${view.session.id}`);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setPinBusy(null);
+    }
+  };
 
   const submit = async (value: string, attachments: Attachment[], context: PromptContextSelection[] = []) => {
     if (!value && attachments.length === 0 && context.length === 0) return;
@@ -196,6 +222,9 @@ export function Home({ settings, sidebarOpen, onOpenSettings, refreshSessions, r
           modes={visibleModes}
           modeId={modeId}
           onModeSelect={selectMode}
+          pins={pins}
+          onPinOpen={(pin) => void openPinned(pin)}
+          pinBusyKey={pinBusy}
           onOpenSettings={onOpenSettings}
           uploadSession="unsorted"
           autoFocus

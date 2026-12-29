@@ -63,6 +63,15 @@
   background: var(--line-strong);
 }
 
+/* Pinned multi-agent shortcuts sit ahead of the modes in the same row; this is the hairline between. */
+.prompt-modes-sep {
+  flex: none;
+  align-self: center;
+  width: 1px;
+  height: 26px;
+  background: var(--line);
+}
+
 .mode-chip {
   position: relative;
   flex: none;

@@ -17,12 +17,14 @@ import {
   deleteTeam,
   findTeamAgentChat,
   getTeam,
+  listPinnedAgents,
   listTeams,
   missingBuiltinTeams,
   resolveTeamAsset,
   saveTeamAsset,
   seedBuiltinTeams,
   setTeamEnabled,
+  setTeamPinned,
   teamsDir,
   updateTeam,
 } from "../../teams/store.ts";
@@ -222,8 +224,30 @@ teamsRouter.post("/", async (req, res) => {
 
 teamsRouter.post("/:id/chats", async (req, res, next) => {
   try {
-    const view = await teamChatManager.createChat(req.params.id);
-    res.status(201).json(view);
+    const reuse = req.body?.reuse === true;
+    const view = await teamChatManager.createChat(req.params.id, { reuse });
+    res.status(reuse ? 200 : 201).json(view);
+  } catch (err) {
+    badRequest(res, err);
+  }
+});
+
+/** Shortcuts shown under the Home prompt box: pinned teams, then pinned CEO agents. */
+teamsRouter.get("/pinned", async (_req, res, next) => {
+  try {
+    const pinned = await listPinnedAgents();
+    res.json({ pinned, count: pinned.length });
+  } catch (err) {
+    next(err);
+  }
+});
+
+teamsRouter.patch("/:id/pin", async (req, res) => {
+  try {
+    const { pinned } = req.body ?? {};
+    if (typeof pinned !== "boolean") throw new Error("Send { pinned: true } or { pinned: false }.");
+    const team = await setTeamPinned(req.params.id, pinned);
+    res.json({ team });
   } catch (err) {
     badRequest(res, err);
   }

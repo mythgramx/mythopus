@@ -9,6 +9,7 @@ import {
   MessageSquare,
   MoreHorizontal,
   Pencil,
+  Pin,
   Plus,
   Power,
   PowerOff,
@@ -96,6 +97,7 @@ export function MultiAgentPage() {
   const [data, setData] = useState<TeamsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [pinBusy, setPinBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [menuId, setMenuId] = useState<string | null>(null);
@@ -256,6 +258,30 @@ export function MultiAgentPage() {
       setError((err as Error).message);
     } finally {
       setBusyId(null);
+    }
+  };
+
+  /** Pin or unpin a Home shortcut. Teams and CEO agents share one row under the prompt box. */
+  const togglePin = async (kind: "team" | "ceo", id: string, name: string, pinned: boolean) => {
+    setMenuId(null);
+    setCeoMenuId(null);
+    setPinBusy(`${kind}:${id}`);
+    setError(null);
+    try {
+      if (kind === "team") {
+        const res = await api.setTeamPinned(id, pinned);
+        setData((prev) =>
+          prev ? { ...prev, teams: prev.teams.map((entry) => (entry.id === res.team.id ? res.team : entry)) } : prev,
+        );
+      } else {
+        const res = await api.setCeoPinned(id, pinned);
+        setCeos((prev) => prev.map((entry) => (entry.id === res.ceo.id ? res.ceo : entry)));
+      }
+      flash(pinned ? `“${name}” is pinned to Home.` : `“${name}” is no longer pinned.`);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setPinBusy(null);
     }
   };
 
@@ -538,6 +564,14 @@ export function MultiAgentPage() {
                             <button
                               type="button"
                               role="menuitem"
+                              onClick={() => void togglePin("ceo", ceo.id, ceo.name, !ceo.pinned)}
+                              disabled={pinBusy === `ceo:${ceo.id}`}
+                            >
+                              <Pin size={14} /> {ceo.pinned ? "Unpin from Home" : "Pin to Home"}
+                            </button>
+                            <button
+                              type="button"
+                              role="menuitem"
                               className="danger"
                               onClick={() => {
                                 setCeoMenuId(null);
@@ -588,6 +622,17 @@ export function MultiAgentPage() {
                         }}
                       >
                         <Pencil size={14} /> Edit
+                      </button>
+                      <button
+                        type="button"
+                        className={`icon-btn pin-btn${ceo.pinned ? " pinned" : ""}`}
+                        aria-pressed={ceo.pinned}
+                        aria-label={ceo.pinned ? `Unpin ${ceo.name} from Home` : `Pin ${ceo.name} to Home`}
+                        title={ceo.pinned ? "Unpin from Home" : "Pin to Home"}
+                        disabled={pinBusy === `ceo:${ceo.id}`}
+                        onClick={() => void togglePin("ceo", ceo.id, ceo.name, !ceo.pinned)}
+                      >
+                        <Pin size={15} fill={ceo.pinned ? "currentColor" : "none"} />
                       </button>
                     </div>
                   </article>
@@ -708,6 +753,14 @@ export function MultiAgentPage() {
                           <button
                             type="button"
                             role="menuitem"
+                            onClick={() => void togglePin("team", team.id, team.name, !team.pinned)}
+                            disabled={pinBusy === `team:${team.id}`}
+                          >
+                            <Pin size={14} /> {team.pinned ? "Unpin from Home" : "Pin to Home"}
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
                             className="danger"
                             onClick={() => {
                               setMenuId(null);
@@ -765,6 +818,17 @@ export function MultiAgentPage() {
                       }}
                     >
                       <Pencil size={14} /> Edit
+                    </button>
+                    <button
+                      type="button"
+                      className={`icon-btn pin-btn${team.pinned ? " pinned" : ""}`}
+                      aria-pressed={team.pinned}
+                      aria-label={team.pinned ? `Unpin ${team.name} from Home` : `Pin ${team.name} to Home`}
+                      title={team.pinned ? "Unpin from Home" : "Pin to Home"}
+                      disabled={pinBusy === `team:${team.id}`}
+                      onClick={() => void togglePin("team", team.id, team.name, !team.pinned)}
+                    >
+                      <Pin size={15} fill={team.pinned ? "currentColor" : "none"} />
                     </button>
                   </div>
                 </article>

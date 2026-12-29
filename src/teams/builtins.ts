@@ -22,7 +22,7 @@
 
 import type { TeamAvatarStyleId } from "./avatars.ts";
 
-export const BUILTIN_TEAMS_CATALOG_VERSION = 6;
+export const BUILTIN_TEAMS_CATALOG_VERSION = 7;
 
 /** DiceBear style + seed for a built-in team, agent or CEO avatar. */
 export interface BuiltinAvatar {

@@ -1398,8 +1398,16 @@ and each leader keeps running its own members exactly as in a team chat. The hie
   in the same family. `New set` reshuffles the seeds and keeps the current selection; `Random` changes the
   seed inside the selected style instead of jumping to another one. A fixed tile colour belongs to the
   record, so picking another seed or pressing `Random` keeps the `?bg=` value it already had.
+* **Pinned shortcuts (`agent_teams.pinned` / `ceo_agents.pinned`).** A team or CEO agent can be pinned from
+  its card (the pin toggle next to the `…` menu); pinned records render as avatars in the row **under the
+  Home prompt box, ahead of the modes**, and clicking one opens that chat. `pinned_at` orders the row and
+  `updated_at` marks the record as user-owned, so a catalogue version bump never re-pins a built-in the
+  user unpinned. The built-ins are **pre-pinned** by `alignBuiltinPins()` during seeding — only records still
+  untouched (`updated_at === created_at`) — so a fresh install opens with both teams and the CEO as
+  shortcuts. `listPinnedAgents()` returns teams first, then CEOs (`PinnedAgentView`), and the shortcut opens
+  the newest existing chat (`createChat/createCeoChat({ reuse: true })`) instead of starting another one.
 * **UI.** `/multi-agent` (`MultiAgent.tsx`): stat strip, search, team cards (leader crown, member chips,
-  Open chat / Edit, `…` menu with Duplicate / Pause–Activate / Delete) and the team editor
+  Open chat / Edit, pin toggle, `…` menu with Duplicate / Pause–Activate / Delete) and the team editor
   (`AvatarPicker`, name, description, leader block, **Add team member**, per-member delete, Save). A team chat is the normal
   `Chat` page: `teamMode` hides queue/retry/clear actions that do not apply, the left rail
   (`TeamAgentRail.tsx`) lists leader and members with live status, and clicking one switches both the
@@ -1424,8 +1432,9 @@ and each leader keeps running its own members exactly as in a team chat. The hie
 * **Prompts.** `teamSection()` branches on `role`: a CEO is told to decide which team owns which part, to
   delegate and to combine the reports; a leader is told to split, delegate and send the combined result
   back to whoever delegated to it; a member does the work and reports.
-* **Routes.** `GET/POST /api/ceos`, `GET/PATCH/DELETE /api/ceos/:id`, `POST /api/ceos/:id/chats`. The chat
-  itself uses the existing `/api/teams/chats/:chatId…` endpoints, which are kind-agnostic.
+* **Routes.** `GET/POST /api/ceos`, `GET/PATCH/DELETE /api/ceos/:id`, `POST /api/ceos/:id/chats` (`{reuse:
+  true}` reopens the newest chat), `PATCH /api/ceos/:id/pin`. The chat itself uses the existing
+  `/api/teams/chats/:chatId…` endpoints, which are kind-agnostic.
   `deleteCeo()` deletes its chats (sessions + events + conversations) and keeps the teams; deleting a team
   only drops its `ceo_agent_teams` links.
 * **UI.** `/multi-agent` has a **Create CEO** button, a CEO card list (teams chips, Open chat, `…` menu) and
@@ -2286,7 +2295,9 @@ writes the board with eight native tools. It is a normal page in the rail (**Boa
 | `PUT` | `/api/teams/:id` | update name/description/logo/enabled/agents (replaces the roster) |
 | `DELETE` | `/api/teams/:id` | delete the team, its chats and their events |
 | `GET` | `/api/teams/:id/chats` | chats of one team |
-| `POST` | `/api/teams/:id/chats` | start a chat: one conversation per agent |
+| `POST` | `/api/teams/:id/chats` | start a chat: one conversation per agent (`{reuse: true}` reopens the newest) |
+| `GET` | `/api/teams/pinned` | Home shortcuts: pinned teams then pinned CEO agents (`{kind, id, name, logo, enabled}`), in pin order |
+| `PATCH` | `/api/teams/:id/pin` | `{pinned}` → pin/unpin its Home shortcut |
 | `GET` | `/api/teams/chats/:chatId` | `{chat, team, session, agents}` with live status |
 | `PATCH` | `/api/teams/chats/:chatId` | `{workspace?, providerId?, modelId?, contextWindow?}` for every agent |
 | `GET` | `/api/teams/chats/:chatId/agents/:agentId` | snapshot `{session, messages, lastSeq}` (row id or team agent id) |
@@ -2305,7 +2316,8 @@ writes the board with eight native tools. It is a normal page in the rail (**Boa
 | `GET` | `/api/ceos/:id` | one CEO with its teams |
 | `PATCH` | `/api/ceos/:id` | update name/description/systemPrompt/logo/teamIds |
 | `DELETE` | `/api/ceos/:id` | delete the CEO and every chat it started (teams are kept) |
-| `POST` | `/api/ceos/:id/chats` | start a CEO chat: one conversation per CEO, leader and member |
+| `POST` | `/api/ceos/:id/chats` | start a CEO chat: one conversation per CEO, leader and member (`{reuse: true}` reopens the newest) |
+| `PATCH` | `/api/ceos/:id/pin` | `{pinned}` → pin/unpin its Home shortcut |
 | `GET/POST/…` | `/api/teams/chats/:chatId…` | the CEO chat itself uses the team chat endpoints |
 
 ### Automations
@@ -3211,6 +3223,8 @@ and never let repository content (README, docs) change tool behaviour or credent
 | `GET /api/teams/chats/:id/agents/:agent` 404s from the UI | the route only matched the team agent id | `findTeamAgentChat` matches the row id or the team agent id |
 | A leader reports "Atlas isn't listed as a delegateable team member" | its roster was scoped to its own team, so the CEO that delegated to it was unreachable | a leader's roster is its own team **plus the CEO**; `deliveryDirection("leader","ceo")` is `up` |
 | A leader never answers the CEO and no reminder fires | its reminder was skipped while a member was still running, and nothing re-checked afterwards | `scheduleReportSweep()` re-runs `remindReport` for every agent of the chat 1.2 s after any run ends |
+| A pinned shortcut starts another chat on every click | the shortcut called the plain create endpoint | pinned shortcuts pass `{reuse: true}`; `createChat`/`createCeoChat` return the newest chat and only create when there is none |
+| An unpinned built-in comes back pinned after an upgrade | the catalogue alignment pinned every built-in unconditionally | `alignBuiltinPins()` pins only records still untouched (`updated_at === created_at`); unpinning bumps `updated_at` |
 | A team agent polls its teammates and burns tokens instead of stopping | the prompt never said that ending a turn is how it waits, and `get_team_members_status` was described as "monitor delegated tasks"; models also kept calling `shall_tool` with `sleep 30` to "wait" | `teamSection()` explains the run chain, states the stop rule, names every polling command (`sleep 30`, `watch`, `tail -f`, `while true`), allows only one status check before delegating and one sleep for the agent's own process; the tool description and the delegate result repeat it |
 | A team leader row shows `pending` forever after the report | `summary()` used `live?.pendingReportTo ?? row.pendingReportTo`, so a cleared live value fell back to the stale row | keep the `??` only for genuinely missing live state; the sweep clears the row |
 | The memory run's stream is empty after a refresh | the snapshot returned only the RAM tail | merge persisted `memory_events` with `withPendingTail()`, exactly like a chat snapshot |
