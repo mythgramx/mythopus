@@ -33,6 +33,7 @@ modesRouter.post("/", async (req, res, next) => {
       providerId,
       modelId,
       taskMode,
+      permissionModeId,
       pinned,
     } = req.body ?? {};
     const mode = await createMode({
@@ -47,6 +48,7 @@ modesRouter.post("/", async (req, res, next) => {
       providerId,
       modelId,
       taskMode,
+      permissionModeId,
       pinned,
     });
     res.status(201).json({ mode, modes: await listModes() });
@@ -69,6 +71,7 @@ modesRouter.patch("/:id", async (req, res, next) => {
       providerId,
       modelId,
       taskMode,
+      permissionModeId,
       pinned,
     } = req.body ?? {};
     const mode = await updateMode(req.params.id, {
@@ -83,6 +86,7 @@ modesRouter.patch("/:id", async (req, res, next) => {
       providerId,
       modelId,
       taskMode,
+      permissionModeId,
       pinned,
     });
     res.json({ mode, modes: await listModes() });

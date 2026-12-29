@@ -1883,8 +1883,8 @@ edit or delete any mode, and pin one.
     (`list_sub_agents`, `create_sub_agent`, `call_sub_agents`) back in whenever the mode is swarm.
 * **Storage.** `.mythopus/modes/modes.json` is a versioned registry (`{version, updatedAt, modes,
   builtinSeededAt, builtinCatalogVersion}`) with `{id, name, description, instructions, agent, icon,
-  iconColor, temperature, reasoningEffort, providerId, modelId, taskMode, pinned, builtin?, createdAt,
-  updatedAt}`.
+  iconColor, temperature, reasoningEffort, providerId, modelId, taskMode, permissionModeId, pinned,
+  builtin?, createdAt, updatedAt}`.
   `src/modes/store.ts` validates names/instructions/icons, requires an existing custom agent, rejects
   duplicate names case-insensitively, and keeps at most one pinned mode. `listModes()` sorts pinned first,
   then by creation.
@@ -1933,6 +1933,8 @@ edit or delete any mode, and pin one.
   makes the mode usable again with no migration. `resolveOptions()` keeps the existing behaviour for a
   chat that was already running the mode (self-heals a deleted mode, keeps the instructions, drops the
   missing agent); `modelAvailable` stays a non-fatal warning because a missing pinned model is skipped.
+  `permissionModeAvailable` is also a non-fatal warning: a mode whose pinned permission mode was deleted
+  stays usable and falls back to the built-in `ask` on activation.
 * **Per-mode model settings.** A mode can pin the sampling `temperature` (0–2, rounded to two decimals),
   the `reasoningEffort` (any single provider token ≤64 chars) and a `providerId` + `modelId` pair used by a
   chat running that mode. `null` means "follow Settings → Preferences" (and, for the pair, the chat's own
@@ -1945,11 +1947,23 @@ edit or delete any mode, and pin one.
   or neither, the provider must exist and be connected (a built-in that `requiresKey` needs its API key),
   the model must be listed for it and carry `contextWindow`/`maxOutput`/`vision`, otherwise the mode is
   rejected with an actionable message. `ModeView.modelAvailable` is false once the model disappears.
+* **Per-mode permission mode.** A mode can pin a **permission mode** (`permissionModeId`, a row from
+  `src/permissions/`), so activating it also decides which tool calls need a human "yes". `null` keeps
+  the chat's own permission mode. The id is validated on write (`validatePermissionModeId()` in
+  `src/modes/store.ts`: it must exist, built-in or custom, otherwise the mode is rejected) and stored
+  as-is, because the permission mode may be deleted afterwards: `toViews()` then reports
+  `permissionModeAvailable: false` and Settings → Modes shows a `permission mode missing` badge, while
+  the mode itself stays usable. Activation never reaches for a quieter mode in that case —
+  `resolvePermissionMode()` falls back to the built-in `ask`, so a deleted guard cannot silently become
+  "full". This is a mode preference, not a material: unlike a missing agent it never hides the mode.
 * **Activation applies the preset.** `sessionManager.create()` / `update()` write the mode's `taskMode`
-  into `sessions.task_mode` and its provider/model into `sessions.provider_id` / `model_id` (clearing
-  `combo_id` and recomputing `context_window`), so the composer chip, the context dashboard and failover
-  all see the model the chat actually runs. A pair that no longer resolves is skipped, and a later manual
-  pick by the user still wins because the write happens once, at activation.
+  into `sessions.task_mode`, its provider/model into `sessions.provider_id` / `model_id` (clearing
+  `combo_id` and recomputing `context_window`) and, when it pins one, its permission mode into
+  `sessions.permission_mode` (invalidating the session's permission gate so the next call re-reads it),
+  so the composer chip, the permission picker, the context dashboard and failover all see what the chat
+  actually runs. An explicit `permissionMode` in the same create/patch request wins over the mode, and a
+  later manual pick in the chat also wins, because the mode's value is written once, at activation. A
+  pair that no longer resolves is skipped.
 * **Model picker.** `ModeModelPicker.tsx` is a searchable provider → model list in a portal: only
   connected providers (`enabled` and either keyless/local or holding a key) are fetched, grouped by
   provider, filtered by one search field that matches provider names and model ids/names, with arrow keys,
@@ -1983,7 +1997,9 @@ edit or delete any mode, and pin one.
   `styles/components/badge.css` (same frosted accent tint and `--info-text` ink, which is `#9bd9fe` dark /
   `#14539a` light), draws the mode glyph in that same ink and clears the mode when clicked. A chat
   therefore shows only that badge, never the row. Settings → **Modes**
-  (`ModesSettings.tsx`) creates, edits, deletes and pins modes, with `ModeIconPicker.tsx` offering the
+  (`ModesSettings.tsx`) creates, edits, deletes and pins modes. Its editor carries a **Permission mode**
+  select next to the task-mode one (options from `GET /api/permissions`; an empty value keeps the chat's
+  own) and `ModeIconPicker.tsx` offers the
   searchable full Lucide catalogue (`lucide-react/dynamic`, one lazy chunk per icon), SVG paste, an
   upload and the colour row — a selected **Default** (theme ink) pill plus eight preset dots;
   `features/modes.css` owns every surface. Home passes only `available` modes to the prompt box, so a
@@ -1994,10 +2010,12 @@ edit or delete any mode, and pin one.
   variant lives in `features/providers.css` next to `.badge.warn`.
 * **API.** `GET /api/modes`, `POST /api/modes`, `PATCH /api/modes/:id`, `DELETE /api/modes/:id`;
   `POST /api/sessions` and `PATCH /api/sessions/:id` accept `taskMode` / `modeId`. `GET /api/modes`
-  returns every mode with `builtin`, `agentAvailable`, `promptAvailable`, `modelAvailable`, `available`
-  and `missingMaterials`; the UI decides what to hide from the prompt box.
+  returns every mode with `builtin`, `agentAvailable`, `promptAvailable`, `modelAvailable`,
+  `permissionModeAvailable`, `available` and `missingMaterials`; the UI decides what to hide from the
+  prompt box.
 * **Tests.** `src/modes/modes.test.ts` (CRUD, pinning, validation, built-in seeding, version re-seed,
-  material availability for a deleted agent / empty / missing prompt, session activation, replay) and
+  material availability for a deleted agent / empty / missing prompt, the pinned permission mode
+  including a deleted one, session activation, replay) and
   `src/agents/taskModes.test.ts` (normalization, the three sections, and that the expanded markdown is
   actually loaded).
 
@@ -2079,9 +2097,10 @@ stored in the event log so a refresh, a retry and an export keep it.
   `connector`, `file`. A selection is only `{kind, id}`; names, descriptions and logos are resolved from the live
   stores on every request, so a renamed skill or a deleted memory file can never inject a stale label.
 * **File references (`@`).** Typing `@` in the same prompt boxes opens the palette in file mode and lists
-  the **files of the selected workspace** (`GET /api/prompt-context/files?workspace=&q=` →
-  `src/promptcontext/files.ts`). The list walks the workspace (VCS/dependency/hidden folders and symlinks
-  skipped), ranks basename matches first and is capped at 60 results; navigation is by arrows, Enter picks,
+  every file of the selected workspace (`GET /api/prompt-context/files?workspace=&q=` →
+  `src/promptcontext/files.ts`). The list walks the whole workspace (VCS/dependency/hidden folders and
+  symlinks skipped), ranks basename matches first and returns **every** match — there is no result cap, so
+  the picker can never hide a file; navigation is by arrows, Enter picks,
   Escape closes. A picked file is a normal `{kind: "file", id: <absolute path>}` selection: its chip shows
   the basename and relative path and `resolvePromptContext(..., { workspace })` inlines a text file in a
   fenced block (the fence is lengthened past any backtick run in the content, indentation preserved); a
@@ -2266,6 +2285,9 @@ description and a set of tools; any call to a tool in that set pauses the run an
   interactive chats: **channel, team and scheduled sessions get no gate** (`channelId` / `teamId` /
   `scheduleId`), because nobody is there to answer. `Agent.executeCalls()` calls `gate.guard()` first and
   records the denial as the tool result. Abort cancels a pending request; deleting the chat drops the gate.
+  A **mode** can pin a permission mode too (§6.25): creating or switching to that mode writes the pinned
+  id, an explicit pick in the same request or in the chat afterwards wins, and a pinned id that no longer
+  exists resolves to the built-in `ask` instead of the chat's stored default.
 * **Snapshot** — the session snapshot carries `permissionMode`, `permission` (the pending request, so a
   refresh restores the card) and `permissionGrants` (the chat's `session` grants).
 * **UI** — `PermissionPicker` sits next to the workspace picker on Home and in a chat, lists the modes
@@ -2316,7 +2338,7 @@ description and a set of tools; any call to a tool in that set pauses the run an
 | Method | Path | Purpose |
 | --- | --- | --- |
 | `GET` | `/api/prompt-context` | `/` palette catalogue: instructions, skills, memory, sub-agents, knowledge, MCP servers, connected connectors |
-| `GET` | `/api/prompt-context/files` | `@` palette: text files in `?workspace=` matching `?q=` (60 by default, 200 max) |
+| `GET` | `/api/prompt-context/files` | `@` palette: every file in `?workspace=` matching `?q=` (no result cap) |
 | `GET` | `/api/instructions` | custom instructions + store paths |
 | `POST` | `/api/instructions` | create `{name, description?, instructions}` |
 | `PATCH` | `/api/instructions/:id` | update name/description/instructions |
@@ -2420,8 +2442,8 @@ description and a set of tools; any call to a tool in that set pauses the run an
 | Method | Path | Purpose |
 | --- | --- | --- |
 | `GET` | `/api/modes` | modes + store dir/registry path + count |
-| `POST` | `/api/modes` | create `{name, description?, instructions, agent, icon?, iconColor?, pinned?}` |
-| `PATCH` | `/api/modes/:id` | update any of name/description/instructions/agent/icon/iconColor/pinned |
+| `POST` | `/api/modes` | create `{name, description?, instructions, agent, icon?, iconColor?, temperature?, reasoningEffort?, providerId?, modelId?, taskMode?, permissionModeId?, pinned?}` |
+| `PATCH` | `/api/modes/:id` | update any of name/description/instructions/agent/icon/iconColor/temperature/reasoningEffort/providerId/modelId/taskMode/permissionModeId/pinned |
 | `DELETE` | `/api/modes/:id` | delete the mode (chats keep their current agent) |
 
 ### Profiles

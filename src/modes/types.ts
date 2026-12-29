@@ -22,6 +22,8 @@ export interface ModeRecord {
   modelId: string | null;
   /** Task mode applied when the mode activates; null keeps the chat's own task mode. */
   taskMode: TaskMode | null;
+  /** Permission mode applied when the mode activates; null keeps the chat's own permission mode. */
+  permissionModeId: string | null;
   pinned: boolean;
   /** Shipped with the app (seeded catalogue entry). Drives the badge and the stale-entry prune. */
   builtin?: boolean;
@@ -38,6 +40,11 @@ export interface ModeView extends ModeRecord {
   promptAvailable: boolean;
   /** False when the pinned provider or model no longer resolves. Does not make the mode unusable. */
   modelAvailable: boolean;
+  /**
+   * False when the pinned permission mode was deleted. Does not make the mode unusable: activation
+   * falls back to the built-in `ask` mode, never to a mode that asks less.
+   */
+  permissionModeAvailable: boolean;
   /**
    * False when a material is missing. An unavailable mode is hidden from the prompt box and flagged
    * in Settings → Modes; the record stays so it comes back as soon as its materials are restored.

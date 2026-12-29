@@ -214,6 +214,9 @@
   text-align: left;
   cursor: pointer;
   transition: background 100ms ease;
+  /* The picker lists every file in the workspace: skip styling and painting off-screen rows. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 45px;
 }
 
 .pc-item + .pc-item {

@@ -21,6 +21,8 @@ export interface Mode {
   modelId: string | null;
   /** Task mode applied when the mode activates; null keeps the chat's own task mode. */
   taskMode: TaskMode | null;
+  /** Permission mode applied when the mode activates; null keeps the chat's own permission mode. */
+  permissionModeId: string | null;
   pinned: boolean;
   /** Shipped with the app (seeded catalogue entry). */
   builtin: boolean;
@@ -30,6 +32,8 @@ export interface Mode {
   promptAvailable: boolean;
   /** False when the pinned provider or model no longer resolves. */
   modelAvailable: boolean;
+  /** False when the pinned permission mode was deleted; activation then falls back to Ask. */
+  permissionModeAvailable: boolean;
   /** False when a material (agent or its system prompt) is missing: hidden from the prompt box. */
   available: boolean;
   /** Human-readable reasons for `available: false`, shown in Settings. */
@@ -100,7 +104,6 @@ export interface PromptContextFileRef {
 export interface PromptContextFileResponse {
   workspace: string;
   files: PromptContextFileRef[];
-  truncated: boolean;
 }
 
 export interface QueuedPrompt {

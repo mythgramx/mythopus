@@ -521,6 +521,7 @@ export const api = {
     providerId?: string | null;
     modelId?: string | null;
     taskMode?: string | null;
+    permissionModeId?: string | null;
     pinned?: boolean;
   }) => request<{ mode: Mode; modes: Mode[] }>("/modes", { method: "POST", body: JSON.stringify(body) }),
   updateMode: (
@@ -537,6 +538,7 @@ export const api = {
       providerId?: string | null;
       modelId?: string | null;
       taskMode?: string | null;
+      permissionModeId?: string | null;
       pinned?: boolean;
     },
   ) => request<{ mode: Mode; modes: Mode[] }>(`/modes/${encodeURIComponent(id)}`, {
@@ -904,9 +906,9 @@ export const api = {
     ),
 
   promptContext: () => request<PromptContextResponse>("/prompt-context"),
-  promptContextFiles: (workspace: string, query: string, limit = 60) =>
+  promptContextFiles: (workspace: string, query: string) =>
     request<PromptContextFileResponse>(
-      `/prompt-context/files?workspace=${encodeURIComponent(workspace)}&q=${encodeURIComponent(query)}&limit=${limit}`,
+      `/prompt-context/files?workspace=${encodeURIComponent(workspace)}&q=${encodeURIComponent(query)}`,
     ),
 
   instructions: () => request<InstructionsResponse>("/instructions"),

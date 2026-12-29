@@ -70,7 +70,7 @@ function fileRefToItem(file: PromptContextFileRef): PromptContextItem {
 /**
  * `/` palette shared by the chat composer and the automation prompt box: pick skills, memory
  * files, sub-agents, knowledge, MCP servers, connectors and custom instructions. Typing `@`
- * opens the same palette in file mode, listing text files from the selected workspace.
+ * opens the same palette in file mode, listing every file in the selected workspace.
  */
 export function usePromptContextPalette({
   value,
@@ -102,7 +102,6 @@ export function usePromptContextPalette({
   const [fileItems, setFileItems] = useState<PromptContextItem[]>([]);
   const [fileLoading, setFileLoading] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
-  const [fileTruncated, setFileTruncated] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const [anchor, setAnchor] = useState<MenuAnchor | null>(null);
@@ -142,7 +141,6 @@ export function usePromptContextPalette({
       setIndex(0);
       setFileItems([]);
       setFileError(null);
-      setFileTruncated(false);
       if (strip) textareaRef.current?.focus();
     },
     [onChange, stripTrigger, textareaRef, trigger, value],
@@ -163,11 +161,10 @@ export function usePromptContextPalette({
     setFileError(null);
     const timer = window.setTimeout(() => {
       api
-        .promptContextFiles(workspace, search, 60)
+        .promptContextFiles(workspace, search)
         .then((res) => {
           if (cancelled) return;
           setFileItems(res.files.map(fileRefToItem));
-          setFileTruncated(res.truncated);
           setIndex(0);
         })
         .catch((err) => {
@@ -430,7 +427,6 @@ export function usePromptContextPalette({
       fileItems={fileItems}
       fileLoading={fileLoading}
       fileMode={fileMode}
-      fileTruncated={fileTruncated}
       filteredItems={filteredItems}
       index={index}
       items={items}

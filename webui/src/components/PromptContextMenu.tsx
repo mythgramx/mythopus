@@ -49,7 +49,6 @@ interface PromptContextMenuProps {
   fileItems: PromptContextItem[];
   fileLoading: boolean;
   fileError: string | null;
-  fileTruncated: boolean;
   fileMode: boolean;
   items: PromptContextItem[];
   index: number;
@@ -82,7 +81,6 @@ export function PromptContextMenu({
   fileItems,
   fileLoading,
   fileMode,
-  fileTruncated,
   filteredItems,
   index,
   items,
@@ -281,14 +279,6 @@ export function PromptContextMenu({
             </div>
           )}
         </div>
-
-        {fileTruncated && fileItems.length > 0 && (
-          <div className="pc-note">
-            {search.trim()
-              ? "Closest matches only. Keep typing to narrow the list."
-              : `Showing the first ${fileItems.length} files. Type a name to narrow the list.`}
-          </div>
-        )}
 
         {footer("reference")}
       </>

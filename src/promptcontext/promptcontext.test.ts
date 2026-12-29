@@ -123,6 +123,22 @@ test("lists files in the selected workspace", async () => {
   assert.deepEqual(await searchWorkspaceFiles(join(root, "missing"), "app"), []);
 });
 
+test("returns every workspace file with no result cap", async () => {
+  const workspace = join(root, "many-files");
+  await mkdir(join(workspace, "docs"), { recursive: true });
+  for (let index = 0; index < 75; index += 1) {
+    await writeFile(join(workspace, "docs", `note-${String(index).padStart(2, "0")}.md`), `# ${index}\n`);
+  }
+
+  // More than the old 60-result cap: every file must still be reachable from the @ picker.
+  const matched = await searchWorkspaceFiles(workspace, "note-");
+  assert.equal(matched.length, 75);
+  assert.equal(new Set(matched.map((file) => file.relative)).size, 75);
+
+  const all = await searchWorkspaceFiles(workspace, "");
+  assert.equal(all.length, 75);
+});
+
 test("resolves a workspace file reference and refuses paths outside it", async () => {
   const workspace = join(root, "workspace");
   const inside = join(workspace, "src", "app.ts");

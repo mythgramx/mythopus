@@ -16,7 +16,7 @@ promptContextRouter.get("/", async (_req, res, next) => {
   }
 });
 
-/** Files the `@` palette can reference: text files inside the selected workspace. */
+/** Files the `@` palette can reference: every file inside the selected workspace. */
 promptContextRouter.get("/files", async (req, res, next) => {
   try {
     const requested = typeof req.query.workspace === "string" ? req.query.workspace.trim() : "";
@@ -25,10 +25,8 @@ promptContextRouter.get("/files", async (req, res, next) => {
         ? requested
         : ((await repo.getSetting("default_workspace")) ?? datadir.defaultWorkspace);
     const query = typeof req.query.q === "string" ? req.query.q : "";
-    const limit = Number.parseInt(String(req.query.limit ?? ""), 10);
-    const cap = Number.isFinite(limit) ? Math.min(Math.max(limit, 1), 200) : 60;
-    const files = await searchWorkspaceFiles(workspace, query, cap);
-    res.json({ workspace, files, truncated: files.length >= cap });
+    const files = await searchWorkspaceFiles(workspace, query);
+    res.json({ workspace, files });
   } catch (err) {
     next(err);
   }

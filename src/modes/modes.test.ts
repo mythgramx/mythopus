@@ -23,6 +23,7 @@ const {
 const { BUILTIN_MODES, BUILTIN_MODES_CATALOG_VERSION } = await import("./builtins.ts");
 const { modeContextText } = await import("./prompt.ts");
 const { applyModeModelSettings } = await import("./types.ts");
+const { createPermissionMode, deletePermissionMode } = await import("../permissions/store.ts");
 const { eventsToConversation, modeContextFor } = await import("../session/events.ts");
 const { db } = await import("../db/index.ts");
 const { repo } = await import("../db/repo.ts");
@@ -229,6 +230,96 @@ test("a chat stores the task mode and activates the mode's agent", async () => {
   assert.equal(updated?.taskMode, "plan");
   assert.equal(updated?.modeId, null);
   assert.equal(updated?.customAgent, null);
+});
+
+test("stores the permission mode a mode pins and rejects an unknown one", async () => {
+  const mode = await createMode({
+    name: "Guarded",
+    instructions: "Ask before touching anything.",
+    agent: "reviewer",
+    permissionModeId: "full",
+  });
+  assert.equal(mode.permissionModeId, "full");
+  assert.equal(mode.permissionModeAvailable, true);
+
+  const saved = await getMode(mode.id);
+  assert.equal(saved?.permissionModeId, "full");
+
+  const updated = await updateMode(mode.id, { permissionModeId: "ask" });
+  assert.equal(updated.permissionModeId, "ask");
+  const cleared = await updateMode(mode.id, { permissionModeId: null });
+  assert.equal(cleared.permissionModeId, null);
+
+  await assert.rejects(
+    () =>
+      createMode({
+        name: "Bad permission",
+        instructions: "Does it validate?",
+        agent: "reviewer",
+        permissionModeId: "nope",
+      }),
+    /Permission mode “nope” was not found/,
+  );
+  await deleteMode(mode.id);
+});
+
+test("activating a mode applies its permission mode", async () => {
+  const full = await createMode({
+    name: "Permission full",
+    instructions: "Full access.",
+    agent: "reviewer",
+    permissionModeId: "full",
+  });
+  const asking = await createMode({
+    name: "Permission ask",
+    instructions: "Ask first.",
+    agent: "reviewer",
+    permissionModeId: "ask",
+  });
+
+  const session = await manager.create({ workspace: root, modeId: full.id });
+  assert.equal(session.permissionMode, "full");
+
+  // Switching modes applies the next mode's permission mode.
+  const switched = await manager.update(session.id, { modeId: asking.id });
+  assert.equal(switched?.permissionMode, "ask");
+
+  // An explicit pick in the same request wins over the mode.
+  const explicit = await manager.update(session.id, { modeId: full.id, permissionMode: "ask" });
+  assert.equal(explicit?.permissionMode, "ask");
+
+  const created = await manager.create({ workspace: root, modeId: full.id, permissionMode: "ask" });
+  assert.equal(created.permissionMode, "ask");
+
+  // A mode without a pinned permission mode leaves the chat's value alone.
+  const plain = await createMode({ name: "Permission none", instructions: "Plain.", agent: "reviewer" });
+  const kept = await manager.update(session.id, { modeId: plain.id });
+  assert.equal(kept?.permissionMode, "ask");
+
+  for (const id of [session.id, created.id]) await manager.delete(id).catch(() => {});
+  for (const mode of [full, asking, plain]) await deleteMode(mode.id);
+});
+
+test("a deleted permission mode is flagged and activation falls back to ask", async () => {
+  const custom = await createPermissionMode({ name: "Project guard", tools: ["file_write"] });
+  const mode = await createMode({
+    name: "Deleted permission",
+    instructions: "Guard the writes.",
+    agent: "reviewer",
+    permissionModeId: custom.id,
+  });
+  assert.equal(mode.permissionModeAvailable, true);
+
+  await deletePermissionMode(custom.id);
+  const after = await getMode(mode.id);
+  assert.equal(after?.permissionModeId, custom.id);
+  assert.equal(after?.permissionModeAvailable, false);
+
+  // A deleted permission mode must never resolve to a quieter one.
+  const session = await manager.create({ workspace: root, modeId: mode.id });
+  assert.equal(session.permissionMode, "ask");
+  await manager.delete(session.id).catch(() => {});
+  await deleteMode(mode.id);
 });
 
 test("mode context is replayed as part of the user turn", () => {

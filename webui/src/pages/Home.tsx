@@ -134,6 +134,10 @@ export function Home({ settings, sidebarOpen, onOpenSettings, refreshSessions, r
     setModeId(next?.id ?? null);
     if (next?.agentAvailable) setAgent(next.agent);
     else if (previous?.agent && previous.agent === agent) setAgent("");
+    // A mode can pin the permission mode it needs; the picker shows it, so it is what the chat gets.
+    if (next?.permissionModeId && next.permissionModeAvailable !== false) {
+      setPermissionModeId(next.permissionModeId);
+    }
   };
 
   const changeModel = async (nextProviderId: string, nextModelId: string) => {

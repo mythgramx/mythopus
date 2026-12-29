@@ -165,7 +165,8 @@ class SessionManager {
     // A mode whose materials are missing is hidden from the UI; never activate one through the API.
     const mode = requestedMode?.available === false ? null : requestedMode;
     const modeId = mode?.id ?? null;
-    // Activating a mode applies its preset: task mode, then the model it pins (when it still resolves).
+    // Activating a mode applies its preset: task mode, the model it pins (when it still resolves)
+    // and its permission mode. An explicit request value then wins; otherwise the pinned one does.
     if (mode?.taskMode) taskMode = mode.taskMode;
     if (mode?.providerId && mode.modelId) {
       const models = await getModels(mode.providerId).catch(() => []);
@@ -186,10 +187,14 @@ class SessionManager {
       const models = await getModels(providerId).catch(() => []);
       contextWindow = models.find((model) => model.id === modelId)?.contextWindow ?? null;
     }
-    const permissionMode =
-      input.permissionMode !== undefined
-        ? (await resolvePermissionMode(input.permissionMode)).id
-        : (await resolvePermissionMode(await repo.getSetting("default_permission_mode"))).id;
+    let permissionMode: string | undefined;
+    if (input.permissionMode != null) {
+      permissionMode = (await resolvePermissionMode(input.permissionMode)).id;
+    } else if (mode?.permissionModeId) {
+      // A deleted permission mode resolves to the built-in `ask`, never to a quieter mode.
+      permissionMode = (await resolvePermissionMode(mode.permissionModeId)).id;
+    }
+    permissionMode ??= (await resolvePermissionMode(await repo.getSetting("default_permission_mode"))).id;
     await repo.createSession({
       id,
       title: input.title?.trim() || "New chat",
@@ -940,6 +945,12 @@ class SessionManager {
       if (nextMode?.taskMode) {
         session.taskMode = nextMode.taskMode;
         dbPatch.task_mode = nextMode.taskMode;
+      }
+      // The mode's permission mode applies unless the same request picked one explicitly.
+      if (nextMode?.permissionModeId && patch.permissionMode === undefined) {
+        session.permissionMode = (await resolvePermissionMode(nextMode.permissionModeId)).id;
+        dbPatch.permission_mode = session.permissionMode;
+        permissionGateFor(session.id).invalidate();
       }
       if (nextMode?.providerId && nextMode.modelId) {
         const models = await getModels(nextMode.providerId).catch(() => []);

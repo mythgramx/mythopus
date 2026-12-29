@@ -4,6 +4,7 @@ import { TASK_MODES, type TaskMode } from "../agents/taskModes.ts";
 import { getCustomAgent, listCustomAgents } from "../customagents/store.ts";
 import { getProviderDef } from "../providers/registry.ts";
 import { getModels, resolveProvider } from "../providers/service.ts";
+import { getPermissionMode, listPermissionModes } from "../permissions/store.ts";
 import { Mutex } from "../util/async.ts";
 import { newId } from "../util/ids.ts";
 import { createLogger } from "../util/logger.ts";
@@ -130,6 +131,18 @@ function validateModeTaskMode(raw: unknown): TaskMode | null {
   return mode;
 }
 
+/** A pinned permission mode must exist; empty means "keep the chat's own permission mode". */
+async function validatePermissionModeId(raw: unknown): Promise<string | null> {
+  if (raw === null || raw === undefined || raw === "") return null;
+  if (typeof raw !== "string") throw new Error("Permission mode must be a stored permission mode id.");
+  const id = raw.trim();
+  const mode = await getPermissionMode(id);
+  if (!mode) {
+    throw new Error(`Permission mode “${id}” was not found. Create it in Settings → Permissions first.`);
+  }
+  return mode.id;
+}
+
 function storedModelPair(raw: Partial<ModeRecord>): { providerId: string | null; modelId: string | null } {
   const providerId = typeof raw.providerId === "string" && raw.providerId.trim() ? raw.providerId.trim() : null;
   const modelId = typeof raw.modelId === "string" && raw.modelId.trim() ? raw.modelId.trim() : null;
@@ -140,6 +153,11 @@ function storedTaskMode(raw: unknown): TaskMode | null {
   if (typeof raw !== "string") return null;
   const mode = raw.trim().toLowerCase() as TaskMode;
   return TASK_MODES.some((entry) => entry.id === mode) ? mode : null;
+}
+
+/** Stored as-is: the permission mode may have been deleted, and `toViews` reports that. */
+function storedPermissionModeId(raw: unknown): string | null {
+  return typeof raw === "string" && raw.trim() ? raw.trim() : null;
 }
 
 function storedTemperature(raw: unknown): number | null {
@@ -180,6 +198,7 @@ function normalizeRecord(value: unknown): ModeRecord | null {
     reasoningEffort: storedReasoningEffort(raw.reasoningEffort),
     ...storedModelPair(raw),
     taskMode: storedTaskMode(raw.taskMode),
+    permissionModeId: storedPermissionModeId(raw.permissionModeId),
     pinned: raw.pinned === true,
     ...(raw.builtin === true ? { builtin: true } : {}),
     createdAt: typeof raw.createdAt === "number" ? raw.createdAt : now,
@@ -247,6 +266,7 @@ function builtinRecord(builtin: BuiltinMode, now: number): ModeRecord {
     providerId: null,
     modelId: null,
     taskMode: null,
+    permissionModeId: null,
     pinned: false,
     builtin: true,
     createdAt: now,
@@ -350,6 +370,7 @@ async function readMaterials(
  */
 async function toViews(modes: ModeRecord[]): Promise<ModeView[]> {
   const agents = new Map((await listCustomAgents()).map((agent) => [agent.name, agent]));
+  const permissionIds = new Set((await listPermissionModes()).map((mode) => mode.id));
   const materialCache = new Map<string, ModeMaterials>();
   const modelCache = new Map<string, Set<string>>();
   const views: ModeView[] = [];
@@ -374,6 +395,7 @@ async function toViews(modes: ModeRecord[]): Promise<ModeView[]> {
       agentAvailable: materials.agentAvailable,
       promptAvailable: materials.promptAvailable,
       modelAvailable,
+      permissionModeAvailable: !mode.permissionModeId || permissionIds.has(mode.permissionModeId),
       available: materials.agentAvailable && materials.promptAvailable,
       missingMaterials: materials.missing,
     });
@@ -437,6 +459,7 @@ export async function createMode(input: {
   providerId?: string | null;
   modelId?: string | null;
   taskMode?: TaskMode | null;
+  permissionModeId?: string | null;
   pinned?: boolean;
 }): Promise<ModeView> {
   return lock.run(async () => {
@@ -450,6 +473,7 @@ export async function createMode(input: {
     const reasoningEffort = validateReasoningEffort(input.reasoningEffort);
     const { providerId, modelId } = await validateModelSettings(input.providerId, input.modelId);
     const taskMode = validateModeTaskMode(input.taskMode);
+    const permissionModeId = await validatePermissionModeId(input.permissionModeId);
     await ensureStoreUnlocked();
     const registry = await readRegistry();
     if (registry.modes.some((mode) => mode.name.toLowerCase() === name.toLowerCase())) {
@@ -469,6 +493,7 @@ export async function createMode(input: {
       providerId,
       modelId,
       taskMode,
+      permissionModeId,
       pinned: input.pinned === true,
       createdAt: now,
       updatedAt: now,
@@ -495,6 +520,7 @@ export async function updateMode(
     providerId?: string | null;
     modelId?: string | null;
     taskMode?: TaskMode | null;
+    permissionModeId?: string | null;
     pinned?: boolean;
   },
 ): Promise<ModeView> {
@@ -529,6 +555,10 @@ export async function updateMode(
         ? { providerId: existing.providerId, modelId: existing.modelId }
         : await validateModelSettings(patch.providerId, patch.modelId);
     const taskMode = patch.taskMode === undefined ? existing.taskMode : validateModeTaskMode(patch.taskMode);
+    const permissionModeId =
+      patch.permissionModeId === undefined
+        ? existing.permissionModeId
+        : await validatePermissionModeId(patch.permissionModeId);
     const pinned = patch.pinned === undefined ? existing.pinned : patch.pinned;
     if (pinned) for (const mode of registry.modes) if (mode.id !== id) mode.pinned = false;
     registry.modes[index] = {
@@ -544,6 +574,7 @@ export async function updateMode(
       providerId: model.providerId,
       modelId: model.modelId,
       taskMode,
+      permissionModeId,
       pinned,
       updatedAt: Date.now(),
     };

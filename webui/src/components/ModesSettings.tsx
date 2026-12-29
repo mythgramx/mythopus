@@ -1,6 +1,19 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Bot, Cpu, ListChecks, Pencil, Pin, Plus, SlidersHorizontal, Sparkles, Trash2, TriangleAlert, X } from "lucide-react";
+import {
+  Bot,
+  Cpu,
+  ListChecks,
+  Pencil,
+  Pin,
+  Plus,
+  ShieldCheck,
+  SlidersHorizontal,
+  Sparkles,
+  Trash2,
+  TriangleAlert,
+  X,
+} from "lucide-react";
 import { api } from "../lib/api.ts";
 import { AppSelect } from "./AppSelect.tsx";
 import { ModeModelPicker, type ModeProviderGroup } from "./ModeModelPicker.tsx";
@@ -13,7 +26,7 @@ import {
   reasoningEffortLabel,
 } from "../lib/reasoning.ts";
 import { confirmAction } from "../lib/confirm.tsx";
-import type { CustomAgent, Mode, TaskMode } from "../lib/types.ts";
+import type { CustomAgent, Mode, PermissionMode, TaskMode } from "../lib/types.ts";
 
 interface Draft {
   id: string | null;
@@ -31,6 +44,8 @@ interface Draft {
   modelId: string;
   /** Empty means "keep the chat's task mode". */
   taskMode: string;
+  /** Empty means "keep the chat's permission mode". */
+  permissionModeId: string;
 }
 
 const EMPTY_DRAFT: Draft = {
@@ -46,6 +61,7 @@ const EMPTY_DRAFT: Draft = {
   providerId: "",
   modelId: "",
   taskMode: "",
+  permissionModeId: "",
 };
 
 const TASK_MODE_OPTIONS = [
@@ -67,6 +83,7 @@ export function ModesSettings() {
   const navigate = useNavigate();
   const [modes, setModes] = useState<Mode[]>([]);
   const [agents, setAgents] = useState<CustomAgent[]>([]);
+  const [permissionModes, setPermissionModes] = useState<PermissionMode[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -82,6 +99,10 @@ export function ModesSettings() {
     api
       .customAgents()
       .then((res) => setAgents(res.customAgents))
+      .catch(() => {});
+    api
+      .permissions()
+      .then((res) => setPermissionModes(res.modes))
       .catch(() => {});
     api
       .settings()
@@ -128,6 +149,9 @@ export function ModesSettings() {
       providerId: mode.providerId ?? "",
       modelId: mode.modelId ?? "",
       taskMode: mode.taskMode ?? "",
+      // A pinned permission mode that was deleted opens on "keep the chat's" instead of a dead id.
+      permissionModeId:
+        mode.permissionModeId && mode.permissionModeAvailable !== false ? mode.permissionModeId : "",
     });
   };
 
@@ -154,6 +178,7 @@ export function ModesSettings() {
         providerId: draft.providerId || null,
         modelId: draft.modelId || null,
         taskMode: (draft.taskMode || null) as TaskMode | null,
+        permissionModeId: draft.permissionModeId || null,
       };
       const res = draft.id ? await api.updateMode(draft.id, body) : await api.createMode(body);
       setModes(res.modes);
@@ -377,6 +402,26 @@ export function ModesSettings() {
               />
             </label>
             <label className="field">
+              <span>Permission mode</span>
+              <AppSelect
+                value={draft.permissionModeId}
+                onChange={(value) => setDraft({ ...draft, permissionModeId: value })}
+                options={[
+                  { value: "", label: "Keep the chat's permission mode" },
+                  ...permissionModes.map((mode) => ({
+                    value: mode.id,
+                    label: mode.builtin ? `${mode.name} (built-in)` : mode.name,
+                  })),
+                ]}
+                ariaLabel="Permission mode"
+              />
+            </label>
+            <p className="hint mode-form-hint">
+              Selecting this mode also switches the chat to its permission mode. A permission mode you pick
+              in the chat afterwards still wins, and a removed permission mode falls back to Ask before
+              running.
+            </p>
+            <label className="field">
               <span>Agent instructions</span>
               <textarea
                 value={draft.instructions}
@@ -471,9 +516,21 @@ export function ModesSettings() {
                         <ListChecks size={12} /> task {mode.taskMode}
                       </span>
                     )}
+                    {mode.permissionModeId && (
+                      <span className={`mode-settings-model${mode.permissionModeAvailable ? "" : " warn"}`}>
+                        <ShieldCheck size={12} /> permissions{" "}
+                        {permissionModes.find((entry) => entry.id === mode.permissionModeId)?.name ??
+                          (mode.permissionModeAvailable ? mode.permissionModeId : "removed")}
+                      </span>
+                    )}
                     {mode.providerId && !mode.modelAvailable && (
                       <span className="badge warn">
                         <Cpu size={11} /> model missing
+                      </span>
+                    )}
+                    {mode.permissionModeId && !mode.permissionModeAvailable && (
+                      <span className="badge warn">
+                        <ShieldCheck size={11} /> permission mode missing
                       </span>
                     )}
                   </div>
