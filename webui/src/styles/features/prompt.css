@@ -265,6 +265,13 @@
 .prompt-apps-logo:hover img {
   transform: scale(1.08);
 }
+.prompt-apps-count {
+  flex: none;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+}
 
 .prompt-apps-fallback {
   display: grid;
