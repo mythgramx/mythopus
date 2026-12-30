@@ -76,6 +76,8 @@ interface Props {
   pinBusyKey?: string | null;
   /** Show the mode row under the box. Home does; a chat picks its mode when it is created. */
   modesRow?: boolean;
+  /** Show the connect-apps band under the box. Home does; a chat keeps the plain input surface. */
+  apps?: boolean;
   onOpenSettings: () => void;
   uploadSession: string;
   placeholder?: string;
@@ -118,6 +120,7 @@ export function PromptBox({
   onPinOpen,
   pinBusyKey = null,
   modesRow = true,
+  apps = true,
   onOpenSettings,
   uploadSession,
   placeholder,
@@ -382,7 +385,7 @@ export function PromptBox({
       </div>
 
       <div
-        className="prompt"
+        className={apps ? "prompt" : "prompt prompt--solo"}
         onClick={(e) => {
           e.stopPropagation();
           if (!(e.target as HTMLElement).closest(".add-menu-wrap")) setAddMenuOpen(false);
@@ -602,7 +605,7 @@ export function PromptBox({
           </div>
         </div>
 
-        <PromptApps />
+        {apps && <PromptApps />}
       </div>
 
       {modesRow && (pins.length > 0 || (modes.length > 0 && onModeSelect)) && (

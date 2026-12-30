@@ -985,6 +985,7 @@ export function Chat({ id, embedded = false, settings, onOpenSettings, refreshSe
             modeId={isTeamChat ? null : stream?.modeId ?? null}
             onModeSelect={isTeamChat ? undefined : (modeId) => void changeMode(modeId)}
             modesRow={false}
+            apps={false}
             onOpenSettings={onOpenSettings}
             uploadSession={activeSessionId}
             contextPalette={!isTeamChat}
