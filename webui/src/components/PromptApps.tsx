@@ -1,6 +1,16 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Plug } from "lucide-react";
+import { useTheme } from "../lib/theme";
+
+type PromptApp = {
+  slug: string;
+  name: string;
+  /** The app's own mark, fetched from its own URL. */
+  favicon: string;
+  /** Variant for a dark band, when the brand publishes one (a near-black mark vanishes there). */
+  faviconDark?: string;
+};
 
 /**
  * Popular connectors shown as a footer under the prompt box. Slugs are Composio toolkit ids, so a
@@ -8,9 +18,14 @@ import { Plug } from "lucide-react";
  * app's own favicon, not a third-party resolver: `mail.google.com` and `drive.google.com` both
  * resolve to a plain Google "G" otherwise, which shows the same mark twice.
  */
-const POPULAR_APPS = [
+const POPULAR_APPS: PromptApp[] = [
   { slug: "youtube", name: "YouTube", favicon: "https://www.youtube.com/favicon.ico" },
-  { slug: "github", name: "GitHub", favicon: "https://github.com/favicon.ico" },
+  {
+    slug: "github",
+    name: "GitHub",
+    favicon: "https://github.githubassets.com/favicons/favicon.svg",
+    faviconDark: "https://github.githubassets.com/favicons/favicon-dark.svg",
+  },
   { slug: "slack", name: "Slack", favicon: "https://slack.com/favicon.ico" },
   { slug: "notion", name: "Notion", favicon: "https://www.notion.so/images/favicon.ico" },
   // mail.google.com redirects with `Cross-Origin-Resource-Policy: same-site`, which makes the
@@ -27,7 +42,7 @@ function initials(name: string): string {
   return `${words[0][0]}${words[1][0]}`.toUpperCase();
 }
 
-function AppLogo({ name, favicon }: { name: string; favicon: string }) {
+function AppLogo({ name, src }: { name: string; src: string }) {
   const [failed, setFailed] = useState(false);
   if (failed) {
     return (
@@ -38,7 +53,7 @@ function AppLogo({ name, favicon }: { name: string; favicon: string }) {
   }
   return (
     <img
-      src={favicon}
+      src={src}
       alt=""
       width={16}
       height={16}
@@ -56,6 +71,7 @@ function AppLogo({ name, favicon }: { name: string; favicon: string }) {
  * (`--prompt-band`) — below the rounded `.prompt-card` input surface.
  */
 export function PromptApps() {
+  const { theme } = useTheme();
   return (
     <div className="prompt-apps">
       <Link className="prompt-apps-connect" to="/connectors" title="Connect apps and accounts">
@@ -63,17 +79,20 @@ export function PromptApps() {
         <span>Connect apps</span>
       </Link>
       <div className="prompt-apps-logos" role="group" aria-label="Popular apps">
-        {POPULAR_APPS.map((app) => (
-          <Link
-            key={app.slug}
-            className="prompt-apps-logo"
-            to={`/connectors?connector=${app.slug}`}
-            title={`Connect ${app.name}`}
-            aria-label={`Connect ${app.name}`}
-          >
-            <AppLogo name={app.name} favicon={app.favicon} />
-          </Link>
-        ))}
+        {POPULAR_APPS.map((app) => {
+          const src = theme === "dark" && app.faviconDark ? app.faviconDark : app.favicon;
+          return (
+            <Link
+              key={app.slug}
+              className="prompt-apps-logo"
+              to={`/connectors?connector=${app.slug}`}
+              title={`Connect ${app.name}`}
+              aria-label={`Connect ${app.name}`}
+            >
+              <AppLogo key={src} name={app.name} src={src} />
+            </Link>
+          );
+        })}
       </div>
     </div>
   );
