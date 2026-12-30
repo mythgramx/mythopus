@@ -17,6 +17,9 @@
   --surface-3: #282828;
   /* Inputs and user bubbles. The Midnight palette gives this its own tone in themes.css. */
   --field: var(--surface-2);
+  /* Prompt box shell/band: the sidebar ink of the active mode. Dark uses the panel surface,
+     light the page ink, because light palettes paint `--surface` the same as `--field`. */
+  --prompt-band: var(--surface);
   --line: #2e2e2e;
   --line-strong: #3d3d3d;
   --fg: #ffffff;
@@ -95,6 +98,7 @@
   --surface: #ffffff;
   --surface-2: #ffffff;
   --surface-3: #f1f1f1;
+  --prompt-band: var(--bg);
   --line: #e5e5e5;
   --line-strong: #d5d5d5;
   --fg: #111111;

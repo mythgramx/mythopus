@@ -121,14 +121,26 @@
   transform: rotate(180deg);
 }
 
+/* The prompt box is a shell: `.prompt` carries the connect-apps band in the sidebar ink
+   (`--prompt-band`), and `.prompt-card` is the rounded input surface inside it, so the input keeps
+   rounded bottom corners above the band. The card keeps a hairline because a few palettes paint
+   the field and the band almost the same. */
 .prompt {
   position: relative;
-  background: var(--field);
+  background: var(--prompt-band);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);
-  padding: 12px;
+  padding: 6px;
   cursor: text;
   transition: border-color 0.15s, background 0.15s;
+}
+
+.prompt-card {
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: calc(var(--radius) - 6px);
+  padding: 11px;
+  cursor: text;
 }
 
 .prompt textarea {
@@ -160,6 +172,118 @@
   gap: 4px;
   margin-top: 8px;
   flex-wrap: wrap;
+}
+
+/* Footer band of the prompt box: "Connect apps" on the left, popular app logos on the right.
+   It sits on the shell below `.prompt-card`, so the band is the sidebar ink and the input card
+   keeps its rounded bottom corners above it. */
+.prompt-apps {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 26px;
+  padding: 8px 6px 2px;
+  cursor: default;
+}
+
+.prompt-apps-connect {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 6px;
+  padding: 4px 7px 4px 5px;
+  border-radius: 7px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1;
+  text-decoration: none;
+  transition: color 0.15s, background 0.15s;
+}
+
+.prompt-apps-connect:hover {
+  color: var(--fg);
+  background: var(--hover);
+}
+
+.prompt-apps-connect:focus-visible {
+  outline: 2px solid var(--faint);
+  outline-offset: 1px;
+}
+
+.prompt-apps-connect svg {
+  flex: none;
+  color: var(--faint);
+  transition: color 0.15s;
+}
+
+.prompt-apps-connect:hover svg {
+  color: var(--muted);
+}
+
+.prompt-apps-logos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  min-width: 0;
+  margin-left: auto;
+}
+
+.prompt-apps-logo {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  opacity: 0.85;
+  transition: opacity 0.15s, background 0.15s;
+}
+
+.prompt-apps-logo:hover {
+  opacity: 1;
+  background: var(--hover);
+}
+
+.prompt-apps-logo:focus-visible {
+  opacity: 1;
+  outline: 2px solid var(--faint);
+  outline-offset: 1px;
+}
+
+/* Real brand marks, muted at rest; hover restores full strength and colour. */
+.prompt-apps-logo img {
+  display: block;
+  width: 17px;
+  height: 17px;
+  border-radius: 3px;
+  transition: transform 0.15s;
+}
+
+.prompt-apps-logo:hover img {
+  transform: scale(1.08);
+}
+
+.prompt-apps-fallback {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  background: var(--surface-3);
+  color: var(--muted);
+  font-size: 7px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* The five apps the strip is named for survive a narrow column (side-by-side panes, phones). */
+@container (max-width: 560px) {
+  .prompt-apps-logo:nth-child(n + 6) {
+    display: none;
+  }
 }
 
 .add-menu-wrap {

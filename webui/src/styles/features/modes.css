@@ -5,6 +5,8 @@
   flex-direction: column;
   gap: 7px;
   width: 100%;
+  /* The apps strip decides how many logos fit from this width, not the viewport. */
+  container-type: inline-size;
 }
 
 .task-mode-chip {

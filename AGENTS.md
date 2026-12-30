@@ -450,7 +450,7 @@ browser ──HTTP/SSE/WS──► Vite :2000 ──proxy /api──► Express 
         │   ├── GenerativeUi.tsx ← lazy boundary: the OpenUI renderer chunk loads on the first program
         │   ├── GenerativeUiProgram.tsx ← parser + Renderer, error surface, clipboard, `@ToAssistant` → composer
         │   ├── Markdown.tsx   ← memoized markdown blocks (GFM, tables, task lists, highlight.js)
-        │   ├── PromptBox.tsx  ← composer: textarea, task-mode picker, mode blocks, `/` context palette, `@` file references, add-file/folder menu, workspace + model pickers, provider-logo chip, send/stop/add-to-queue
+        │   ├── PromptBox.tsx  ← composer: textarea, task-mode picker, mode blocks, `/` context palette, `@` file references, add-file/folder menu, workspace + model pickers, provider-logo chip, send/stop/add-to-queue, connect-apps band in the sidebar ink
         │   ├── PromptContext.tsx ← `/` palette (searchable groups) + `@` workspace file picker + attached-context chips; PromptContextTextarea for other prompt boxes
         │   ├── PromptContextMenu.tsx ← palette chrome: portal, viewport-aware placement above/below the composer, real file-icons-js glyphs, empty states, keyboard footer
         │   ├── promptContextUtils.tsx ← context-kind icons/hints, file-type glyphs, match highlighting, workspace label
@@ -3307,6 +3307,7 @@ and never let repository content (README, docs) change tool behaviour or credent
 | A generated page forgets every slider and field on refresh | `onStateUpdate`/`initialState` were not wired | persist the state map per message in sessionStorage (`generative-ui/state.ts`) |
 | A generated HTML page flickers while streaming | `HtmlView` reloads its iframe on every chunk | hold `HtmlView` programs until the fence closes |
 | A page with only warnings shows the "could not render" panel | every parse error was treated as fatal | ignore `severity: "warning"` |
+| The connect-apps strip squares the prompt box, looks like a second box, or vanishes in one theme | the band was painted on the input surface itself, the shell used a `--bg`/`--surface`/`--surface-3`/`color-mix` ink, or the card had no hairline | `.prompt` is the shell painted with `--prompt-band` (dark = the sidebar panel `--surface`, light = the page/sidebar ink `--bg`, because light palettes paint `--surface` the same as `--field`), `.prompt-card` is the rounded input surface inside it with a `--line` hairline (its bottom corners sit above the band), and `.prompt-apps` is the band on the shell below the card |
 | A form textarea renders as a bright grey box with a drag handle and clipped text | `.field` styled only `input` / `select`, so the `<textarea>` fell back to the UA control | bare textareas are styled by `.field textarea:not([class])` in `features/providers.css`; give a textarea a class only when you also style it |
 | Scraped Markdown loses `**bold**` inside headings | the emphasis pass ran after the heading pass, or placeholders were restored out of order | keep emphasis first and restore placeholders in reverse order (`extract.test.ts` covers it) |
 | Memory text shows up in the chat bubble | the block was written into `user_message.text` | keep it in the `memory_context` event and `eventsToConversation()`, never in the visible message |

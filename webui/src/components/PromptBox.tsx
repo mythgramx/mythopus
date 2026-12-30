@@ -36,6 +36,7 @@ import { ModeIcon } from "./ModeIcon.tsx";
 import { ModelPicker } from "./ModelPicker.tsx";
 import { Logo } from "./Logo.tsx";
 import { PermissionPicker } from "./PermissionPicker.tsx";
+import { PromptApps } from "./PromptApps.tsx";
 import { PromptContextChips, usePromptContextPalette } from "./PromptContext.tsx";
 import { ProviderLogo, type ProviderLogoSource } from "./ProviderLogo.tsx";
 import { StopPebble } from "./StopPebble.tsx";
@@ -387,217 +388,221 @@ export function PromptBox({
           if (!(e.target as HTMLElement).closest(".add-menu-wrap")) setAddMenuOpen(false);
         }}
       >
-        {attachments.length > 0 && (
-          <div className="attachments">
-            {attachments.map((a) => (
-              <span key={a.id} className="attachment" title={a.path}>
-                <Paperclip size={14} />
-                <span>{a.name}</span>
-                <span style={{ color: "var(--faint)" }}>{formatBytes(a.size)}</span>
-                <button onClick={() => setAttachments((prev) => prev.filter((x) => x.id !== a.id))} title="Remove">
-                  ×
-                </button>
-              </span>
-            ))}
+        <div className="prompt-card">
+          {attachments.length > 0 && (
+            <div className="attachments">
+              {attachments.map((a) => (
+                <span key={a.id} className="attachment" title={a.path}>
+                  <Paperclip size={14} />
+                  <span>{a.name}</span>
+                  <span style={{ color: "var(--faint)" }}>{formatBytes(a.size)}</span>
+                  <button onClick={() => setAttachments((prev) => prev.filter((x) => x.id !== a.id))} title="Remove">
+                    ×
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+
+          <div className="prompt-field" onClick={() => textarea.current?.focus()}>
+            {contextPalette && <PromptContextChips items={attachedContext} onRemove={palette.remove} />}
+
+            <textarea
+              ref={textarea}
+              value={value}
+              placeholder={placeholder ?? "Give the agent a task…  Type / to attach context or @ to reference a file"}
+              onChange={(e) => {
+                onChange(e.target.value);
+                palette.detect(e.target.value, e.target.selectionStart);
+              }}
+              onKeyDown={(e) => {
+                if (palette.onKeyDown(e)) return;
+                if (e.key === "Enter" && !e.shiftKey && !mobileInput) {
+                  e.preventDefault();
+                  submit();
+                }
+              }}
+              onKeyUp={(e) => {
+                if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "Home" || e.key === "End") {
+                  palette.detect(value, e.currentTarget.selectionStart);
+                }
+              }}
+            />
           </div>
-        )}
 
-        <div className="prompt-field" onClick={() => textarea.current?.focus()}>
-          {contextPalette && <PromptContextChips items={attachedContext} onRemove={palette.remove} />}
+          {palette.menu}
 
-          <textarea
-            ref={textarea}
-            value={value}
-            placeholder={placeholder ?? "Give the agent a task…  Type / to attach context or @ to reference a file"}
-            onChange={(e) => {
-              onChange(e.target.value);
-              palette.detect(e.target.value, e.target.selectionStart);
-            }}
-            onKeyDown={(e) => {
-              if (palette.onKeyDown(e)) return;
-              if (e.key === "Enter" && !e.shiftKey && !mobileInput) {
-                e.preventDefault();
-                submit();
-              }
-            }}
-            onKeyUp={(e) => {
-              if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "Home" || e.key === "End") {
-                palette.detect(value, e.currentTarget.selectionStart);
-              }
-            }}
-          />
-        </div>
+          <div className="prompt-bar">
+            <input ref={fileInput} type="file" hidden onChange={(e) => void upload(e.target.files)} />
+            <input
+              ref={folderInput}
+              type="file"
+              hidden
+              multiple
+              {...({ webkitdirectory: "", directory: "" } as Record<string, string>)}
+              onChange={(e) => void upload(e.target.files)}
+            />
 
-        {palette.menu}
+            <div className="add-menu-wrap">
+              <button
+                className="icon-btn"
+                title="Add files"
+                aria-label="Add files"
+                aria-haspopup="menu"
+                aria-expanded={addMenuOpen}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setAddMenuOpen((open) => !open);
+                }}
+                disabled={uploading}
+              >
+                <Paperclip size={19} />
+              </button>
+              {addMenuOpen && (
+                <div className="add-menu" role="menu">
+                  <button
+                    role="menuitem"
+                    onClick={() => {
+                      setAddMenuOpen(false);
+                      fileInput.current?.click();
+                    }}
+                  >
+                    <Paperclip size={17} />
+                    <span>Upload file</span>
+                  </button>
+                  <button
+                    role="menuitem"
+                    onClick={() => {
+                      setAddMenuOpen(false);
+                      folderInput.current?.click();
+                    }}
+                  >
+                    <Folder size={17} />
+                    <span>Upload folder</span>
+                  </button>
+                </div>
+              )}
+            </div>
 
-        <div className="prompt-bar">
-          <input ref={fileInput} type="file" hidden onChange={(e) => void upload(e.target.files)} />
-          <input
-            ref={folderInput}
-            type="file"
-            hidden
-            multiple
-            {...({ webkitdirectory: "", directory: "" } as Record<string, string>)}
-            onChange={(e) => void upload(e.target.files)}
-          />
+            {onTaskModeChange && (
+              <label className="chip task-mode-chip" title="How the agent should work on this request">
+                {taskModeIcon()}
+                <AppSelect
+                  className="task-mode-trigger"
+                  value={taskMode}
+                  onChange={(value) => onTaskModeChange(value as TaskMode)}
+                  options={[
+                    { value: "default", label: "Default" },
+                    { value: "plan", label: "Plan first" },
+                    { value: "ask", label: "Ask" },
+                    { value: "swarm", label: "Swarm" },
+                  ]}
+                  ariaLabel="Task mode"
+                />
+              </label>
+            )}
 
-          <div className="add-menu-wrap">
             <button
-              className="icon-btn"
-              title="Add files"
-              aria-label="Add files"
-              aria-haspopup="menu"
-              aria-expanded={addMenuOpen}
+              className="chip"
               onClick={(e) => {
                 e.stopPropagation();
-                setAddMenuOpen((open) => !open);
+                setAddMenuOpen(false);
+                setPickerOpen(false);
+                setModelPickerOpen((open) => !open);
               }}
-              disabled={uploading}
+              title={provider ? `${provider.name} · ${modelId ?? "Select model"}` : "Change model"}
             >
-              <Paperclip size={19} />
+              {provider && <ProviderLogo provider={provider} size={18} />}
+              <span className="chip-label">{modelId ?? "Select model"}</span>
             </button>
-            {addMenuOpen && (
-              <div className="add-menu" role="menu">
-                <button
-                  role="menuitem"
-                  onClick={() => {
-                    setAddMenuOpen(false);
-                    fileInput.current?.click();
-                  }}
-                >
-                  <Paperclip size={17} />
-                  <span>Upload file</span>
-                </button>
-                <button
-                  role="menuitem"
-                  onClick={() => {
-                    setAddMenuOpen(false);
-                    folderInput.current?.click();
-                  }}
-                >
-                  <Folder size={17} />
-                  <span>Upload folder</span>
-                </button>
-              </div>
-            )}
-          </div>
 
-          {onTaskModeChange && (
-            <label className="chip task-mode-chip" title="How the agent should work on this request">
-              {taskModeIcon()}
-              <AppSelect
-                className="task-mode-trigger"
-                value={taskMode}
-                onChange={(value) => onTaskModeChange(value as TaskMode)}
-                options={[
-                  { value: "default", label: "Default" },
-                  { value: "plan", label: "Plan first" },
-                  { value: "ask", label: "Ask" },
-                  { value: "swarm", label: "Swarm" },
-                ]}
-                ariaLabel="Task mode"
+            {combos.length > 0 && onComboSelect && (
+              <ComboPicker
+                combos={combos}
+                comboId={comboId}
+                onSelect={onComboSelect}
+                onOpen={() => setAddMenuOpen(false)}
               />
-            </label>
-          )}
-
-          <button
-            className="chip"
-            onClick={(e) => {
-              e.stopPropagation();
-              setAddMenuOpen(false);
-              setPickerOpen(false);
-              setModelPickerOpen((open) => !open);
-            }}
-            title={provider ? `${provider.name} · ${modelId ?? "Select model"}` : "Change model"}
-          >
-            {provider && <ProviderLogo provider={provider} size={18} />}
-            <span className="chip-label">{modelId ?? "Select model"}</span>
-          </button>
-
-          {combos.length > 0 && onComboSelect && (
-            <ComboPicker
-              combos={combos}
-              comboId={comboId}
-              onSelect={onComboSelect}
-              onOpen={() => setAddMenuOpen(false)}
-            />
-          )}
-
-          <div className="prompt-actions">
-            {busy && hasContent && (
-              <button
-                type="button"
-                className="queue-btn"
-                onClick={submit}
-                disabled={uploading}
-                title="Add to queue"
-                aria-label="Add to queue"
-              >
-                <ListPlus size={15} />
-                <span>Add to queue</span>
-              </button>
             )}
-            {modeId && onModeSelect && (
+
+            <div className="prompt-actions">
+              {busy && hasContent && (
+                <button
+                  type="button"
+                  className="queue-btn"
+                  onClick={submit}
+                  disabled={uploading}
+                  title="Add to queue"
+                  aria-label="Add to queue"
+                >
+                  <ListPlus size={15} />
+                  <span>Add to queue</span>
+                </button>
+              )}
+              {modeId && onModeSelect && (
+                <button
+                  type="button"
+                  className="mode-badge"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onModeSelect(null);
+                  }}
+                  title={`${selectedMode?.description || selectedMode?.name || "Mode"} — click to remove`}
+                  aria-label={`Remove ${selectedMode?.name ?? "mode"} mode`}
+                >
+                  <ModeIcon icon={selectedMode?.icon} color="var(--info-text)" size={13} />
+                  <span>{selectedMode?.name ?? "Deleted mode"}</span>
+                  <X className="mode-badge-x" size={11} />
+                </button>
+              )}
               <button
                 type="button"
-                className="mode-badge"
+                className={`voice-btn${listening ? " listening" : ""}`}
                 onClick={(event) => {
                   event.stopPropagation();
-                  onModeSelect(null);
+                  toggleVoiceTyping();
                 }}
-                title={`${selectedMode?.description || selectedMode?.name || "Mode"} — click to remove`}
-                aria-label={`Remove ${selectedMode?.name ?? "mode"} mode`}
+                disabled={!voiceSupported}
+                title={
+                  voiceSupported
+                    ? listening
+                      ? "Stop voice typing"
+                      : "Voice typing"
+                    : "Voice typing is not supported in this browser"
+                }
+                aria-label={listening ? "Stop voice typing" : "Start voice typing"}
+                aria-pressed={listening}
               >
-                <ModeIcon icon={selectedMode?.icon} color="var(--info-text)" size={13} />
-                <span>{selectedMode?.name ?? "Deleted mode"}</span>
-                <X className="mode-badge-x" size={11} />
+                <AudioLines size={17} />
               </button>
-            )}
-            <button
-              type="button"
-              className={`voice-btn${listening ? " listening" : ""}`}
-              onClick={(event) => {
-                event.stopPropagation();
-                toggleVoiceTyping();
-              }}
-              disabled={!voiceSupported}
-              title={
-                voiceSupported
-                  ? listening
-                    ? "Stop voice typing"
-                    : "Voice typing"
-                  : "Voice typing is not supported in this browser"
-              }
-              aria-label={listening ? "Stop voice typing" : "Start voice typing"}
-              aria-pressed={listening}
-            >
-              <AudioLines size={17} />
-            </button>
-            {busy ? (
-              <button
-                type="button"
-                className="send-btn stop"
-                onClick={() => onAbort?.()}
-                title="Stop agent"
-                aria-label="Stop agent"
-              >
-                <StopPebble />
-                <Square className="stop-glyph" size={19} fill="currentColor" />
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="send-btn"
-                onClick={submit}
-                disabled={!hasContent}
-                title="Send message"
-                aria-label="Send message"
-              >
-                <ArrowUp size={19} />
-              </button>
-            )}
+              {busy ? (
+                <button
+                  type="button"
+                  className="send-btn stop"
+                  onClick={() => onAbort?.()}
+                  title="Stop agent"
+                  aria-label="Stop agent"
+                >
+                  <StopPebble />
+                  <Square className="stop-glyph" size={19} fill="currentColor" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="send-btn"
+                  onClick={submit}
+                  disabled={!hasContent}
+                  title="Send message"
+                  aria-label="Send message"
+                >
+                  <ArrowUp size={19} />
+                </button>
+              )}
+            </div>
           </div>
         </div>
+
+        <PromptApps />
       </div>
 
       {modesRow && (pins.length > 0 || (modes.length > 0 && onModeSelect)) && (
