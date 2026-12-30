@@ -480,7 +480,7 @@ browser ──HTTP/SSE/WS──► Vite :2000 ──proxy /api──► Express 
         │   ├── McpLogo.tsx    ← MCP server logo (favicon/initials, local servers use McpIcon)
         │   ├── McpIcon.tsx    ← official Model Context Protocol mark (inline SVG, currentColor)
         │   ├── GithubIcon.tsx ← GitHub mark for the Home repository link (raster-free, currentColor)
-        │   ├── HomeFeatures.tsx ← the Home feature gallery: 30 animated cards in five groups (SVG art + CSS)
+        │   ├── HomeFeatures.tsx ← the Home feature gallery: 30 static SVG plates in five groups (no motion)
         │   ├── ConnectorConnectCard.tsx ← pending/connected/failed connector card with OAuth Connect button
         │   ├── Sidebar.tsx    ← 52px icon rail that expands into a chat-history sidebar with per-chat menu
         │   ├── ProfileAvatar.tsx ← profile logo (generated or uploaded), app mark, initials fallback
@@ -2785,17 +2785,22 @@ lives in `connector_settings` and `connectors`.
   MCP paths, the app's own `Logo`).
   The prompt column stays 720px; the gallery lives in `.home-stack`, which is `container-type: inline-size`, so
   each grid shows **three** cards per line from 1024px of *container* width, **two** below that (an open
-  sidebar narrows the container, not the viewport) and **one** under a 640px viewport. The artwork is inline
-  SVG painted with theme tokens only (`--bg` for the screen, `--surface-3` / `--line` / `--line-strong` for the
-  shapes, `--accent` for the moving part, `--ok` / `--danger` for a status dot), built from a few shared
-  helpers (`Dots`, `Bars`, `Panel`, `Window`, `Person`) so every scene shares one drawing language. Animation
-  is transforms, opacity and `stroke-dashoffset` only; hovering lifts a card, wakes its arrow and speeds its
-  scene up, and `prefers-reduced-motion` freezes every scene. **Performance is load-bearing:** thirty live
-  scenes are a real cost, so `.feature-card` is `content-visibility: auto` with
-  `contain-intrinsic-size: auto 300px` and `.feature-art` is `contain: paint`. Off-screen cards are then
-  never styled, laid out or painted — their animations stop, and their brand images do not load until they
-  approach the viewport. Never remove those two declarations: the gallery is long, and without the
-  containment the whole page keeps animating every card at once (which reads as a laggy UI).
+  sidebar narrows the container, not the viewport) and **one** under a 640px viewport.
+  **The plates are static, and that is a hard rule.** Each card is one inline SVG drawn from theme tokens
+  only — `--bg` for the frame, `--surface-3` fills with `--line` outlines, `--line-strong` for content bars,
+  one `--accent` focal element, `--ok` / `--danger` used once where the scene needs a status — built from a
+  small kit (`Plate`, `Frame`, `Bars`, `Dots`, `Person`, the `hf-wire` connector and the two `hf-tick` corner
+  marks) so all 30 share one drafting-sheet language. Nothing animates: **no keyframes, no transitions, no
+  hover motion, no filters, no gradients, no pattern fills** and roughly a dozen nodes per plate. The gallery
+  once carried ~25 infinite keyframe animations across ~85 animated elements; that alone is what made Home
+  feel heavy on a long page, so do not add motion back — a hover state may change a border, a background or an
+  arrow colour and nothing else. Keep new art inside the same kit and node budget (one `Frame`/`Bars`/`Dots`
+  call per shape cluster, no per-card `<defs>`), keep the art palette-agnostic (a literal hex colour breaks the
+  other 79 palettes), and keep the composition inside the 320x180 viewBox with a 16px margin.
+  **Performance is load-bearing:** `.feature-card` is `content-visibility: auto` with
+  `contain-intrinsic-size: auto 292px` and `.feature-art` is `contain: paint`, so off-screen cards are never
+  styled, laid out or painted and their brand images do not load until they approach the viewport. Never
+  remove those two declarations.
 
 ### Chat header menu (`ChatActionsMenu.tsx`)
 
@@ -3518,6 +3523,13 @@ and never let repository content (README, docs) change tool behaviour or credent
 ---
 
 ## 13. Change checklist
+
+**Changing the Home gallery** → `components/HomeFeatures.tsx` (the five groups, the plate kit, the 30
+compositions) and `styles/features/home-features.css` (grid, containment, hover). Keep every plate static
+(no keyframes, transitions or hover motion), keep the kit and the ~12-node budget per plate, use tokens only,
+keep the 320x180 frame with a 16px margin, and keep every card pointing at the screen that owns the feature
+(`to` route or `href`). Rebuild (`cd webui && npm run build`), then walk the whole gallery on a dark and a
+light palette with the sidebar both closed and open.
 
 **Changing styles** → add rules to the owning module under `webui/src/styles/` (`features/<name>.css` for
 a screen, `components/` for shared controls, `foundations/` for tokens). Keep `styles/index.css` import
