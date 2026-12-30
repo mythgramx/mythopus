@@ -722,6 +722,8 @@ export interface Skill {
   directory: string;
   skillFile: string;
   external: boolean;
+  /** True when Mythopus ships this skill in its built-in catalogue. */
+  builtin: boolean;
 }
 
 export interface SkillsResponse {
@@ -729,6 +731,11 @@ export interface SkillsResponse {
   skillsDir: string;
   skillsFile: string;
   count: number;
+  builtinCount: number;
+  builtinTotal: number;
+  missingBuiltins: string[];
+  catalogVersion: number;
+  catalogCurrent: boolean;
   directoryExists: boolean;
   registryExists: boolean;
   registryValid: boolean;

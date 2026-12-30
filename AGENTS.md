@@ -64,7 +64,7 @@ npm run dev                     # backend, tsx watch (does not start the UI)
 npm start                       # backend, no watch
 cd webui && npm run dev         # UI dev server on :2000 with /api proxy
 
-npm test                        # activity + tool + modes + task modes + terminal + custom-agent + context + failover + retry + composio + mcp + acp + search + scrape + memory + knowledge + teams (incl. CEO + prompts) + schedules + daemon + voice + channels + profiles + storage + instructions + prompt context + kanban + permissions + datadir + session suite  (631 tests)
+npm test                        # activity + tool + modes + task modes + terminal + custom-agent + context + failover + retry + composio + mcp + acp + search + scrape + memory + knowledge + teams (incl. CEO + prompts) + schedules + daemon + voice + channels + profiles + storage + instructions + prompt context + kanban + permissions + datadir + session suite  (703 tests)
 npm run acp                     # ACP agent over stdio (same as `npx --yes mythopus`)
 
 npm run daemon -- start         # supervisor + server detached (survives terminal close / crash / reboot)
@@ -248,7 +248,10 @@ browser ──HTTP/SSE/WS──► Vite :2000 ──proxy /api──► Express 
 │   │   ├── store.ts           ← board, column, card, checklist, label, comment and activity persistence
 │   │   └── kanban.test.ts     ← templates, WIP limits, reorder, block/unblock, archive, activity log
 │   ├── skills/
-│   │   └── index.ts           ← skills.json registry, create/copy/import/update/delete, repair
+│   │   ├── index.ts           ← skills.json registry, built-in seeding/restore, create/copy/import/update/delete, repair
+│   │   ├── builtins.ts        ← the 47-skill built-in catalogue (name, category, source, licence) + version
+│   │   ├── builtin/<name>/    ← vendored skill bodies (SKILL.md, references, scripts) + SOURCE.md provenance
+│   │   └── skills.test.ts     ← seeding, non-destructive re-seed, restore, prune, shadowing, topic coverage
 │   ├── subagents/
 │   │   ├── store.ts           ← `.mythopus/sub-agent/sub-agent.json` registry + system-prompt.md files
 │   │   ├── tools.ts           ← allowed-tool filtering (forbidden tools never exposed)
@@ -877,11 +880,41 @@ Models, metadata, settings UI and streaming all derive from the definition.
 ### 6.8 Skills (`src/skills/`)
 
 * Store: `.mythopus/skills/` with `skills.json` at its root. Each registry row is
-  `{name, description, path}` where `path` is the absolute SKILL.md path.
+  `{name, description, path, builtin?}` where `path` is the absolute SKILL.md path; the file also records
+  `builtinCatalogVersion`, the catalogue version last seeded into that store.
 * Boot calls `ensureSkillsStore()`; every list/read call also ensures the folder and registry exist. A missing or
-  corrupt `skills.json` is backed up (`skills.json.bak-<ts>`) and recreated. `reconcileUnlocked()` scans
-  `.mythopus/skills/<name>/SKILL.md`, drops entries whose files vanished, and adds directories that are missing
-  from the registry.
+  corrupt `skills.json` is backed up (`skills.json.bak-<ts>`) and recreated with `builtinCatalogVersion: 0`, so a
+  wiped store is re-seeded. `reconcileUnlocked()` scans `.mythopus/skills/<name>/SKILL.md`, drops entries whose
+  files vanished, and adds directories that are missing from the registry (adopted folders that belong to the
+  catalogue are flagged `builtin`).
+
+**Built-in catalogue — 47 skills ship with the app** (`src/skills/builtins.ts`, bodies under
+`src/skills/builtin/<name>/`). They cover agent capability (planning, TDD, debugging, code review,
+verification, parallel and sub-agent dispatch, worktrees, brainstorming, MCP), design and interface
+(frontend, Apple motion, animation craft, canvas art, themes, brand), websites and web testing, 2D and 3D
+games (Phaser, three.js, Godot 2D/3D, game feel, game UI), mobile (native feel, Swift, Expo animation),
+documents/slides/sheets/data (docx, pdf, pptx, xlsx, docs, CSV and exploratory analysis), media generation
+(algorithmic art, GIFs, image direction), writing (articles, marketing copy, comms), skill authoring, and
+browser automation (`agent-browser`, `playwright-cli` — the two the product advertises).
+
+* **Every vendored skill is complete**: `SKILL.md` plus the `references/`, `scripts/`, `templates/` and
+  `assets/` the upstream authors shipped, and a `SOURCE.md` recording the upstream repository, path, commit,
+  licence and anything trimmed for distribution (the OOXML XSD dumps in docx/pptx/xlsx and the 5 MB font
+  bundle in canvas-design). Sources are all permissive: Apache-2.0 (anthropics/skills,
+  gamedev-skills/awesome-gamedev-agent-skills, microsoft/playwright-cli, vercel-labs/agent-browser) and MIT
+  (obra/superpowers, emilkowalski/skills, mattpocock/skills, Leonxlnx/taste-skill, K-Dense-AI). Only
+  `csv-operations` is written for this repo.
+* **Seeding** (`seedBuiltinsUnlocked()`) runs from `ensureSkillsStore()`, `listSkills()` and the status read,
+  and is guarded by `BUILTIN_SKILLS_CATALOG_VERSION` vs the version in `skills.json`. A mismatch copies the
+  missing skills, prunes built-ins that left the catalogue (folder included) and rewrites the registry. It
+  **never overwrites** a skill directory that already exists, never touches a user-created skill that owns a
+  built-in name, and never resurrects a deleted built-in — that needs `restoreBuiltinSkills()`
+  (`POST /api/skills/builtin/restore`, the Skills page's *Restore built-ins* action).
+* **Bump `BUILTIN_SKILLS_CATALOG_VERSION` whenever the catalogue or a vendored body changes**, or the app
+  keeps the copy already in a user's data directory. A description stored by an older parser (the YAML
+  block-scalar markers `>`/`|`) is refreshed from the file during seeding.
+* The vendored tree is excluded from `tsc` and `oxlint` (`src/skills/builtin` is data, not app code) and from
+  the agent's `.agents/` skills — do not wire the two together.
 * `create_skill` copies a completed source directory (skipping symlinks) into `.mythopus/skills/<name>`, verifies
   `SKILL.md`, and registers it. `list_skills` returns name, description and the absolute SKILL.md path so the agent
   can `file_read` it. The UI uses the same store for create/edit/rename/delete/import/repair.
@@ -2696,6 +2729,7 @@ lives in `connector_settings` and `connectors`.
 | `DELETE` | `/api/skills/:name` | delete the skill folder and unregister it |
 | `POST` | `/api/skills/import` | import a skills.json registry (`{registry}` or raw JSON) |
 | `POST` | `/api/skills/repair` | recreate a missing skills folder/registry and rescan |
+| `POST` | `/api/skills/builtin/restore` | recreate the built-in skills the user deleted → status (`builtinCount`, `missingBuiltins`) |
 | `GET` | `/api/skills/registry` | raw registry JSON + paths |
 | `GET` · `POST` | `/api/memory` | memory files + settings + paths / create `{filename, description, content?, sendWithFirstRequest?}` |
 | `GET` · `PATCH` · `DELETE` | `/api/memory/:id` | file + content / update `{filename?, description?, content?, sendWithFirstRequest?}` / delete (built-ins are protected) |
@@ -3730,6 +3764,15 @@ hooks in `src/server/index.ts`, `MemoryAgentDialog.tsx` + the brain button in `C
 `features/memory-agent.css`. Keep the main context system-prompt-free and untruncated, keep writes inside
 `.mythopus/memory`, keep one live run per chat, keep the timer armed only by a user message (never re-armed by a
 finished pass), keep the 2 s flush + RAM-tail contract, and run `npm test` plus `npm run build`.
+
+**Changing the built-in skill catalogue** → add the complete upstream folder under `src/skills/builtin/<name>/`
+(SKILL.md + references/scripts/templates, never a lone SKILL.md), write its `SOURCE.md` (repo, path, commit,
+licence, trims), add the row to `BUILTIN_SKILLS` in `src/skills/builtins.ts` with a real category, and **bump
+`BUILTIN_SKILLS_CATALOG_VERSION`**. Keep every skill inside the requested topics (UI, slides, docs, sheets,
+CSV, media, writing, mobile, 2D/3D games, agent capability, browser), keep `agent-browser` and
+`playwright-cli` in the list, and keep `src/skills/builtin` in the `tsconfig`/`oxlint` ignore lists. Run
+`npm test` (`src/skills/skills.test.ts` enforces folder completeness, provenance, topic coverage and the
+non-destructive seeding rules) and check the Skills page badge and the restore card in the browser.
 
 **Changing skills** → update `src/skills/index.ts`, the `create_skill` / `list_skills` tools, `src/server/routes/skills.ts`,
 `webui/src/pages/Skills.tsx`, and keep `skills.json` rows `{name, description, path}` with an absolute SKILL.md path.

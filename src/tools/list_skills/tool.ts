@@ -20,10 +20,13 @@ export const listSkillsTool = defineTool({
       const body = skills
         .map(
           (skill, index) =>
-            `${index + 1}. ${skill.name}\n   Description: ${skill.description || "(no description)"}\n   SKILL.md: ${skill.path}`,
+            `${index + 1}. ${skill.name}${skill.builtin ? " (built-in)" : ""}\n   Description: ${skill.description || "(no description)"}\n   SKILL.md: ${skill.path}`,
         )
         .join("\n\n");
-      return ok(`Available skills (${skills.length}):\n\n${body}\n\nRead a skill with file_read using its SKILL.md path.`);
+      return ok(
+        `Available skills (${skills.length}):\n\n${body}\n\nRead a skill with file_read using its SKILL.md path. ` +
+          "Skills marked (built-in) ship with Mythopus and can be edited in place; the references and scripts next to their SKILL.md travel with them.",
+      );
     } catch (err) {
       return fail(`Could not list skills: ${(err as Error).message}`);
     }

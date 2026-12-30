@@ -1,6 +1,7 @@
 import { copyFile, mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { datadir } from "../datadir/index.ts";
+import { BUILTIN_SKILLS, BUILTIN_SKILLS_CATALOG_VERSION, builtinSkill, builtinSkillsRoot } from "./builtins.ts";
 import { Mutex } from "../util/async.ts";
 import { createLogger } from "../util/logger.ts";
 
@@ -15,6 +16,8 @@ export interface SkillRecord {
   description: string;
   /** Absolute path to the skill's SKILL.md. */
   path: string;
+  /** True when Mythopus ships this skill as part of its built-in catalogue. */
+  builtin?: boolean;
 }
 
 export interface SkillView extends SkillRecord {
@@ -22,12 +25,15 @@ export interface SkillView extends SkillRecord {
   skillFile: string;
   /** True when the skill lives outside .mythopus/skills (imported by path only). */
   external: boolean;
+  builtin: boolean;
 }
 
 export interface SkillRegistry {
   version: number;
   updatedAt: number;
   skills: SkillRecord[];
+  /** Catalogue version last seeded into this store; absent on stores from older releases. */
+  builtinCatalogVersion?: number;
 }
 
 export interface SkillsStatus {
@@ -35,6 +41,15 @@ export interface SkillsStatus {
   skillsDir: string;
   skillsFile: string;
   count: number;
+  /** How many of `skills` came from the built-in catalogue. */
+  builtinCount: number;
+  /** How many built-in skills the catalogue defines. */
+  builtinTotal: number;
+  /** Built-in skill names that are not in the store (deleted by the user, or not seeded yet). */
+  missingBuiltins: string[];
+  catalogVersion: number;
+  /** True when the store was seeded at the current catalogue version. */
+  catalogCurrent: boolean;
   directoryExists: boolean;
   registryExists: boolean;
   registryValid: boolean;
@@ -42,6 +57,8 @@ export interface SkillsStatus {
 }
 
 const lock = new Mutex();
+/** Catalogue version recorded in skills.json, refreshed by every registry read. */
+let catalogVersion = 0;
 
 function skillsDir(): string {
   return datadir.skills;
@@ -113,15 +130,38 @@ function unquote(value: string): string {
   return trimmed;
 }
 
+/**
+ * Read a YAML scalar that may continue over indented lines, including the `>` (folded) and `|`
+ * (literal) block styles that most published skills use for long descriptions.
+ */
+function frontmatterScalar(block: string, key: string): string {
+  const lines = block.split(/\r?\n/);
+  const start = lines.findIndex((line) => new RegExp(`^${key}\\s*:`).test(line));
+  if (start === -1) return "";
+  const inline = lines[start].replace(new RegExp(`^${key}\\s*:`), "").trim();
+  if (inline && !/^[>|][+-]?$/.test(inline)) return unquote(inline);
+  if (!/^[>|][+-]?$/.test(inline)) return "";
+
+  const folded = inline.startsWith(">");
+  const collected: string[] = [];
+  for (const line of lines.slice(start + 1)) {
+    if (line.trim() === "") {
+      collected.push("");
+      continue;
+    }
+    if (!/^\s/.test(line)) break;
+    collected.push(line.replace(/^\s+/, ""));
+  }
+  const text = folded ? collected.join(" ").replace(/\s+/g, " ") : collected.join("\n");
+  return unquote(text.trim());
+}
+
 async function descriptionFromFile(skillFile: string, name: string): Promise<string> {
   const content = await readFile(skillFile, "utf8").catch(() => "");
   const block = frontmatter(content);
   if (block) {
-    const match = /^description\s*:\s*(.+)$/m.exec(block);
-    if (match) {
-      const value = unquote(match[1]).replace(/\s+/g, " ").trim();
-      if (value) return value.slice(0, MAX_DESCRIPTION);
-    }
+    const value = frontmatterScalar(block, "description").replace(/\s+/g, " ").trim();
+    if (value) return value.slice(0, MAX_DESCRIPTION);
   }
   const body = content.replace(/^\uFEFF/, "").replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, "");
   const line = body
@@ -146,7 +186,8 @@ function parseRegistry(raw: string): SkillRecord[] {
     const path = String((entry as { path?: unknown }).path ?? "").trim();
     if (!path) continue;
     const description = String((entry as { description?: unknown }).description ?? "").trim().slice(0, MAX_DESCRIPTION);
-    records.set(name, { name, description, path });
+    const builtin = (entry as { builtin?: unknown }).builtin === true;
+    records.set(name, builtin ? { name, description, path, builtin: true } : { name, description, path });
   }
   return [...records.values()];
 }
@@ -162,11 +203,23 @@ async function resolveSkillFile(rawPath: string): Promise<string | null> {
   return info.isFile() ? absolute : null;
 }
 
+function registryVersion(raw: string): number {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      const value = Number((parsed as { builtinCatalogVersion?: unknown }).builtinCatalogVersion);
+      return Number.isFinite(value) ? value : 0;
+    }
+  } catch {}
+  return 0;
+}
+
 async function writeRegistryUnlocked(records: SkillRecord[]): Promise<void> {
   const registry: SkillRegistry = {
     version: REGISTRY_VERSION,
     updatedAt: Date.now(),
     skills: [...records].toSorted((a, b) => a.name.localeCompare(b.name)),
+    builtinCatalogVersion: catalogVersion,
   };
   await mkdir(skillsDir(), { recursive: true });
   await writeFile(skillsFile(), `${JSON.stringify(registry, null, 2)}\n`, "utf8");
@@ -181,6 +234,8 @@ async function ensureStoreUnlocked(): Promise<void> {
     if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
   }
   if (raw === null) {
+    // A brand-new store has never been seeded, so the catalogue version starts at 0.
+    catalogVersion = 0;
     await writeRegistryUnlocked([]);
     return;
   }
@@ -194,6 +249,7 @@ async function ensureStoreUnlocked(): Promise<void> {
     const backup = `${skillsFile()}.bak-${Date.now()}`;
     await rename(skillsFile(), backup).catch(() => {});
     log.warn(`skills.json was invalid; backed it up to ${backup} and recreated it`);
+    catalogVersion = 0;
     await writeRegistryUnlocked([]);
   }
 }
@@ -201,6 +257,7 @@ async function ensureStoreUnlocked(): Promise<void> {
 async function readRegistryUnlocked(): Promise<SkillRecord[]> {
   await ensureStoreUnlocked();
   const raw = await readFile(skillsFile(), "utf8");
+  catalogVersion = registryVersion(raw);
   try {
     return parseRegistry(raw);
   } catch {
@@ -230,11 +287,13 @@ async function reconcileUnlocked(): Promise<SkillRecord[]> {
       if (!existing.description) existing.description = await descriptionFromFile(skillFile, entry.name);
       continue;
     }
-    byName.set(entry.name, {
+    const adopted: SkillRecord = {
       name: entry.name,
       description: await descriptionFromFile(skillFile, entry.name),
       path: skillFile,
-    });
+    };
+    if (builtinSkill(entry.name)) adopted.builtin = true;
+    byName.set(entry.name, adopted);
   }
 
   const next = [...byName.values()].toSorted((a, b) => a.name.localeCompare(b.name));
@@ -246,7 +305,7 @@ function toView(record: SkillRecord): SkillView {
   const skillFile = resolve(record.path);
   const directory = dirname(skillFile);
   const external = !isInside(skillsDir(), directory) || resolve(directory) === resolve(skillsDir());
-  return { ...record, path: skillFile, skillFile, directory, external };
+  return { ...record, path: skillFile, skillFile, directory, external, builtin: record.builtin === true };
 }
 
 async function copyTree(source: string, destination: string): Promise<void> {
@@ -264,7 +323,81 @@ async function copyTree(source: string, destination: string): Promise<void> {
   }
 }
 
+/**
+ * Copy one vendored skill into the store. Never overwrites an existing directory: when one is
+ * already there, its SKILL.md is registered as-is so an edited built-in survives every boot.
+ */
+/** A YAML block marker (`>`, `|`, `>-`) stored as a description by an older parser. */
+function isPlaceholderDescription(description: string | undefined): boolean {
+  const value = (description ?? "").trim();
+  return !value || /^[>|][+-]?$/.test(value);
+}
+
+async function copyBuiltinUnlocked(name: string): Promise<{ skillFile: string; description: string } | null> {
+  const source = join(builtinSkillsRoot(), name);
+  const destination = join(skillsDir(), name);
+  const skillFile = join(destination, "SKILL.md");
+  if (await exists(destination)) {
+    if (!(await isFile(skillFile))) return null;
+    return { skillFile, description: await descriptionFromFile(skillFile, name) };
+  }
+  if (!(await isDirectory(source)) || !(await isFile(join(source, "SKILL.md")))) return null;
+  await copyTree(source, destination);
+  if (!(await isFile(skillFile))) {
+    await rm(destination, { recursive: true, force: true }).catch(() => {});
+    return null;
+  }
+  return { skillFile, description: await descriptionFromFile(skillFile, name) };
+}
+
+/**
+ * Seed the built-in catalogue into the store. Runs on boot and whenever the store is read at an
+ * older catalogue version. A user-created skill that owns a built-in name is left alone, a
+ * deleted built-in stays deleted until `restoreBuiltinSkills()`, and a built-in that left the
+ * catalogue is pruned with its folder.
+ */
+async function seedBuiltinsUnlocked(options: { force?: boolean } = {}): Promise<number> {
+  const records = await readRegistryUnlocked();
+  if (!options.force && catalogVersion === BUILTIN_SKILLS_CATALOG_VERSION) return 0;
+  const byName = new Map(records.map((record) => [record.name, record]));
+  const catalogue = new Set(BUILTIN_SKILLS.map((skill) => skill.name));
+
+  for (const record of records) {
+    if (!record.builtin || catalogue.has(record.name)) continue;
+    const directory = dirname(record.path);
+    if (isInside(skillsDir(), directory) && resolve(directory) !== resolve(skillsDir())) {
+      await rm(directory, { recursive: true, force: true }).catch(() => {});
+    }
+    byName.delete(record.name);
+    log.info(`pruned built-in skill “${record.name}” (no longer in the catalogue)`);
+  }
+
+  let seeded = 0;
+  for (const def of BUILTIN_SKILLS) {
+    const existing = byName.get(def.name);
+    if (existing && !existing.builtin) continue;
+    const copied = await copyBuiltinUnlocked(def.name);
+    if (!copied) {
+      log.warn(`built-in skill “${def.name}” is missing from ${builtinSkillsRoot()}`);
+      continue;
+    }
+    if (!existing) seeded += 1;
+    byName.set(def.name, {
+      name: def.name,
+      description: isPlaceholderDescription(existing?.description) ? copied.description : `${existing?.description}`,
+      path: copied.skillFile,
+      builtin: true,
+    });
+  }
+
+  catalogVersion = BUILTIN_SKILLS_CATALOG_VERSION;
+  await writeRegistryUnlocked([...byName.values()]);
+  if (seeded) log.info(`seeded ${seeded} built-in skills into ${skillsDir()}`);
+  return seeded;
+}
+
 async function statusUnlocked(): Promise<SkillsStatus> {
+  await seedBuiltinsUnlocked();
   const directoryExistsBefore = await isDirectory(skillsDir());
   const registryExistsBefore = await isFile(skillsFile());
   let registryValidBefore = false;
@@ -280,11 +413,17 @@ async function statusUnlocked(): Promise<SkillsStatus> {
     JSON.parse(await readFile(skillsFile(), "utf8"));
     registryValid = true;
   } catch {}
+  const present = new Set(records.map((record) => record.name));
   return {
     skills: records.map(toView),
     skillsDir: skillsDir(),
     skillsFile: skillsFile(),
     count: records.length,
+    builtinCount: records.filter((record) => record.builtin).length,
+    builtinTotal: BUILTIN_SKILLS.length,
+    missingBuiltins: BUILTIN_SKILLS.filter((skill) => !present.has(skill.name)).map((skill) => skill.name),
+    catalogVersion,
+    catalogCurrent: catalogVersion === BUILTIN_SKILLS_CATALOG_VERSION,
     directoryExists: await isDirectory(skillsDir()),
     registryExists: await isFile(skillsFile()),
     registryValid,
@@ -295,6 +434,7 @@ async function statusUnlocked(): Promise<SkillsStatus> {
 /** Create .mythopus/skills and skills.json if missing, then reconcile disk with the registry. */
 export async function ensureSkillsStore(): Promise<SkillView[]> {
   return lock.run(async () => {
+    await seedBuiltinsUnlocked();
     const records = await reconcileUnlocked();
     return records.map(toView);
   });
@@ -302,8 +442,18 @@ export async function ensureSkillsStore(): Promise<SkillView[]> {
 
 export async function listSkills(): Promise<SkillView[]> {
   return lock.run(async () => {
+    await seedBuiltinsUnlocked();
     const records = await reconcileUnlocked();
     return records.map(toView);
+  });
+}
+
+/** Recreate the built-in skills the user deleted. Never overwrites a skill that exists. */
+export async function restoreBuiltinSkills(): Promise<SkillsStatus> {
+  return lock.run(async () => {
+    const seeded = await seedBuiltinsUnlocked({ force: true });
+    if (seeded) log.info(`restored ${seeded} built-in skills`);
+    return statusUnlocked();
   });
 }
 
@@ -423,6 +573,7 @@ export async function updateSkill(
     }
 
     const updated: SkillRecord = { name: nextName, description, path: skillFile };
+    if (record.builtin) updated.builtin = true;
     const next = records.filter((value) => value.name !== name && value.name !== nextName).concat(updated);
     await writeRegistryUnlocked(next);
     return toView(updated);
@@ -508,7 +659,8 @@ export async function importSkills(input: unknown): Promise<{
             throw new Error("the imported skill is missing SKILL.md");
           }
         }
-        byName.set(name, { name, description, path: skillFile });
+        const previous = byName.get(name);
+        byName.set(name, previous?.builtin ? { name, description, path: skillFile, builtin: true } : { name, description, path: skillFile });
         imported += 1;
       } catch (err) {
         errors.push(`#${index + 1}: ${(err as Error).message}`);

@@ -38,6 +38,7 @@ export function SkillsPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [repairing, setRepairing] = useState(false);
+  const [restoring, setRestoring] = useState(false);
 
   const [editor, setEditor] = useState<EditorState | null>(null);
   const [editorBusy, setEditorBusy] = useState(false);
@@ -258,6 +259,23 @@ export function SkillsPage() {
     }
   };
 
+  const restoreBuiltins = async () => {
+    setRestoring(true);
+    setError(null);
+    try {
+      const res = await api.restoreBuiltinSkills();
+      setData(res);
+      const restored = res.builtinCount;
+      setNotice(`Built-in skills restored · ${plural(restored, "built-in skill")} available.`);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setRestoring(false);
+    }
+  };
+
+  const builtinCount = skills.filter((skill) => skill.builtin).length;
+  const missingBuiltins = data?.missingBuiltins ?? [];
   const externalCount = skills.filter((skill) => skill.external).length;
   const registryState = data ? (data.registryValid && data.registryExists ? "ok" : "needs repair") : "—";
 
@@ -295,6 +313,21 @@ export function SkillsPage() {
             </div>
           )}
 
+          {missingBuiltins.length > 0 && (
+            <div className="skill-missing-card" role="alert">
+              <strong>{plural(missingBuiltins.length, "built-in skill")} missing</strong>
+              <p>
+                Mythopus ships {data?.builtinTotal ?? 0} built-in skills. Restoring recreates the ones that were
+                deleted and leaves every skill you have edited untouched.
+              </p>
+              <div className="page-actions">
+                <button className="btn" onClick={() => void restoreBuiltins()} disabled={restoring}>
+                  <RefreshCw size={15} className={restoring ? "spin" : undefined} /> Restore built-in skills
+                </button>
+              </div>
+            </div>
+          )}
+
           <section className="panel">
             <div className="panel-toolbar">
               <div className="search">
@@ -308,7 +341,13 @@ export function SkillsPage() {
               </div>
               <span className="panel-count">
                 {filtered.length === skills.length ? plural(skills.length, "skill") : `${filtered.length} of ${skills.length}`}
+                {builtinCount > 0 ? ` · ${builtinCount} built-in` : ""}
               </span>
+              {missingBuiltins.length > 0 && (
+                <button className="btn" onClick={() => void restoreBuiltins()} disabled={restoring}>
+                  <RefreshCw size={15} className={restoring ? "spin" : undefined} /> Restore built-ins
+                </button>
+              )}
               <button className="icon-btn" onClick={() => void repair()} disabled={repairing} title="Repair / rescan">
                 <RefreshCw size={15} className={repairing ? "spin" : undefined} />
               </button>
@@ -349,6 +388,7 @@ export function SkillsPage() {
                     <div className="list-row-main">
                       <div className="list-row-title">
                         <span className="list-row-name mono">{skill.name}</span>
+                        {skill.builtin && <span className="tag ok">built-in</span>}
                         {skill.external && <span className="tag warn">external</span>}
                       </div>
                       <p className="list-row-sub">{skill.description || "No description"}</p>

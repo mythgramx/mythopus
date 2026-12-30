@@ -175,3 +175,30 @@
     max-height: 92vh;
   }
 }
+
+.skill-missing-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 18px;
+  border: 1px solid var(--danger-line);
+  border-radius: 12px;
+  background: var(--danger-soft);
+}
+
+.skill-missing-card strong {
+  font-size: 13px;
+  color: var(--danger-text);
+}
+
+.skill-missing-card p {
+  margin: 0;
+  max-width: 70ch;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.skill-missing-card .page-actions {
+  margin: 0;
+}

@@ -321,6 +321,7 @@ export const api = {
   importSkills: (registry: unknown) =>
     request<SkillsImportResult>("/skills/import", { method: "POST", body: JSON.stringify({ registry }) }),
   repairSkills: () => request<SkillsResponse>("/skills/repair", { method: "POST" }),
+  restoreBuiltinSkills: () => request<SkillsResponse>("/skills/builtin/restore", { method: "POST" }),
   skillsRegistry: () =>
     request<{ registry: unknown; skillsDir: string; skillsFile: string; skills: Skill[] }>("/skills/registry"),
 

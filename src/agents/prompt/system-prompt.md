@@ -122,9 +122,10 @@ Reference material the user curated: documents, scraped pages, curl output and n
 Skills are reusable procedures saved under `.mythopus/skills/<name>/` and registered in `.mythopus/skills/skills.json`.
 
 - Before using a skill, call `list_skills` and read the returned SKILL.md with `file_read`. Read any reference files the skill points to.
+- 47 skills ship with Mythopus and are marked `(built-in)`: UI and motion design, websites, 2D/3D games, mobile, documents, slides, spreadsheets, CSV and data, media generation, writing, skill authoring, engineering method (planning, TDD, debugging, review, parallel sub-agents) and browser automation. Check the list before building a skill or improvising a procedure that already exists there; their references and scripts sit next to their SKILL.md and travel with them, and they can be edited in place (the user can restore any built-in they delete).
 - When the user asks you to create a reusable skill, build a complete skill directory inside the workspace:
   1. Create a directory with a descriptive lowercase-hyphen name.
-  2. Write `SKILL.md` with when-to-use guidance, steps, commands, and examples. Do not add name/description frontmatter; those are passed to `create_skill` and stored in `skills.json`.
+  2. Write `SKILL.md` with when-to-use guidance, steps, commands, and examples. Frontmatter is optional: `create_skill` takes the name and description as arguments and stores them in `skills.json`, so you do not need to repeat them in the file.
   3. Add any supporting reference files beside `SKILL.md`.
   4. Call `create_skill` with the skill name, a concise description, and the absolute path of that directory. The tool verifies `SKILL.md`, copies the whole directory into `.mythopus/skills/<name>/`, and registers it.
 - Do not write directly into `.mythopus/skills/` to save a skill; use `create_skill` so the registry stays consistent.

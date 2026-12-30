@@ -19,9 +19,10 @@ after(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
-test("list_skills returns an empty-state message, then discovers skills from disk", async () => {
-  const empty: any = await listSkillsTool.execute({}, ctx(root));
-  assert.match(empty.output, /No skills are available/);
+test("list_skills lists the built-ins, then discovers skills from disk", async () => {
+  const builtins: any = await listSkillsTool.execute({}, ctx(root));
+  assert.match(builtins.output, /docx \(built-in\)/);
+  assert.match(builtins.output, /Available skills \(\d+\)/);
 
   const skillDir = join(root, ".mythopus", "skills", "manual-skill");
   await mkdir(skillDir, { recursive: true });
@@ -37,7 +38,8 @@ test("list_skills returns an empty-state message, then discovers skills from dis
   assert.match(result.output, /manual-skill[\\/]SKILL\.md/);
 
   const registry = JSON.parse(await readFile(join(root, ".mythopus", "skills", "skills.json"), "utf8"));
-  assert.equal(registry.skills[0].name, "manual-skill");
+  assert.ok(registry.skills.some((skill: { name: string }) => skill.name === "manual-skill"));
+  assert.equal(registry.skills.filter((skill: { builtin?: boolean }) => skill.builtin).length, registry.skills.length - 1);
 });
 
 test("list_skills recreates a deleted skills.json from the skills directory", async () => {
@@ -48,17 +50,18 @@ test("list_skills recreates a deleted skills.json from the skills directory", as
   assert.match(result.output, /manual-skill/);
 
   const registry = JSON.parse(await readFile(registryFile, "utf8"));
-  assert.equal(registry.skills.length, 1);
-  assert.equal(registry.skills[0].name, "manual-skill");
+  assert.ok(registry.skills.some((skill: { name: string }) => skill.name === "manual-skill"));
+  assert.equal(new Set(registry.skills.map((skill: { name: string }) => skill.name)).size, registry.skills.length);
 });
 
-test("list_skills recreates a deleted skills directory", async () => {
+test("list_skills recreates a deleted skills directory and re-seeds the built-ins", async () => {
   const skillsDir = join(root, ".mythopus", "skills");
   await rm(skillsDir, { recursive: true, force: true });
 
   const result: any = await listSkillsTool.execute({}, ctx(root));
-  assert.match(result.output, /No skills are available/);
+  assert.match(result.output, /docx \(built-in\)/);
 
   const registry = JSON.parse(await readFile(join(skillsDir, "skills.json"), "utf8"));
-  assert.deepEqual(registry.skills, []);
+  assert.ok(registry.skills.length >= 30);
+  assert.ok(registry.builtinCatalogVersion >= 1);
 });

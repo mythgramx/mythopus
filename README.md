@@ -15,8 +15,14 @@ when the tab closes, and the UI attaches to a live event stream with gap-free re
 - **Native tool calling only.** Every tool is declared as a real function definition (`tools: [...]`)
   and executed from the model's `tool_calls`. No XML/Markdown/JSON-in-text protocol, ever.
 - **Zod schemas** for every tool, converted to JSON Schema function definitions at request time.
-- **Skills.** Save reusable procedures under `.mythopus/skills`, manage them from the Skills page, and let the
-  agent discover them with `list_skills` and read each `SKILL.md`.
+- **47 built-in skills, plus your own.** Mythopus ships a curated, complete skill library — UI and motion
+  design, websites, 2D/3D games (Phaser, three.js, Godot), mobile, documents, slides, spreadsheets, CSV and
+  data analysis, media generation, writing, skill authoring, engineering methodology (planning, TDD,
+  systematic debugging, code review, parallel sub-agents) and browser automation with `agent-browser` and
+  `playwright-cli`. Every skill keeps the references, scripts and templates its authors shipped; each folder
+  carries a `SOURCE.md` with the upstream repo, commit and licence. Save your own under `.mythopus/skills`,
+  manage everything from the Skills page, and let the agent discover them with `list_skills` and read each
+  `SKILL.md`. A deleted built-in can be restored with one click.
 - **Memory that persists.** `MEMORY.md`, `USER.md`, `SOUL.md` and `TEMP-MEMORY.md` live in
   `.mythopus/memory`. The agent reads them on the first message of every chat, rewrites them as it learns,
   and searches them with `memory_search`. Manage or extend them on the Memory page.
@@ -764,7 +770,7 @@ src/
   providers/         one file per built-in provider + registry, service, streaming client, metadata
   server/            Express app, SSE, static hosting, routes/{sessions,providers,settings,fs,uploads,models}
   session/           event log, in-process bus, session runtime, manager
-  skills/            skill store: skills.json registry, create/update/delete/import, repair
+  skills/            skill store: skills.json registry, 47 seeded built-ins, create/update/delete/import, repair
   tools/             one folder per tool: tool.ts + tool.test.ts, index.ts
   worker/            worker_threads SQLite writer
 webui/               React 19 + Vite frontend (pages/, components/, lib/)
@@ -833,6 +839,7 @@ goes quiet.
 | GET | `/api/skills/:name` | skill metadata + SKILL.md content |
 | POST | `/api/skills/import` | import a skills.json registry |
 | POST | `/api/skills/repair` | recreate missing folder/registry and rescan |
+| POST | `/api/skills/builtin/restore` | recreate the built-in skills that were deleted |
 | GET/POST | `/api/providers` | list / create providers |
 | PATCH/DELETE | `/api/providers/:id` | update key or base URL / delete |
 | GET | `/api/providers/:id/models` | cached models |

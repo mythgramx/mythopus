@@ -9,6 +9,7 @@ import {
   importSkills,
   listSkills,
   repairSkillsStore,
+  restoreBuiltinSkills,
   updateSkill,
 } from "../../skills/index.ts";
 
@@ -42,6 +43,14 @@ skillsRouter.post("/import", async (req, res) => {
     res.json(await importSkills(registry));
   } catch (err) {
     sendError(res, err);
+  }
+});
+
+skillsRouter.post("/builtin/restore", async (_req, res, next) => {
+  try {
+    res.json(await restoreBuiltinSkills());
+  } catch (err) {
+    next(err);
   }
 });
 

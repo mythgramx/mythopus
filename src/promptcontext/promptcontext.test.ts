@@ -48,7 +48,11 @@ test("lists attachable context, hiding built-in memory files", async () => {
   const { groups, count } = await listPromptContext();
   const byKind = new Map(groups.map((group) => [group.kind, group]));
   assert.ok(count >= 5);
-  assert.deepEqual(byKind.get("skill")?.items.map((item) => item.id), ["pdf-forms"]);
+  const attachableSkills = byKind.get("skill")?.items.map((item) => item.id) ?? [];
+  assert.ok(attachableSkills.includes("pdf-forms"));
+  // The built-in catalogue is seeded on boot and every skill is attachable.
+  assert.ok(attachableSkills.includes("skill-creator"));
+  assert.ok(attachableSkills.length >= 40, `expected the built-ins plus pdf-forms, got ${attachableSkills.length}`);
   assert.deepEqual(byKind.get("memory")?.items.map((item) => item.name), ["project"]);
   const subAgentIds = byKind.get("subagent")?.items.map((item) => item.id) ?? [];
   assert.ok(subAgentIds.includes("researcher"));
@@ -66,7 +70,7 @@ test("resolves each kind into a model block", async () => {
     return id ? items.find((item) => item.id === id)! : items[0];
   };
   const resolved = await resolvePromptContext([
-    { kind: "skill", id: pick("skill").id },
+    { kind: "skill", id: pick("skill", "pdf-forms").id },
     { kind: "memory", id: pick("memory").id },
     { kind: "subagent", id: pick("subagent", "researcher").id },
     { kind: "knowledge", id: pick("knowledge").id },
@@ -87,7 +91,7 @@ test("resolves each kind into a model block", async () => {
 
 test("dedupes selections and skips unknown ids", async () => {
   const { groups } = await listPromptContext();
-  const skill = groups.find((group) => group.kind === "skill")!.items[0];
+  const skill = groups.find((group) => group.kind === "skill")!.items.find((item) => item.id === "pdf-forms")!;
   const resolved = await resolvePromptContext([
     { kind: "skill", id: skill.id },
     { kind: "skill", id: skill.id },
