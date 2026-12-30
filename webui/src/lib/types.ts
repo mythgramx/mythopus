@@ -1246,7 +1246,11 @@ export interface MemoryAgentFileSummary {
 }
 
 export interface MemoryAgentStatus {
+  /** Effective: false when memory itself is off, whatever the agent switch says. */
   enabled: boolean;
+  agentEnabled: boolean;
+  masterEnabled: boolean;
+  pausedByMaster: boolean;
   intervalMinutes: number;
   armed: boolean;
   nextRunAt: number | null;

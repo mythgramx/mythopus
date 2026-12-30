@@ -299,8 +299,9 @@ settingsRouter.put("/", async (req, res, next) => {
       // Editors reuse these settings through the shared ACP config file.
       await syncAcpConfig().catch(() => undefined);
     }
-    if ("memory_agent_enabled" in body || "memory_agent_interval_minutes" in body) {
-      // Re-arm or drop the per-chat timers with the new policy.
+    if ("memory_enabled" in body || "memory_agent_enabled" in body || "memory_agent_interval_minutes" in body) {
+      // Re-arm or drop the per-chat timers with the new policy. `memory_enabled` is the master
+      // switch, so turning memory off also pauses (and aborts) the memory agent.
       await memoryAgentManager.refreshSettings().catch(() => undefined);
     }
     if ("selfheal_interval_minutes" in body) {

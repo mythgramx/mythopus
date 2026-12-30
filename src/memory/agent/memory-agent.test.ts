@@ -18,6 +18,7 @@ await ensureMemoryStore();
 const { manager: sessionManager } = await import("../../session/manager.ts");
 const { memoryAgentManager, shouldRunScheduledPass } = await import("./manager.ts");
 const { buildMemoryAgentPrompt, guardWrite, MEMORY_AGENT_TOOLS } = await import("./agent.ts");
+const { loadMemoryAgentSettings } = await import("./settings.ts");
 
 type Chunk = Record<string, unknown>;
 
@@ -207,6 +208,52 @@ test("a user message arms the idle timer and a new message resets it", async () 
   status = await memoryAgentManager.status(session.id);
   assert.equal(status.armed, false);
   assert.equal(status.nextRunAt, null);
+});
+
+test("the memory master switch turns memory off everywhere, including the memory agent", async () => {
+  const session = await sessionManager.create({ workspace: root });
+
+  await repo.setSetting("memory_enabled", true);
+  await repo.setSetting("memory_agent_enabled", true);
+  await memoryAgentManager.refreshSettings();
+  await memoryAgentManager.noteUserInput(session.id);
+  assert.equal((await memoryAgentManager.status(session.id)).armed, true);
+
+  // One click: memory off. The agent switch keeps the user's own value.
+  await repo.setSetting("memory_enabled", false);
+  const settings = await loadMemoryAgentSettings();
+  assert.equal(settings.masterEnabled, false);
+  assert.equal(settings.agentEnabled, true);
+  assert.equal(settings.enabled, false);
+
+  await memoryAgentManager.refreshSettings();
+  let status = await memoryAgentManager.status(session.id);
+  assert.equal(status.enabled, false);
+  assert.equal(status.pausedByMaster, true);
+  assert.equal(status.agentEnabled, true);
+  assert.equal(status.armed, false);
+  assert.equal(status.nextRunAt, null);
+  assert.equal(await memoryAgentManager.runForSession(session.id, "manual"), null);
+
+  // A new message cannot re-arm it while memory is off.
+  await memoryAgentManager.noteUserInput(session.id);
+  status = await memoryAgentManager.status(session.id);
+  assert.equal(status.armed, false);
+  assert.equal(status.nextRunAt, null);
+
+  // Memory is not injected either.
+  const { buildMemoryContext } = await import("../index.ts");
+  assert.equal(await buildMemoryContext(), "");
+
+  // Turning memory back on restores the user's agent setting.
+  await repo.setSetting("memory_enabled", true);
+  await memoryAgentManager.refreshSettings();
+  await memoryAgentManager.noteUserInput(session.id);
+  status = await memoryAgentManager.status(session.id);
+  assert.equal(status.enabled, true);
+  assert.equal(status.pausedByMaster, false);
+  assert.equal(status.armed, true);
+  await memoryAgentManager.forget(session.id);
 });
 
 test("a memory run streams the whole main context, guards writes and persists to SQLite", async () => {

@@ -2222,6 +2222,38 @@ export function SettingsPage({ onChanged }: Props) {
                   )}
                 </div>
               </section>
+              <section className="settings-card">
+                <div className="settings-card-head">
+                  <div>
+                    <h3>Generative UI</h3>
+                    <p>
+                      Lets the agent answer with a working interface instead of only text: charts, tables, forms,
+                      calculators, plans, maps and steppers, streamed into the chat as it writes.
+                    </p>
+                  </div>
+                  <span className={`badge ${generativeUi ? "ok" : "warn"}`}>{generativeUi ? "on" : "off"}</span>
+                </div>
+                <div className="settings-card-body">
+                  <label className="context-toggle">
+                    <input
+                      type="checkbox"
+                      className="switch"
+                      role="switch"
+                      checked={generativeUi}
+                      onChange={(event) => void saveGenerativeUi(event.target.checked)}
+                      disabled={generativeUiBusy}
+                    />
+                    <span>
+                      <strong>Generate interactive answers</strong>
+                      <span>
+                        Adds the OpenUI Lang component library to the agent's instructions (~9k tokens per request).
+                        Answers stay plain Markdown when a page would not help, and code blocks in chat are unaffected.
+                      </span>
+                    </span>
+                  </label>
+                  {generativeUiError && <div className="error-box">{generativeUiError}</div>}
+                </div>
+              </section>
             </>
           )}
 
@@ -2559,43 +2591,11 @@ export function SettingsPage({ onChanged }: Props) {
               <section className="settings-card">
                 <div className="settings-card-head">
                   <div>
-                    <h3>Generative UI</h3>
-                    <p>
-                      Lets the agent answer with a working interface instead of only text: charts, tables, forms,
-                      calculators, plans, maps and steppers, streamed into the chat as it writes.
-                    </p>
-                  </div>
-                  <span className={`badge ${generativeUi ? "ok" : "warn"}`}>{generativeUi ? "on" : "off"}</span>
-                </div>
-                <div className="settings-card-body">
-                  <label className="context-toggle">
-                    <input
-                      type="checkbox"
-                      className="switch"
-                      role="switch"
-                      checked={generativeUi}
-                      onChange={(event) => void saveGenerativeUi(event.target.checked)}
-                      disabled={generativeUiBusy}
-                    />
-                    <span>
-                      <strong>Generate interactive answers</strong>
-                      <span>
-                        Adds the OpenUI Lang component library to the agent's instructions (~9k tokens per request).
-                        Answers stay plain Markdown when a page would not help, and code blocks in chat are unaffected.
-                      </span>
-                    </span>
-                  </label>
-                  {generativeUiError && <div className="error-box">{generativeUiError}</div>}
-                </div>
-              </section>
-
-              <section className="settings-card">
-                <div className="settings-card-head">
-                  <div>
                     <h3>Memory</h3>
                     <p>
-                      The master switch. When off, nothing is appended to a request, the agent stops searching memory,
-                      and <code>memory_search</code> disappears from its tool list.
+                      One switch for everything memory. When off, nothing is appended to a request, the agent
+                      stops searching memory, <code>memory_search</code> disappears from its tool list, sub-agents
+                      stop sharing it, and the memory agent is paused. Your files stay on disk.
                     </p>
                   </div>
                   <span className={`badge ${memoryEnabled ? "ok" : "warn"}`}>{memoryEnabled ? "on" : "off"}</span>
@@ -2611,10 +2611,11 @@ export function SettingsPage({ onChanged }: Props) {
                       disabled={memoryBusy}
                     />
                     <span>
-                      <strong>Send memory with the first request</strong>
+                      <strong>Let the agent use memory</strong>
                       <span>
-                        MEMORY.md, USER.md, SOUL.md, TEMP-MEMORY.md and every custom file marked for the first request
-                        are appended once, to the first user message of a chat.
+                        {memoryEnabled
+                          ? "MEMORY.md, USER.md, SOUL.md, TEMP-MEMORY.md and every custom file marked for the first request are appended once, to the first user message of a chat."
+                          : "Memory is off: no agent receives a memory block, nothing is searched, no background pass runs, and the memory agent stays paused until you switch this back on."}
                       </span>
                     </span>
                   </label>
@@ -2632,8 +2633,8 @@ export function SettingsPage({ onChanged }: Props) {
                       running turn.
                     </p>
                   </div>
-                  <span className={`badge ${memoryAgentEnabled ? "ok" : "warn"}`}>
-                    {memoryAgentEnabled ? "on" : "off"}
+                  <span className={`badge ${memoryEnabled && memoryAgentEnabled ? "ok" : "warn"}`}>
+                    {!memoryEnabled ? "paused" : memoryAgentEnabled ? "on" : "off"}
                   </span>
                 </div>
                 <div className="settings-card-body">
@@ -2644,14 +2645,15 @@ export function SettingsPage({ onChanged }: Props) {
                       role="switch"
                       checked={memoryAgentEnabled}
                       onChange={(event) => void saveMemory({ memory_agent_enabled: event.target.checked })}
-                      disabled={memoryBusy}
+                      disabled={memoryBusy || !memoryEnabled}
+                      title={memoryEnabled ? undefined : "Memory is off, so the memory agent cannot run."}
                     />
                     <span>
                       <strong>Run the memory agent automatically</strong>
                       <span>
-                        Starts a pass after the interval below with no new message in the chat. A pass runs in the
-                        background, saves its events to SQLite like a sub-agent, and is visible live from the brain
-                        button in the chat header.
+                        {memoryEnabled
+                          ? "Starts a pass after the interval below with no new message in the chat. A pass runs in the background, saves its events to SQLite like a sub-agent, and is visible live from the brain button in the chat header."
+                          : "Paused because memory is off. Your choice is kept: turn memory back on and the agent resumes with this setting."}
                       </span>
                     </span>
                   </label>
@@ -2669,12 +2671,12 @@ export function SettingsPage({ onChanged }: Props) {
                         onKeyDown={(event) => {
                           if (event.key === "Enter") void saveMemoryAgentInterval();
                         }}
-                        disabled={memoryBusy || !memoryAgentEnabled}
+                        disabled={memoryBusy || !memoryEnabled || !memoryAgentEnabled}
                       />
                       <button
                         className="btn"
                         onClick={() => void saveMemoryAgentInterval()}
-                        disabled={memoryBusy || !memoryAgentEnabled}
+                        disabled={memoryBusy || !memoryEnabled || !memoryAgentEnabled}
                       >
                         Save interval
                       </button>

@@ -9,6 +9,7 @@ import {
 import { db } from "../../db/index.ts";
 import { streamSession } from "../sse.ts";
 import { memoryAgentManager } from "../../memory/agent/manager.ts";
+import { loadMemoryAgentSettings } from "../../memory/agent/settings.ts";
 
 export const memoryRouter = Router();
 
@@ -33,6 +34,14 @@ memoryRouter.post("/agent/run", async (req, res, next) => {
   try {
     const sessionId = typeof req.body?.session === "string" ? req.body.session.trim() : "";
     if (!sessionId) return res.status(400).json({ error: "session is required." });
+    const settings = await loadMemoryAgentSettings();
+    if (!settings.enabled) {
+      return res.status(409).json({
+        error: settings.masterEnabled
+          ? "The memory agent is turned off. Turn it on in Settings → Memory."
+          : "Memory is turned off. Turn memory on in Settings → Memory to run a memory pass.",
+      });
+    }
     const run = await memoryAgentManager.runForSession(sessionId, "manual");
     res.json({ run: run ? run.snapshot() : null, status: await memoryAgentManager.status(sessionId) });
   } catch (err) {

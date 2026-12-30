@@ -45,7 +45,13 @@ export interface MemoryAgentFileSummary {
 }
 
 export interface MemoryAgentStatus {
+  /** Effective: false when the memory master switch is off, even if the agent switch is on. */
   enabled: boolean;
+  /** The stored agent switch, so the UI can tell "paused by memory" from "turned off". */
+  agentEnabled: boolean;
+  /** The memory master switch (`memory_enabled`). */
+  masterEnabled: boolean;
+  pausedByMaster: boolean;
   intervalMinutes: number;
   armed: boolean;
   nextRunAt: number | null;
@@ -175,6 +181,11 @@ class MemoryAgentManager {
         state.armed = false;
         state.nextRunAt = null;
         await this.persist(state);
+      }
+      // A pass that was already streaming when the switch flipped must not keep writing memory.
+      // `abort()` never removes the run from the map, so iterating it directly is safe.
+      for (const run of this.runs.values()) {
+        if (run.running) await this.abort(run.id).catch(() => {});
       }
       return;
     }
@@ -441,6 +452,9 @@ class MemoryAgentManager {
     const last = runs[0] ?? null;
     return {
       enabled: settings.enabled,
+      agentEnabled: settings.agentEnabled,
+      masterEnabled: settings.masterEnabled,
+      pausedByMaster: !settings.masterEnabled,
       intervalMinutes: settings.intervalMinutes,
       armed: Boolean(state?.armed),
       nextRunAt: state?.nextRunAt ?? null,
@@ -485,7 +499,7 @@ class MemoryAgentManager {
     }
     if (!run.sessionId) throw new Error("This memory run has no chat to continue.");
     const next = await this.runForSession(run.sessionId, "manual");
-    if (!next) throw new Error("The memory agent is off or this chat has nothing to summarize.");
+    if (!next) throw new Error("Memory is off or this chat has nothing to summarize. Check Settings → Memory.");
     return { ok: true, runId: next.id };
   }
 

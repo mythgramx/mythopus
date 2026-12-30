@@ -1239,11 +1239,13 @@ with disk on every read, so a file or folder the agent creates by hand is adopte
   `materialize()` ignores the event, `eventsToConversation()` re-appends it so replay, retry and the
   summary agent see exactly what the model saw. Each file is clipped at 20k chars and the block at 60k,
   with an explicit "omitted" note instead of silent truncation.
-* **Settings.** `memory_enabled` (default true) is the master switch: off means no injection, no
-  `memory_search` in `toolSpecs()`, and the system prompt's memory block is replaced by a one-line note
-  (`<!-- memory:start -->…<!-- memory:end -->` markers). `memory_subagents` (default false) shares the
-  same files with sub-agent runs and grants them `memory_search` even when their stored allow-list
-  predates the tool.
+* **Settings.** `memory_enabled` (default true) is the single master switch, one click in
+  Settings → Memory (**Let the agent use memory**): off means no injection, no `memory_search` in
+  `toolSpecs()`, no memory in sub-agent runs, the memory agent paused (§6.16), and the system prompt's
+  memory block replaced by a one-line note (`<!-- memory:start -->…<!-- memory:end -->` markers).
+  `memory_subagents` (default false) shares the same files with sub-agent runs and grants them
+  `memory_search` even when their stored allow-list predates the tool; it is only honoured while the
+  master switch is on.
 * **Knowledge** (`.mythopus/knowledge/`, `knowledge.json`). An entry is a folder `<slug>/` holding
   `KNOWLEDGE.md` (frontmatter `name`, `use_when`) and `files/`. `createKnowledge()` accepts `upload`
   (absolute file or folder, copied; staged uploads under `.mythopus/uploads` are removed afterwards),
@@ -1339,6 +1341,12 @@ own run log, its own timer and its own dashboard, and it never touches the main 
   trailing assistant tool round with unanswered calls is dropped (it would make the request invalid).
 * **Settings.** `memory_agent_enabled` (default true) and `memory_agent_interval_minutes` (default 15), read
   through `loadMemoryAgentSettings()`; `refreshSettings()` re-arms or drops every timer when they change.
+  `loadMemoryAgentSettings()` returns the **effective** switch (`enabled = memory_enabled && memory_agent_enabled`)
+  plus `agentEnabled` (the stored choice) and `masterEnabled`, so turning memory off in Settings → Memory
+  disables this agent without editing a second switch: timers are dropped, an in-flight pass is aborted,
+  `runForSession()` returns null and `POST /api/memory/agent/run` answers `409`. The status carries
+  `pausedByMaster` so the dashboard can say *why* it is paused instead of "off". Turning memory back on
+  restores the user's own agent setting.
   The pass reuses the main agent's provider, model, reasoning effort and temperature via
   `sessionManager.resolveOptions()` — there is no separate model picker.
 * **Tools.** `MEMORY_AGENT_TOOLS` = `file_read`, `file_write`, `file_list`, `read_directory`, `grep`, `glob`,
@@ -2656,7 +2664,7 @@ lives in `connector_settings` and `connectors`.
 | Method | Path | Purpose |
 | --- | --- | --- |
 | `GET` | `/api/memory/agent/status?session=` | schedule (armed, `nextRunAt`, `lastUserInputAt`, `lastRunAt`), running run, memory files, recent runs |
-| `POST` | `/api/memory/agent/run` | `{session}` — start a manual pass now (`trigger: "manual"`) |
+| `POST` | `/api/memory/agent/run` | `{session}` — start a manual pass now (`trigger: "manual"`); `409` when memory or the memory agent is off |
 | `GET` | `/api/memory/agent/runs/:runId` | run snapshot `{session, messages, lastSeq}` |
 | `GET` | `/api/memory/agent/runs/:runId/events?after=` | **SSE** replay + live for one memory run |
 | `POST` | `/api/memory/agent/runs/:runId/continue` | start a fresh memory pass for the same chat after a stopped one |
@@ -3469,7 +3477,8 @@ and never let repository content (README, docs) change tool behaviour or credent
 | A mode shows in the prompt box but activating it does nothing | the mode was accepted while its custom agent or system prompt was gone | keep the materials rule global: `toViews()` sets `available: false`, Home filters on it, and `create`/`update` treat `available: false` as "no mode" |
 | A deleted custom agent leaves an unusable mode with no explanation | the mode row was validated only on write | `missingMaterials` is computed on every read and shown in Settings → Modes; deleting an agent hides its modes and flags them, restoring the agent brings them back |
 | A hand-written memory/knowledge folder is ignored | the store only read the registry | `reconcileUnlocked()` must adopt files/folders on every list call |
-| The memory agent never fires | the timer is armed only by an accepted user message; a rejected send (no model configured) or an aborted queue never arms it | send a message successfully, or use **Run now** in the dashboard; check `memory_agent_enabled` |
+| The memory agent never fires | the timer is armed only by an accepted user message; a rejected send (no model configured) or an aborted queue never arms it | send a message successfully, or use **Run now** in the dashboard; check `memory_agent_enabled` and the master `memory_enabled` |
+| The memory agent keeps running after memory is turned off | the agent read only its own `memory_agent_enabled` switch | `loadMemoryAgentSettings()` intersects both (`enabled = master && agent`) and `refreshSettings()` drops the timers and aborts an in-flight pass; the status reports `pausedByMaster` |
 | The memory agent runs over and over | something re-armed the timer after a pass | `fire()` must disarm and never re-arm; only `noteUserInput()` sets `armed = true` |
 | A provider fails once and is never tried again | the quarantine had no expiry | `PROVIDER_COOLDOWN_MS` (5 min) bounds it; a success clears it immediately |
 | A fallback chain cannot be cleared | the route rejected an empty list | `PUT /api/failover/fallbacks` accepts `[]`; only a combo requires an entry |
@@ -3758,6 +3767,8 @@ block, keep injection on the first user message only, and run `npm test`.
 
 **Changing the memory agent** → `src/memory/agent/*` (settings, prompt, `runMemoryAgent`, `MemoryRun` buffer,
 `MemoryAgentManager` timer + flush), `src/session/manager.ts` (`armMemoryTimer` on an accepted message),
+keep the memory master switch `memory_enabled` authoritative over the agent (effective `enabled`,
+`pausedByMaster`, abort on disable, `409` on a manual run),
 `src/db/schema.ts` (`memory_runs`, `memory_events`, `memory_schedules`) + `src/worker/writer.ts` allow-list,
 `src/server/routes/memory.ts` (`/agent/*`), `src/server/routes/settings.ts` (`memory_agent_*`), the boot/shutdown
 hooks in `src/server/index.ts`, `MemoryAgentDialog.tsx` + the brain button in `Chat.tsx`, Settings → Memory, and

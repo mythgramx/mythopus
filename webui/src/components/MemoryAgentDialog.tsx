@@ -242,9 +242,11 @@ export function MemoryAgentDialog({ open, sessionId, onClose, onStatus, continue
 
   const nextLabel = !status
     ? "Loading…"
-    : !status.enabled
-      ? "Agent off"
-      : status.running
+    : status.pausedByMaster
+      ? "Memory off"
+      : !status.enabled
+        ? "Agent off"
+        : status.running
         ? "Running now"
         : remaining != null
           ? formatCountdown(remaining)
@@ -288,7 +290,7 @@ export function MemoryAgentDialog({ open, sessionId, onClose, onStatus, continue
             <Brain size={17} />
             <span>Memory agent</span>
             <span className={`badge ${status?.enabled ? "ok" : "warn"}`}>
-              {status?.enabled ? "on" : "off"}
+              {status?.pausedByMaster ? "paused" : status?.enabled ? "on" : "off"}
             </span>
             {status?.running && <span className="memory-agent-live-pill">building</span>}
           </div>
@@ -297,7 +299,13 @@ export function MemoryAgentDialog({ open, sessionId, onClose, onStatus, continue
               className="btn"
               onClick={() => void runNow()}
               disabled={busy || !status?.enabled || status?.running}
-              title={status?.enabled ? "Run a memory pass now" : "Turn the memory agent on in Settings → Memory"}
+              title={
+                status?.pausedByMaster
+                  ? "Memory is off. Turn memory on in Settings → Memory to run a pass."
+                  : status?.enabled
+                    ? "Run a memory pass now"
+                    : "Turn the memory agent on in Settings → Memory"
+              }
             >
               {busy ? <Loader2 size={14} className="spin" /> : <Play size={13} />}
               Run now
@@ -367,7 +375,9 @@ export function MemoryAgentDialog({ open, sessionId, onClose, onStatus, continue
 
         {status && !status.enabled && (
           <div className="memory-agent-off">
-            The memory agent is off. Turn it on in Settings → Memory to let it build memory automatically.
+            {status.pausedByMaster
+              ? "Memory is off in Settings → Memory. Nothing is sent to the agent and no pass can run. Your agent setting is kept for when memory comes back on."
+              : "The memory agent is off. Turn it on in Settings → Memory to let it build memory automatically."}
           </div>
         )}
 

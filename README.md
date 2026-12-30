@@ -25,7 +25,8 @@ when the tab closes, and the UI attaches to a live event stream with gap-free re
   `SKILL.md`. A deleted built-in can be restored with one click.
 - **Memory that persists.** `MEMORY.md`, `USER.md`, `SOUL.md` and `TEMP-MEMORY.md` live in
   `.mythopus/memory`. The agent reads them on the first message of every chat, rewrites them as it learns,
-  and searches them with `memory_search`. Manage or extend them on the Memory page.
+  and searches them with `memory_search`. Manage or extend them on the Memory page, and turn the whole
+  feature off with one switch in Settings → Memory.
 - **Knowledge base.** Group notes, docs pages, `curl` output or whole folders into named entries with a
   "use when" hint; the agent finds them with `knowledge_search`. Manage them on the Knowledge page.
 - **Kanban boards the agent shares.** A board page with columns, drag (and `Alt`+arrow) moves, WIP limits,
@@ -359,8 +360,13 @@ your project.
 
 Files marked **Send with first request** are appended once, to the first message of every chat, so the
 agent starts with context instead of asking again. Add your own `.md` files on the Memory page and toggle
-each one. Settings → **Memory** has the master switch (off means nothing is injected and `memory_search`
-disappears) and the switch that shares memory with sub-agents.
+each one.
+
+Settings → **Memory** opens with one master switch, **Let the agent use memory**. Switch it off and memory
+is gone from the agent in a single click: no memory block is appended to any request, `memory_search`
+disappears from the tool list, sub-agents stop sharing memory, and the background memory agent is paused
+(its own switch keeps your choice for when memory comes back). Your files stay on disk untouched. Below it,
+the **Memory agent** switch starts background passes, and a second switch shares memory with sub-agents.
 
 **Knowledge** (`.mythopus/knowledge`) holds entries you curate. Each entry has a name, a "use when" hint
 and one or more files, added by uploading a file or folder, fetching a docs URL as Markdown, running a
