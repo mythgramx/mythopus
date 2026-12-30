@@ -94,7 +94,10 @@ export function PromptApps() {
           );
         })}
       </div>
-      <span className="prompt-apps-count">800+ connectors available</span>
+      <span className="prompt-apps-count" title="800+ connectors available">
+        800+
+        <span className="prompt-apps-count-sr"> connectors available</span>
+      </span>
     </div>
   );
 }
