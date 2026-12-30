@@ -4,17 +4,20 @@ import { Plug } from "lucide-react";
 
 /**
  * Popular connectors shown as a footer under the prompt box. Slugs are Composio toolkit ids, so a
- * logo opens that app's connect dialog on /connectors instead of a generic page.
+ * logo opens that app's connect dialog on /connectors instead of a generic page. Each logo is the
+ * app's own favicon, not a third-party resolver: `mail.google.com` and `drive.google.com` both
+ * resolve to a plain Google "G" otherwise, which shows the same mark twice.
  */
 const POPULAR_APPS = [
-  { slug: "youtube", name: "YouTube", domain: "youtube.com" },
-  { slug: "github", name: "GitHub", domain: "github.com" },
-  { slug: "slack", name: "Slack", domain: "slack.com" },
-  { slug: "notion", name: "Notion", domain: "notion.so" },
-  { slug: "gmail", name: "Gmail", domain: "gmail.com" },
-  { slug: "google_drive", name: "Google Drive", domain: "drive.google.com" },
-  { slug: "linear", name: "Linear", domain: "linear.app" },
-  { slug: "figma", name: "Figma", domain: "figma.com" },
+  { slug: "youtube", name: "YouTube", favicon: "https://www.youtube.com/favicon.ico" },
+  { slug: "github", name: "GitHub", favicon: "https://github.com/favicon.ico" },
+  { slug: "slack", name: "Slack", favicon: "https://slack.com/favicon.ico" },
+  { slug: "notion", name: "Notion", favicon: "https://www.notion.so/images/favicon.ico" },
+  // mail.google.com redirects with `Cross-Origin-Resource-Policy: same-site`, which makes the
+  // browser drop the image; point at the icon it redirects to instead.
+  { slug: "gmail", name: "Gmail", favicon: "https://ssl.gstatic.com/ui/v1/icons/mail/images/favicon_gmail_2026_v2.ico" },
+  { slug: "google_drive", name: "Google Drive", favicon: "https://drive.google.com/favicon.ico" },
+  { slug: "figma", name: "Figma", favicon: "https://www.figma.com/favicon.ico" },
 ];
 
 function initials(name: string): string {
@@ -24,7 +27,7 @@ function initials(name: string): string {
   return `${words[0][0]}${words[1][0]}`.toUpperCase();
 }
 
-function AppLogo({ name, domain }: { name: string; domain: string }) {
+function AppLogo({ name, favicon }: { name: string; favicon: string }) {
   const [failed, setFailed] = useState(false);
   if (failed) {
     return (
@@ -35,11 +38,12 @@ function AppLogo({ name, domain }: { name: string; domain: string }) {
   }
   return (
     <img
-      src={`https://www.google.com/s2/favicons?sz=64&domain=${encodeURIComponent(domain)}`}
+      src={favicon}
       alt=""
       width={16}
       height={16}
       loading="lazy"
+      decoding="async"
       draggable={false}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
@@ -67,7 +71,7 @@ export function PromptApps() {
             title={`Connect ${app.name}`}
             aria-label={`Connect ${app.name}`}
           >
-            <AppLogo name={app.name} domain={app.domain} />
+            <AppLogo name={app.name} favicon={app.favicon} />
           </Link>
         ))}
       </div>
