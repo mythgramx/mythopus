@@ -123,6 +123,7 @@ browser ──HTTP/SSE/WS──► Vite :2000 ──proxy /api──► Express 
 | `MYTHOPUS_PROFILE` | — | internal: force a profile id for this process; normal launches read `.mythopus/active-profile` and the respawn clears this variable |
 | `MYTHOPUS_PUBLIC_URL` | — | public base URL used for MCP OAuth redirects when no proxy headers are present |
 | `MYTHOPUS_LOG_LEVEL` | `info` | `debug` \| `info` \| `warn` \| `error`; legacy `MYTHGRAM_LOG_LEVEL` is accepted |
+| `MYTHOPUS_SELFHEAL_INTERVAL_MINUTES` | — | overrides `selfheal_interval_minutes`; `0` keeps the boot and manual scans only |
 | `MYTHOPUS_DB_FILE` | — | internal: set by `src/db/index.ts` for the writer thread only; legacy `MYTHGRAM_DB_FILE` is accepted |
 | `MYTHOPUS_GITHUB_API_URL` | `https://api.github.com` | GitHub API base for `github_repository_search` (tests point this at a local server) |
 | `MYTHOPUS_FIRECRAWL_URL` | `https://api.firecrawl.dev/v2` | Firecrawl base for `fatch_web_urls` scraping (tests point this at a local server) |
@@ -326,8 +327,13 @@ browser ──HTTP/SSE/WS──► Vite :2000 ──proxy /api──► Express 
 │   ├── artifacts/index.ts     ← artifacts.json registry, save/list/show/update/delete, media rejection
 │   ├── slides/index.ts        ← slides.json registry, organize/manage slide projects, per-slide files
 │   ├── designs/index.ts       ← designs.json registry, save HTML designs, update/delete
+│   ├── selfheal/
+│   │   ├── index.ts           ← selfHealManager: boot + periodic + manual scans, repairs, persisted report
+│   │   ├── port.ts            ← the port the server actually listens on (for the report and the probe)
+│   │   └── selfheal.test.ts   ← real temp datadir + SQLite: folders, registries, uploads, zombies, staging
 │   ├── session/
 │   │   ├── events.ts          ← AgentEvent union, StoredEvent, `materialize()` → message list
+│   │   ├── replayCache.ts     ← exact per-stream replay window: rows a flush merged, kept verbatim
 │   │   ├── retryState.ts      ← RetryTracker + readRetryState(): live wait and per-turn attempt history
 │   │   ├── retryState.test.ts ← replay, success, retry message_end, turn reset and live remaining time
 │   │   ├── session.ts         ← AgentSession: seq, RAM buffer, delta coalescing, queue, abort, snapshot
@@ -345,7 +351,8 @@ browser ──HTTP/SSE/WS──► Vite :2000 ──proxy /api──► Express 
 │   │   ├── index.ts           ← Express bootstrap, middleware, static UI, WS, graceful shutdown
 │   │   ├── lifecycle.ts       ← deferred shutdown + restart hand-off for profile switches
 │   │   ├── terminal.ts        ← `/api/terminal` WebSocket bridge (input, resize, restart, output replay)
-│   │   ├── sse.ts             ← per-session SSE with replay (?after= / Last-Event-ID) + `reset`
+│   │   ├── sse.ts             ← per-session stream: SSE (replay ?after= / Last-Event-ID, heartbeat, `ready`,
+│   │   │                        `reset`) plus the `?poll=1` JSON batch used when a proxy buffers SSE
 │   │   ├── fsutil.ts          ← directory listing / path validation helpers
 │   │   └── routes/{sessions,activity,providers,models,settings,fs,uploads,skills,artifacts,slides,designs,subagents,customAgents,connectors,mcp,memory,knowledge,teams,ceos,automations,automationHooks,channels,workspace,browser,profiles,instructions,promptContext,storage}.ts
 │   │       activity.ts        ← `GET /api/activity`: 53-week local-day session counts for the Profile activity graph
@@ -697,6 +704,25 @@ by `materialize()` in `src/session/events.ts`.
   `GET /api/sessions/:id/events?after=<seq>` streams `id: <seq>` + JSON rows. If `after` is older than
   `persisted_seq`, the server emits `event: reset` and closes; the client re-snapshots. Subscription is
   registered **before** reading so no event can slip through the gap.
+* **Two transports, one route** (`src/server/sse.ts`). Without `?poll=1` the route streams SSE; with
+  `?poll=1` it answers one JSON batch `{events, lastSeq, persistedSeq, reset, status}` for everything
+  after `after`. The JSON form exists because some proxies (Google Cloud Shell's preview, buffering
+  nginx, TLS gateways) accept an event stream, forward no byte and release everything on refresh — the
+  exact bug where output only appeared after a reload. A buffering proxy cannot break a small
+  `no-store` JSON request, so the client keeps streaming at 700 ms (running) / 2.5 s (idle).
+* **The SSE response is shaped so a proxy forwards it immediately**: `X-Accel-Buffering: no`,
+  `Content-Encoding: identity`, `Cache-Control: no-cache, no-transform`, an immediate 2 KB comment prime,
+  `retry: 1000`, a named `event: ready` frame and a 10 s `event: ping` heartbeat. `GET /api/health`
+  reports `streaming: {mode, heartbeatMs, primeBytes, clients, polls}` so the UI can prove which
+  transport is in use.
+* **Replay is exact, not approximate** (`src/session/replayCache.ts`). A flush coalesces consecutive
+  deltas into one database row, so replaying rows from SQLite for a cursor *inside* that group either
+  duplicates text or forces a `reset` (a re-snapshot loses the live feel). Every flush therefore calls
+  `rememberFlushedRows(streamId, rows)` and the stream serves the tail from that window when the cursor
+  falls inside it, falling back to the database (and to `reset`) only when the cursor is older than the
+  window. The window keeps the newest 4000 rows per stream, drops streams idle for 30 minutes, caps
+  itself at 200 streams, and is cleared when a chat is deleted. Every flush site does this: sessions,
+  sub-agent runs, context runs, memory runs, team chats and ACP runs.
 * **Global bus** (`src/session/bus.ts`): `sessions`, `session_status`, `title`, `session_created`,
   `session_deleted`, `schedule`, `schedule_run` → `/api/ws`. Automations use the last two to refresh
   the Automations page without polling.
@@ -2300,6 +2326,54 @@ description and a set of tools; any call to a tool in that set pauses the run an
   `POST /api/permissions/grants/reset`, `POST /api/sessions/:id/permission/:requestId`
   (`{decision}`), `POST /api/sessions/:id/permissions/reset` (`{scope, tool?}`).
 
+### 6.31 Self-heal: environment scan and automatic repair (`src/selfheal/`)
+
+The app must run on any machine and any network. `selfHealManager` proves the environment is
+usable, repairs what it safely can, and keeps the result where a bug report can pick it up.
+
+* **When it runs.** `start({port, host})` at boot (one scan before the first client connects), then
+  every `selfheal_interval_minutes` (default 10, `0` disables the periodic scan but boot and manual
+  runs still work), and on demand from `POST /api/selfheal/run`. Concurrent callers share one scan
+  (`inFlight`), so a burst of clicks cannot run ten scans. `MYTHOPUS_SELFHEAL_INTERVAL_MINUTES`
+  overrides the setting. An unset **or empty** setting must fall back to the default — `Number("")`
+  and `Number(null)` are `0`, which silently disabled the whole feature.
+* **Ten checks**, in order (`CHECKS` in `src/selfheal/index.ts`), each reporting
+  `ok | repaired | warn | error`, a one-line detail, an optional `action` and a duration:
+  `runtime` (platform, Node ≥ 22.5, the SQLite driver actually in use), `directories` (every data
+  folder exists and is writable), `database` (integrity + datadir path), `zombie-runs` (sessions,
+  sub-agent runs, context runs, memory runs, team chats and ACP runs left `running` by a crash are
+  marked `interrupted`, never one that is live in this process), `uploads` (drops rows whose file
+  vanished), `registries` (every JSON store parses; a corrupt file is kept as
+  `<name>.corrupt-<ts>` and the registry is rebuilt), `stale-files` (swaps and staging folders older
+  than a week), `disk` (warns below 400 MB free and clears disposable categories), `streaming`
+  (transport, heartbeat, prime size, open clients, replay-cache size) and `server` (the API probe
+  and whether a UI build exists).
+* **Never destructive.** Cleanup only touches disposable categories — the same list
+  `clearStorage()` exposes (`cache`, `logs`, `uploads`, `attached-files`, `todos`, `channels`, `lsp`,
+  sub-agent/ACP output, generated voice clips). Chats, memory, knowledge, artifacts, skills,
+  instructions, modes, providers, keys and tool permissions are never deleted, and a missing folder
+  is recreated, not emptied.
+* **Automatic scans never run during a run.** `automatic()` checks every run table
+  (`sessions`, `team_agent_chats`, `sub_agent_runs`, `context_runs`, `memory_runs`, `acp_runs`,
+  `schedule_runs`) and, when anything is `running`, re-arms itself 60 s later instead of scanning —
+  a scan reads the whole database, every JSON registry and every upload, and the SQLite reader
+  (`DatabaseSync`) is synchronous, so it would make the agent's own token stream stutter. A nearly
+  full disk (< 150 MB) is the only case that pre-empts a live run, because running out of space would
+  fail it anyway. Boot scans happen before a client connects, and a manual **Run check now** is the
+  user's explicit request, so both always run. The Health panel's "next scan in …" shows the
+  deferral, which is why it can read `1m` while a chat is working.
+* **Report.** The last report lives in memory (`selfHealManager.status()`) and on disk at
+  `<datadir>/logs/selfheal.json`, so the Health panel, the bug-report link and a support conversation
+  read the same facts. It is published on `/api/ws` as `{type: "selfheal", status, repaired, errors}`.
+* **API.** `GET /api/selfheal` → `{report, running, intervalMinutes, nextRunAt, startedAt}`;
+  `POST /api/selfheal/run` → one scan. `GET /api/health` also carries `streaming` and a `selfheal`
+  summary, so the restart/profile code and a cloud health probe can see both.
+* **UI.** Settings → System → **Health** (`components/SelfHealSettings.tsx`,
+  `styles/features/selfheal.css`): stat strip, last-scan line, scan cadence (`AppSelect`), the
+  environment table (platform, Node/SQLite, listening address, streaming transport, datadir,
+  CPU/memory/disk, container + UI-build state) and every check with its detail, action and duration.
+  `health` is part of `SETTINGS_TABS`; forgetting it there silently dropped `?tab=health`.
+
 ## 7. API reference
 
 ### Permission modes
@@ -2465,6 +2539,13 @@ description and a set of tools; any call to a tool in that set pauses the run an
 | --- | --- | --- |
 | `GET` | `/api/activity` | `{start, end, days[], total, max, activeDays}` — one local calendar day per session-created task over the last 53 weeks |
 
+### Health
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/selfheal` | last report, whether a scan is running, cadence and the next run |
+| `POST` | `/api/selfheal/run` | run one scan now → `{report}` |
+
 ### Sessions
 
 | Method | Path | Purpose |
@@ -2472,7 +2553,7 @@ description and a set of tools; any call to a tool in that set pauses the run an
 | `GET` | `/api/sessions` | `{sessions: SessionSummary[]}` |
 | `POST` | `/api/sessions` | create `{workspace?, providerId?, modelId?, comboId?, taskMode?, modeId?, customAgent?, title?}` |
 | `GET` | `/api/sessions/:id` | snapshot `{session, messages, lastSeq}` |
-| `GET` | `/api/sessions/:id/events?after=` | **SSE** replay + live; `Last-Event-ID` honoured; `event: reset` on gap |
+| `GET` | `/api/sessions/:id/events?after=` | `?poll=1` → one JSON batch; otherwise **SSE** replay + live + `event: ready`/`ping`; `Last-Event-ID` honoured; `event: reset` on gap |
 | `POST` | `/api/sessions/:id/messages` | `{text, attachments?}` → starts or queues a turn |
 | `POST` | `/api/sessions/:id/abort` | abort only this session; clears its queued prompts |
 | `POST` | `/api/sessions/:id/continue` | resume the latest turn after `aborted` / `interrupted` / `error` without adding a user message |
@@ -2644,7 +2725,7 @@ lives in `connector_settings` and `connectors`.
 | `GET` | `/api/workspace/download?root=&path=` | file download |
 | `WS` | `/api/ws` | global events (`sessions`, `session_status`, `title`, `session_created`, `session_deleted`, `assets`, `kanban`, …) |
 | `WS` | `/api/terminal?id=&cwd=&cols=&rows=` | persistent shell: client `{type:"input"\|"resize"\|"restart"\|"ping"}`, server `{type:"ready"\|"output"\|"exit"\|"error"}`; replays scrollback on reattach |
-| `GET` | `/api/health` | version / driver / datadir / uptime |
+| `GET` | `/api/health` | version / driver / datadir / profile / uptime, the live `streaming` counters (transport, heartbeat, clients, polls) and the last `selfheal` summary |
 
 ---
 
@@ -2945,7 +3026,7 @@ Single source of truth for one session's view.
 `SETTINGS_TABS` are the allow-list) and a **Report a bug** action in the topbar that is visible on every tab
 (prefilled issue on `mythgramx/mythopus`). Groups, in order:
 **Models**, **Modes**, **Preferences**, **Custom instructions** · **Context**, **Memory** ·
-**Retries**, **Failover** · **Search** · **Connectors**, **MCP**, **ACP**, **ACP agents** ·
+**Retries**, **Failover**, **Health** · **Search** · **Connectors**, **MCP**, **ACP**, **ACP agents** ·
 **Voice** · **Storage**, **Backup**, **Data** · **About**. The groups are data (`settingsNavGroups`) rendered
 with hairline dividers; keep the order, add a new tab to its group instead of the end of the list.
 **ACP agents** is the external-agent catalogue from
@@ -3168,7 +3249,8 @@ The workspace and model pickers are centered overlays (`.picker-overlay` / `.pic
 `context_method` (`compaction` default), `context_compact_threshold` (90), `context_sliding_threshold` (99),
 `context_sliding_remove_percent` (30), `context_subagents` (true), `memory_enabled` (true),
 `memory_subagents` (false), `memory_agent_enabled` (true), `memory_agent_interval_minutes` (15),
-`generative_ui` (true), `retry_enabled` (true), `retry_classify_errors` (true),
+`generative_ui` (true), `selfheal_interval_minutes` (10, `0` = boot and manual scans only),
+`retry_enabled` (true), `retry_classify_errors` (true),
 `retry_delays_seconds` (`[5,10,15,25,30,60,120]`), `retry_max_attempts` (0 = forever, maximum 100),
 `acp_agent` (`default`, or a custom
 agent name used by ACP sessions), `default_permission_mode` (`ask` when absent), `search_provider` (`duckduckgo` default) and `scrape_provider`
@@ -3187,7 +3269,7 @@ MCP settings live in the `mcp_settings` table (`sub_agent_access`), not in `sett
 ### Automated
 
 ```bash
-npm test            # 631 tests across src/datadir/**, src/activity/**, src/tools/**, src/modes/**, src/agents/**, src/terminal/**, src/customagents/**, src/context/**,
+npm test            # 694 tests across src/datadir/**, src/activity/**, src/tools/**, src/modes/**, src/agents/**, src/terminal/**, src/customagents/**, src/context/**,
                     # src/failover/**, src/retry/**, src/composio/**, src/mcp/**, src/acp/**, src/acpclient/**, src/search/**,
                     # src/kanban/** (board/column/card store, WIP, checklist, activity log, archive),
                     # src/scrape/**, src/memory/**
@@ -3196,7 +3278,8 @@ npm test            # 631 tests across src/datadir/**, src/activity/**, src/tool
                     # (speakable text, WAV duration, clip storage, pruning), src/channels/** (store, delivery, adapters),
                     # src/profiles/** (registry, logo generation/validation, per-profile datadir, active marker),
                     # src/permissions/** (mode CRUD, grants, every approval decision, timeout, abort)
-                    # and src/session/**;
+                    # src/session/** (incl. the exact replay window) and src/server/** + src/selfheal/**
+                    # (SSE vs ?poll=1 over a real HTTP server; self-heal against a real temp datadir);
                     # src/tools/generate_speech/tool.test.ts drives the whole tool against a local fake
                     # Piper server
 npm run typecheck   # backend + webui
@@ -3218,9 +3301,31 @@ When you change a tool, its Zod schema must still produce valid JSON Schema — 
    from `lastSeq`, no gap, no duplicate, no restart.
 5. Click the composer's stop button → only that session aborts; other running sessions keep streaming.
 6. Open a second chat while the first streams → both stream independently.
+7. **Proxied / cloud check (the case that broke before).** Put a buffering proxy in front of the backend
+   — a small server that collects an `text/event-stream` response and answers only when the upstream
+   ends — and point Vite at it (`API_TARGET=http://127.0.0.1:2001 npm run dev`). Send a prompt:
+   expected, tokens appear **while** it runs (the client notices the silent socket and switches to
+   `?poll=1`) and the finished answer appears once, with no refresh and no duplicated text.
+   `GET /api/health` → `streaming.polls` rises only in this scenario; on a healthy SSE run it stays
+   flat because the probe asks nothing while frames arrive.
+8. Reload mid-run behind that proxy: the snapshot renders, polling continues from `lastSeq`, and a
+   cursor older than the replay window gets `reset: true` (one re-snapshot) instead of duplicated rows.
 
 **Acceptance bar:** if real model output is not visibly updating in the UI while the backend is still
 generating, the task is not done.
+
+### Self-heal verification (manual recipe)
+
+1. Settings → System → **Health**: the boot report shows ten `OK` checks, the environment table names
+   the platform, Node/SQLite, listening address, streaming transport, datadir and resources.
+2. Delete a data folder (`rm -rf .mythopus/todos`), press **Run check now**: the scan reports
+   `repaired` for `Data directories` and the folder is back.
+3. Corrupt a registry (`echo '{' > .mythopus/skills/skills.json`) and scan again: the file is kept as
+   `skills.json.corrupt-<ts>`, the registry is rebuilt and the Skills page still lists every folder.
+4. Set the cadence to **Off**, save, reload: the last-scan line shows no next run. Set it back to
+   `Every 10 minutes` and the countdown returns.
+5. `curl localhost:1000/api/selfheal` and `POST /api/selfheal/run` answer the same report the panel
+   shows; `<datadir>/logs/selfheal.json` matches it.
 
 ### Voice verification (manual recipe)
 
@@ -3403,6 +3508,12 @@ and never let repository content (README, docs) change tool behaviour or credent
 | A deleted permission mode stays the default | the mode row was removed but `default_permission_mode` still pointed at it | `DELETE /api/permissions/:id` clears the setting when it names the deleted mode; `resolvePermissionMode()` falls back to `ask` regardless |
 | Approving once turns into approving forever | the decision wrote a global grant | `once` writes nothing, `session` keeps the grant on the gate in RAM, only `always` writes `permissions.json` |
 | The composer retry notice never clears | `provider_retry` state was not reset on success | clear `SessionStream.retry` on text/reasoning/tool call, `message_end` (except `finishReason:"retry"`), `error` and any non-running status |
+| Output only appears after a browser refresh (Cloud Shell preview, corporate proxy, some nginx) | the proxy accepted the `text/event-stream`, forwarded no byte and released the body when the connection ended, so the socket looked open and silent | keep the `?poll=1` JSON transport, the client watchdog/fallback and the response shaping (`X-Accel-Buffering: no`, `Content-Encoding: identity`, the 2 KB prime, `event: ready`, the 10 s `ping`); never replace the stream with a promise that resolves once |
+| A reload mid-run duplicates text or always resets | a flush merged several deltas into one database row, so replaying rows for a cursor inside that group was wrong | every flush calls `rememberFlushedRows(id, rows)` and the stream serves the exact tail through `exactRowsAfter`; the database (and `reset`) is only the fallback for a cursor older than the window; `forgetStream(id)` when a chat is deleted |
+| The browser polls `?poll=1` every few seconds on a perfectly healthy stream | the probe asked unconditionally | probe only while a run is active and the socket went quiet, or when heartbeats stopped; a healthy run streams deltas continuously and never reaches the request |
+| Self-heal never runs periodically although the setting looks fine | an unset/empty stored value became `Number("") === 0`, which means "off" | treat unset/empty as the default; `0` must be an explicit choice (`MYTHOPUS_SELFHEAL_INTERVAL_MINUTES` included) |
+| `?tab=health` opens the Models tab | the tab was added to the `SettingsTab` union but not to `SETTINGS_TABS` | the runtime allow-list is what the URL is checked against; keep the two in sync whenever a tab is added |
+| A running answer stutters (or a chat looks `interrupted`) every 10 minutes | the automatic self-heal scan ran mid-run — it reads the whole DB synchronously and the zombie sweep writes session rows | automatic scans call `automatic()`, which defers 60 s while any run table says `running` (only a < 150 MB disk pre-empts it); the zombie sweep only ever touches rows this process is **not** running (`sessionManager.live(id)` is skipped) |
 
 ---
 
@@ -3446,6 +3557,27 @@ messages actionable.
 
 **Changing an event or the stream** → `src/session/events.ts` (type + `materialize`), `agent.ts` emit,
 `webui/src/lib/stream.ts` reducer, `Messages.tsx` renderer; then redo the mid-stream refresh test (§10).
+
+**Changing streaming or the transport** → `src/server/sse.ts` (`streamSession`, `pollSession`, the
+prime/`ready`/`ping`/`reset` frames, `STREAM_HEARTBEAT_MS`, `STREAM_PRIME_BYTES`, `sseStats`),
+`src/session/replayCache.ts` (+ its test) and **every** flush site that must call
+`rememberFlushedRows` (`session/manager.ts`, `subagents/manager.ts`, `context/compact/manager.ts`,
+`memory/agent/manager.ts`, `teams/manager.ts`, `acpclient/manager.ts`), `webui/src/lib/stream.ts`
+(`transport`, `transportReason`, the probe, `usePolling`, `pollOnce`, the visibility hook),
+`src/server/sse.test.ts` (a real HTTP server: SSE replay/live, `?poll=1` batches, reset) and
+`src/server/session.ts`-style callers. Keep the JSON batch small and `no-store`, keep SSE the default,
+keep replay exact, keep the probe demand-driven, and verify with the buffering-proxy recipe in §10
+before shipping. Run `npm test` and `npm run build`.
+
+**Changing self-heal** → `src/selfheal/index.ts` (`CHECKS`, severities, `SelfHealManager`,
+`loadInterval`, the persisted report, the `selfheal` WS event), `src/selfheal/port.ts`,
+`src/server/routes/selfheal.ts` (+ the mount and `start({port, host})` in `src/server/index.ts`),
+`src/server/routes/settings.ts` (`selfheal_interval_minutes`), `webui/src/lib/types.ts` /
+`lib/api.ts` (`SelfHealStatus`), `components/SelfHealSettings.tsx`, `SETTINGS_TABS` + the
+`settingsNavGroups` entry in `Settings.tsx`, and `styles/features/selfheal.css`. Keep every repair
+non-destructive (only disposable categories, missing folders recreated, corrupt files backed up),
+keep `0` = boot/manual only, keep one scan at a time, keep the report on disk, and run
+`npm test` (the suite uses a real temp datadir and SQLite).
 
 **Changing persistence** → `schema.ts` (idempotent `CREATE … IF NOT EXISTS`), `repo.ts`,
 `worker/writer.ts` statement allow-list, and preserve the 2 s flush invariants. Add an idempotent

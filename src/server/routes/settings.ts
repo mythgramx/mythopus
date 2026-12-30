@@ -18,6 +18,7 @@ import {
 } from "../../retry/index.ts";
 import { loadMemoryAgentSettings, normalizeMemoryAgentInterval } from "../../memory/agent/settings.ts";
 import { memoryAgentManager } from "../../memory/agent/manager.ts";
+import { selfHealManager } from "../../selfheal/index.ts";
 import {
   DEFAULT_SCRAPE_PROVIDER,
   DEFAULT_SEARCH_PROVIDER,
@@ -57,6 +58,7 @@ const DEFAULTS: Record<string, unknown> = {
   acp_agent: "default",
   search_provider: DEFAULT_SEARCH_PROVIDER,
   scrape_provider: DEFAULT_SCRAPE_PROVIDER,
+  selfheal_interval_minutes: 10,
 };
 
 /** Credentials are write-only: the browser learns whether a key is set, never its value. */
@@ -300,6 +302,10 @@ settingsRouter.put("/", async (req, res, next) => {
     if ("memory_agent_enabled" in body || "memory_agent_interval_minutes" in body) {
       // Re-arm or drop the per-chat timers with the new policy.
       await memoryAgentManager.refreshSettings().catch(() => undefined);
+    }
+    if ("selfheal_interval_minutes" in body) {
+      // Apply the new scan cadence without a restart.
+      await selfHealManager.refreshInterval().catch(() => undefined);
     }
     res.json({
       settings: publicSettings(coerce(await repo.allSettings())),

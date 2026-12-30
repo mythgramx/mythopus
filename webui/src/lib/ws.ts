@@ -15,7 +15,8 @@ export interface GlobalWsEvent {
     | "schedule"
     | "schedule_run"
     | "channel"
-    | "kanban";
+    | "kanban"
+    | "selfheal";
   sessionId?: string;
   status?: string;
   title?: string;
@@ -26,6 +27,8 @@ export interface GlobalWsEvent {
   subAgent?: string;
   method?: string;
   agentId?: string;
+  repaired?: number;
+  errors?: number;
 }
 
 /** Global stream for sidebar status/title updates, reconnecting with exponential backoff. */

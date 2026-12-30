@@ -1948,3 +1948,92 @@ export interface KanbanCardDraft {
   estimate: string;
   checklist: KanbanChecklistItem[];
 }
+
+/** Self-heal: one environment scan result. */
+export type SelfHealSeverity = "ok" | "repaired" | "warn" | "error";
+export type SelfHealMode = "boot" | "periodic" | "manual";
+
+export interface SelfHealCheck {
+  id: string;
+  title: string;
+  severity: SelfHealSeverity;
+  detail: string;
+  action: string | null;
+  durationMs: number;
+}
+
+export interface SelfHealEnvironment {
+  platform: string;
+  arch: string;
+  release: string;
+  hostname: string;
+  node: string;
+  nodeSupported: boolean;
+  sqlite: string | null;
+  driver: string | null;
+  datadir: string;
+  root: string;
+  profile: string;
+  cwd: string;
+  tmpdir: string;
+  port: number | null;
+  host: string | null;
+  pid: number;
+  uptimeSeconds: number;
+  cpus: number;
+  memoryTotalBytes: number;
+  memoryFreeBytes: number;
+  diskFreeBytes: number | null;
+  diskTotalBytes: number | null;
+  container: boolean;
+  proxy: string | null;
+  shell: string | null;
+  uiBundle: boolean;
+}
+
+export interface SelfHealReport {
+  at: number;
+  mode: SelfHealMode;
+  durationMs: number;
+  environment: SelfHealEnvironment;
+  checks: SelfHealCheck[];
+  counts: Record<SelfHealSeverity, number>;
+  repaired: string[];
+}
+
+export interface SelfHealStatus {
+  report: SelfHealReport | null;
+  running: boolean;
+  intervalMinutes: number;
+  nextRunAt: number | null;
+  startedAt: number | null;
+}
+
+/** `/api/health` — used by the Health panel and the profile restart poll. */
+export interface HealthResponse {
+  ok: boolean;
+  app?: string;
+  sqlite: string;
+  driver: string;
+  datadir: string;
+  profile?: { id?: string; name?: string };
+  uptime?: number;
+  node?: string;
+  platform?: string;
+  port?: number;
+  host?: string;
+  streaming?: {
+    mode: string;
+    heartbeatMs: number;
+    primeBytes: number;
+    clients: number;
+    polls: number;
+  };
+  selfheal?: {
+    lastRunAt: number | null;
+    nextRunAt: number | null;
+    repaired: number;
+    warnings: number;
+    errors: number;
+  };
+}

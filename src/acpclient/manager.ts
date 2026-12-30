@@ -9,6 +9,7 @@ import {
   type MessageView,
 } from "../session/events.ts";
 import { mergeRows } from "../session/session.ts";
+import { rememberFlushedRows } from "../session/replayCache.ts";
 import { Mutex } from "../util/async.ts";
 import { newId } from "../util/ids.ts";
 import { createLogger } from "../util/logger.ts";
@@ -590,6 +591,7 @@ class AcpAgentManager {
     const flushed = new Set(pendingRows);
     const lastSeq = pendingRows.length ? pendingRows[pendingRows.length - 1].seq : run.persistedSeq;
     try {
+      rememberFlushedRows(run.id, pendingRows);
       await db.flushAcp(run.id, rows, lastSeq, {
         status: run.status,
         outputPath: run.outputPath,

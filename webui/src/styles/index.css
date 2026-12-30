@@ -129,3 +129,6 @@
 @import "./features/profile.css";
 @import "./features/prompt-context.css";
 @import "./features/kanban.css";
+
+/* Self-heal: environment scan, repairs and the Health settings panel */
+@import "./features/selfheal.css";

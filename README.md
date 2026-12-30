@@ -44,6 +44,11 @@ when the tab closes, and the UI attaches to a live event stream with gap-free re
 - **Multi-agent teams.** Build unlimited teams of a leader plus any number of members, each with its own
   name, description and system prompt. The leader delegates with native tool calls, members work in
   parallel and report back, and every agent keeps its own context and transcript in one chat.
+- **Runs anywhere.** Live streaming works through local, remote and cloud proxies: when an event stream
+  is buffered the client switches to incremental JSON polling instead of waiting for a refresh. A
+  **Self-heal** scan on every start (and every 10 minutes) checks Node/SQLite, the data folders, the
+  database, interrupted runs, uploads, every store registry, stale staging files, disk space, the
+  streaming transport and the API, repairs what it can, and reports the result in Settings → Health.
 - **Automations.** Schedule a prompt — once, every N minutes, daily, weekly, monthly or with a cron
   expression, in any IANA timezone — or expose a webhook endpoint an external service can call. Every
   run becomes a normal chat in the sidebar, and each automation keeps its own run history.
@@ -788,13 +793,23 @@ provider SSE ──► provider client ──► session event bus ──► SSE
 Clients dedupe by `seq`; if an exact tail cannot be reconstructed the server sends `event: reset` and
 the client re-reads the snapshot. Result: refresh → instant history → live continuation, no gaps.
 
+The same endpoint answers `?poll=1` with one JSON batch of everything after `after`. Some proxies —
+Google Cloud Shell's web preview, buffering nginx, corporate TLS gateways — accept an event stream and
+forward nothing until the connection ends, which used to leave the UI with output only after a refresh.
+The browser now notices a silent socket (no frames while a run is active, or a cheap probe that finds
+rows the socket never delivered) and switches to that JSON transport automatically, so answers keep
+streaming in any environment. A healthy event stream never polls: the probe asks only when the socket
+goes quiet.
+
 ---
 
 ## HTTP API
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/api/health` | version, sqlite version, datadir, active profile |
+| GET | `/api/health` | version, sqlite version, datadir, active profile, live streaming counters, last self-heal summary |
+| GET | `/api/selfheal` | last environment scan: every check, its detail and action, cadence, next run |
+| POST | `/api/selfheal/run` | scan the machine and the data directory now, repairing what it can |
 | GET | `/api/profiles` | profiles, the active profile id and its view |
 | POST | `/api/profiles` | create `{ name, description?, logo, activate? }` (name and logo required) |
 | PATCH | `/api/profiles/:id` | update name, description or logo |

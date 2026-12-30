@@ -5,6 +5,7 @@ import { eventsToConversation, materialize, readContextState, withPendingTail, t
 import { readRetryState } from "../session/retryState.ts";
 import { killSessionShells } from "../tools/index.ts";
 import { mergeRows } from "../session/session.ts";
+import { rememberFlushedRows } from "../session/replayCache.ts";
 import { newId } from "../util/ids.ts";
 import { createLogger } from "../util/logger.ts";
 import { SubAgentRun, type SubAgentRunRow } from "./run.ts";
@@ -316,6 +317,7 @@ class SubAgentManager {
     const flushed = new Set(pendingRows);
     const lastSeq = pendingRows.length ? pendingRows[pendingRows.length - 1].seq : run.persistedSeq;
     try {
+      rememberFlushedRows(run.id, pendingRows);
       await db.flushSubAgent(run.id, rows, lastSeq, {
         status: run.status,
         tokens: run.usage,

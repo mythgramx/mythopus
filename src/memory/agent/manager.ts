@@ -6,6 +6,7 @@ import { materialize, withPendingTail, type MessageView } from "../../session/ev
 import { readRetryState } from "../../session/retryState.ts";
 import { manager as sessionManager } from "../../session/manager.ts";
 import { mergeRows } from "../../session/session.ts";
+import { rememberFlushedRows } from "../../session/replayCache.ts";
 import { killSessionShells } from "../../tools/index.ts";
 import { newId } from "../../util/ids.ts";
 import { createLogger } from "../../util/logger.ts";
@@ -509,6 +510,7 @@ class MemoryAgentManager {
     const flushed = new Set(pendingRows);
     const lastSeq = pendingRows.length ? pendingRows[pendingRows.length - 1].seq : run.persistedSeq;
     try {
+      rememberFlushedRows(run.id, pendingRows);
       await db.flushMemory(run.id, rows, lastSeq, {
         status: run.status,
         tokens: run.usage,

@@ -16,6 +16,7 @@ import {
 } from "../session/events.ts";
 import { readRetryState } from "../session/retryState.ts";
 import { mergeRows } from "../session/session.ts";
+import { rememberFlushedRows } from "../session/replayCache.ts";
 import { listAttachedFiles } from "../attachments/index.ts";
 import { killSessionShells } from "../tools/index.ts";
 import { createLogger } from "../util/logger.ts";
@@ -881,6 +882,7 @@ class TeamChatManager {
     const flushed = new Set(pendingRows);
     const lastSeq = pendingRows.length ? pendingRows[pendingRows.length - 1].seq : chat.persistedSeq;
     try {
+      rememberFlushedRows(chat.id, pendingRows);
       await db.flushTeamAgent(chat.id, rows, lastSeq, {
         status: chat.status,
         tokens: { ...chat.usage, context: chat.contextTokens },

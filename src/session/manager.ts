@@ -1,6 +1,7 @@
 import { db } from "../db/index.ts";
 import { repo, type SessionRow } from "../db/repo.ts";
 import { AgentSession, mergeRows } from "./session.ts";
+import { forgetStream, rememberFlushedRows } from "./replayCache.ts";
 import { Agent } from "../agents/agent.ts";
 import { resolveProvider, getModels } from "../providers/service.ts";
 import { newSessionId } from "../util/ids.ts";
@@ -993,6 +994,7 @@ class SessionManager {
     cancelSessionUserInputs(id);
     dropPermissionGate(id);
     await repo.deleteSession(id);
+    forgetStream(id);
     await deleteSessionAttachedFiles(id);
     await deleteSessionTodos(id);
     void import("../memory/agent/manager.ts")
@@ -1014,6 +1016,7 @@ class SessionManager {
     const flushed = new Set(pendingRows);
     const lastSeq = pendingRows.length ? pendingRows[pendingRows.length - 1].seq : session.persistedSeq;
     try {
+      rememberFlushedRows(session.id, pendingRows);
       await db.flush(session.id, rows, lastSeq, {
         status: session.status,
         title: session.title,

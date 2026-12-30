@@ -25,6 +25,29 @@ interface StoredEvent {
   ts: number;
 }
 
+/** JSON batch returned by an events endpoint when it is asked for `?poll=1`. */
+interface PollPayload {
+  events: StoredEvent[];
+  lastSeq: number;
+  persistedSeq: number;
+  reset: boolean;
+  status: string | null;
+}
+
+export type StreamTransport = "sse" | "polling";
+
+/** While the transport is polling: cadence with a run in flight, and when the chat is idle. */
+const POLL_RUNNING_MS = 700;
+const POLL_IDLE_MS = 2500;
+/** A healthy SSE stream still gets a cheap probe, so a silent proxy is detected in seconds. */
+const SSE_PROBE_MS = 3000;
+const PROBE_MISSES_BEFORE_FALLBACK = 2;
+/** No SSE frame (not even a heartbeat) for this long while a run is active means it is buffered. */
+const SSE_STALL_MS = 12_000;
+/** An event silence this long on a suspect socket is worth one cheap `?poll=1` question. */
+const SSE_PROBE_QUIET_MS = 1500;
+const SSE_ERRORS_BEFORE_FALLBACK = 2;
+
 type Listener = () => void;
 
 export interface SessionStreamOptions {
@@ -81,6 +104,14 @@ export class SessionStream {
   failover: FailoverStateView | null = null;
   loading = true;
   error: string | null = null;
+  /**
+   * How this stream is delivered. SSE is used when the browser can hold a live connection;
+   * when a proxy buffers or kills it, the stream switches to incremental polling and keeps
+   * streaming (slower, but live) instead of waiting for a page reload.
+   */
+  transport: StreamTransport = "sse";
+  /** Why polling was chosen, shown in diagnostics. */
+  transportReason: string | null = null;
 
   private loadSnapshot: (id: string) => Promise<Snapshot>;
   private eventsBase: string;
@@ -91,6 +122,16 @@ export class SessionStream {
   private frame = 0;
   private disposed = false;
   private openToken = 0;
+  private lastFrameAt = 0;
+  private lastEventAt = 0;
+  private probeMisses = 0;
+  private sseErrors = 0;
+  private pollFailures = 0;
+  private pollTimer: ReturnType<typeof setTimeout> | null = null;
+  private probeTimer: ReturnType<typeof setInterval> | null = null;
+  private pollAbort: AbortController | null = null;
+  private polling = false;
+  private visibilityHooked = false;
 
   constructor(options: SessionStreamOptions = {}) {
     this.loadSnapshot = options.load ?? ((id) => api.snapshot(id));
@@ -128,7 +169,9 @@ export class SessionStream {
       this.permissionGrants = snap.permissionGrants ?? [];
       this.loading = false;
       this.notify();
-      this.connect();
+      this.watchVisibility();
+      if (this.polling) this.schedulePoll(0);
+      else this.connect();
     } catch (err) {
       if (this.disposed || token !== this.openToken) return;
       this.loading = false;
@@ -221,24 +264,183 @@ export class SessionStream {
 
   private connect() {
     this.closeStream();
+    this.stopProbing();
+    this.lastFrameAt = Date.now();
     const es = new EventSource(`${this.eventsBase}/${this.id}/events?after=${this.lastSeq}`);
     this.es = es;
+    es.onopen = () => this.noteFrame();
     es.onmessage = (msg) => {
+      this.noteFrame();
+      this.lastEventAt = Date.now();
+      this.sseErrors = 0;
       try {
         this.onEvent(JSON.parse(msg.data) as StoredEvent);
       } catch {
         /* ignore malformed frame */
       }
     };
+    // The server names its heartbeat so the client can prove the connection is alive.
+    es.addEventListener("ready", () => this.noteFrame());
+    es.addEventListener("ping", () => this.noteFrame());
     es.addEventListener("reset", () => {
-      // Server could not serve the exact tail (merged rows); re-read the snapshot.
-      es.close();
-      this.es = null;
+      // The server could not serve the exact tail (merged rows): re-read the snapshot.
+      this.closeStream();
       void this.open(this.id);
     });
     es.onerror = () => {
-      // EventSource reconnects on its own with the server's retry hint.
+      this.sseErrors += 1;
+      // EventSource retries by itself. If it keeps failing, this environment cannot hold an
+      // event stream (a proxy that strips or 502s it), so switch to polling instead of waiting.
+      if (this.sseErrors >= SSE_ERRORS_BEFORE_FALLBACK) {
+        this.usePolling("the event stream kept failing");
+      }
     };
+    this.startProbing();
+  }
+
+  /** A frame of any kind arrived, so the transport is alive. */
+  private noteFrame() {
+    this.lastFrameAt = Date.now();
+  }
+
+  /**
+   * Watchdog for a stream that *looks* open but delivers nothing: several proxies (Cloud Shell's
+   * preview, some nginx setups, corporate TLS gateways) accept the request, buffer the body, and
+   * release it only when the page is reloaded. A cheap poll tells us whether the server has real
+   * events the socket never delivered.
+   */
+  private startProbing() {
+    this.stopProbing();
+    this.probeTimer = setInterval(() => void this.probe(), SSE_PROBE_MS);
+    this.probeTimer.unref?.();
+  }
+
+  private stopProbing() {
+    if (this.probeTimer) clearInterval(this.probeTimer);
+    this.probeTimer = null;
+  }
+
+  private async probe(): Promise<void> {
+    if (this.disposed || this.polling || !this.es) return;
+    const now = Date.now();
+    if (this.running) {
+      if (now - this.lastFrameAt > SSE_STALL_MS) {
+        this.usePolling("no stream frames while a task was running");
+        return;
+      }
+    } else if (now - this.lastFrameAt < SSE_STALL_MS) {
+      // Heartbeats prove an idle socket is alive, so there is nothing to prove.
+      this.probeMisses = 0;
+      return;
+    }
+    // A buffering proxy delivers exactly nothing, so a quiet socket is the only case worth
+    // asking about. A healthy run streams deltas continuously and never reaches this point.
+    if (now - this.lastEventAt <= SSE_PROBE_QUIET_MS) {
+      this.probeMisses = 0;
+      return;
+    }
+    const before = this.lastEventAt;
+    const payload = await this.requestEvents();
+    if (!payload || this.disposed || this.polling) return;
+    if (payload.reset) {
+      this.closeStream();
+      void this.open(this.id);
+      return;
+    }
+    if (!payload.events.length) {
+      this.probeMisses = 0;
+      return;
+    }
+    // The server has real rows. If the socket delivered no event in the meantime it is buffered.
+    const deliveredMeanwhile = this.lastEventAt !== before;
+    for (const event of payload.events) this.onEvent(event);
+    this.schedule();
+    if (deliveredMeanwhile) {
+      this.probeMisses = 0;
+      return;
+    }
+    this.probeMisses += 1;
+    // A silent socket that is clearly behind (no event for a while) needs no second opinion.
+    if (this.probeMisses >= PROBE_MISSES_BEFORE_FALLBACK || Date.now() - this.lastEventAt > 1500) {
+      this.usePolling("events only arrived through polling");
+    }
+  }
+
+  /** Switch this stream to incremental polling and keep it live. */
+  private usePolling(reason: string) {
+    if (this.polling || this.disposed) return;
+    this.polling = true;
+    this.transport = "polling";
+    this.transportReason = reason;
+    this.stopProbing();
+    this.closeStream();
+    this.notify();
+    this.schedulePoll(0);
+  }
+
+  private schedulePoll(delay: number) {
+    if (this.pollTimer) clearTimeout(this.pollTimer);
+    this.pollTimer = setTimeout(() => void this.pollOnce(), delay);
+  }
+
+  private pollDelay(): number {
+    return this.running ? POLL_RUNNING_MS : POLL_IDLE_MS;
+  }
+
+  private async pollOnce(): Promise<void> {
+    this.pollTimer = null;
+    if (this.disposed || !this.polling) return;
+    const token = this.openToken;
+    const payload = await this.requestEvents();
+    if (this.disposed || !this.polling || token !== this.openToken) return;
+    if (!payload) {
+      this.schedulePoll(Math.min(5000, 600 * 2 ** Math.min(this.pollFailures, 4)));
+      return;
+    }
+    this.pollFailures = 0;
+    if (payload.reset) {
+      // The cursor is outside the replayable window: a fresh snapshot resets it.
+      void this.open(this.id);
+      return;
+    }
+    // A batch at the server's cap means there is more waiting; drain it without a pause.
+    const drain = payload.events.length >= 200;
+    for (const event of payload.events) this.onEvent(event);
+    if (payload.events.length) this.schedule();
+    this.schedulePoll(drain ? 0 : this.pollDelay());
+  }
+
+  /** One `?poll=1` request. Returns null on a transport failure (the caller decides how to wait). */
+  private async requestEvents(): Promise<PollPayload | null> {
+    const controller = new AbortController();
+    this.pollAbort = controller;
+    try {
+      const res = await fetch(`${this.eventsBase}/${this.id}/events?after=${this.lastSeq}&poll=1`, {
+        signal: controller.signal,
+        cache: "no-store",
+        headers: { accept: "application/json" },
+      });
+      if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+      const payload = (await res.json()) as PollPayload;
+      if (!payload || !Array.isArray(payload.events)) throw new Error("Malformed stream response.");
+      return payload;
+    } catch (err) {
+      if ((err as Error).name !== "AbortError") this.pollFailures += 1;
+      return null;
+    } finally {
+      if (this.pollAbort === controller) this.pollAbort = null;
+    }
+  }
+
+  /** A background tab throttles timers; catch up as soon as it is visible again. */
+  private watchVisibility() {
+    if (this.visibilityHooked || typeof document === "undefined") return;
+    this.visibilityHooked = true;
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState !== "visible" || this.disposed) return;
+      if (this.polling) this.schedulePoll(0);
+      else if (this.es && Date.now() - this.lastFrameAt > 5000) void this.probe();
+    });
   }
 
   private closeStream() {
@@ -716,6 +918,11 @@ export class SessionStream {
     this.disposed = true;
     this.openToken++;
     this.closeStream();
+    this.stopProbing();
+    if (this.pollTimer) clearTimeout(this.pollTimer);
+    this.pollTimer = null;
+    this.pollAbort?.abort();
+    this.pollAbort = null;
     if (this.frame) cancelAnimationFrame(this.frame);
     this.listeners.clear();
   }

@@ -84,6 +84,7 @@ import type {
   SlideProject,
   SlidesResponse,
   Snapshot,
+  SelfHealStatus,
   Ceo,
   CeoDraft,
   CeosResponse,
@@ -130,6 +131,9 @@ export const api = {
       profile?: { id?: string; name?: string };
     }>("/health"),
   activity: () => request<ActivityResponse>("/activity"),
+
+  selfheal: () => request<SelfHealStatus>("/selfheal"),
+  runSelfHeal: () => request<SelfHealStatus>("/selfheal/run", { method: "POST" }),
 
   profiles: () => request<ProfilesResponse>("/profiles"),
   generatedLogos: (count = 24) => request<GeneratedLogosResponse>(`/profiles/logos?count=${count}`),

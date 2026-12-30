@@ -42,7 +42,8 @@ export interface GlobalEvent {
     | "schedule_run"
     | "voice"
     | "channel"
-    | "kanban";
+    | "kanban"
+    | "selfheal";
   sessionId?: string;
   status?: string;
   title?: string;
@@ -56,6 +57,9 @@ export interface GlobalEvent {
   method?: string;
   /** Multi-agent chat events: the agent whose status changed. */
   agentId?: string;
+  /** Self-heal reports: how many checks were repaired or failed. */
+  repaired?: number;
+  errors?: number;
 }
 
 /** Process-wide bus feeding the global WebSocket so the sidebar stays live. */

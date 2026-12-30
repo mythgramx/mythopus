@@ -53,6 +53,7 @@ import { automationHooksRouter } from "./routes/automationHooks.ts";
 import { voiceRouter } from "./routes/voice.ts";
 import { channelsRouter, channelWebhooksRouter } from "./routes/channels.ts";
 import { kanbanRouter } from "./routes/kanban.ts";
+import { selfHealRouter } from "./routes/selfheal.ts";
 import { syncAcpConfig } from "../acp/store.ts";
 import { handleTerminalSocket } from "./terminal.ts";
 import { ensureSkillsStore } from "../skills/index.ts";
@@ -83,9 +84,18 @@ import { voiceManager } from "../voice/index.ts";
 import { channelManager } from "../channels/manager.ts";
 import { createLogger } from "../util/logger.ts";
 import { terminals } from "../terminal/index.ts";
+import { selfHealManager } from "../selfheal/index.ts";
+import { reclaimOwnPort } from "../selfheal/port.ts";
+import { STREAM_HEARTBEAT_MS, STREAM_PRIME_BYTES, sseStats } from "./sse.ts";
 
 const log = createLogger("server");
 const PORT = Number(process.env.PORT ?? 1000);
+/**
+ * Interface to bind. Unset means every interface (Node's default, dual-stack), which is what a
+ * container, a VM or Cloud Shell needs. Set MYTHOPUS_HOST / HOST to pin it to loopback.
+ */
+const HOST = env("HOST") ?? process.env.HOST ?? null;
+const HOST_LABEL = HOST ?? "0.0.0.0";
 
 function isLocalHostname(name: string): boolean {
   return name === "localhost" || name === "127.0.0.1" || name === "::1";
@@ -120,6 +130,15 @@ function isSameOriginRequest(req: IncomingMessage): boolean {
 
 async function main() {
   ensureDatadir();
+  // A crashed run can leave an older server holding the port (and the database). Reclaim it before
+  // this process opens anything, so two servers never write the same SQLite file.
+  const reclaimed = await reclaimOwnPort(PORT).catch((err) => ({
+    ok: true,
+    reclaimed: false,
+    message: `port check skipped: ${(err as Error).message}`,
+  }));
+  if (reclaimed.reclaimed) log.info(reclaimed.message);
+  else if (!reclaimed.ok) log.warn(reclaimed.message);
   await ensureProfilesStore();
   const skills = await ensureSkillsStore();
   await ensureAttachedFilesStore();
@@ -188,6 +207,7 @@ async function main() {
   app.use(express.urlencoded({ extended: true, limit: "128mb" }));
 
   app.get("/api/health", (_req, res) => {
+    const heal = selfHealManager.status();
     res.json({
       ok: true,
       app: "mythopus",
@@ -196,6 +216,24 @@ async function main() {
       datadir: datadir.path,
       profile: { id: datadir.profileId, name: profileNameSync() },
       uptime: Math.round(process.uptime()),
+      node: process.versions.node,
+      platform: process.platform,
+      port: PORT,
+      host: HOST_LABEL,
+      streaming: {
+        mode: "sse+poll",
+        heartbeatMs: STREAM_HEARTBEAT_MS,
+        primeBytes: STREAM_PRIME_BYTES,
+        clients: sseStats.active,
+        polls: sseStats.polls,
+      },
+      selfheal: {
+        lastRunAt: heal.report?.at ?? null,
+        nextRunAt: heal.nextRunAt,
+        repaired: heal.report?.counts.repaired ?? 0,
+        warnings: heal.report?.counts.warn ?? 0,
+        errors: heal.report?.counts.error ?? 0,
+      },
     });
   });
 
@@ -235,6 +273,7 @@ async function main() {
   app.use("/api/voice", voiceRouter);
   app.use("/api/channels", channelsRouter);
   app.use("/api/kanban", kanbanRouter);
+  app.use("/api/selfheal", selfHealRouter);
 
   const webuiDist = join(datadir.root, "webui", "dist");
   if (existsSync(join(webuiDist, "index.html"))) {
@@ -292,8 +331,14 @@ async function main() {
 
   terminalWss.on("connection", (ws, req) => handleTerminalSocket(ws, req));
 
-  server.listen(PORT, () => {
-    log.info(`mythopus backend listening on http://localhost:${PORT}`);
+  // Long-lived streams must survive an intermediary that idles connections at 60s.
+  server.keepAliveTimeout = 75_000;
+  server.headersTimeout = 76_000;
+  server.requestTimeout = 0;
+  server.timeout = 0;
+
+  server.listen(PORT, HOST ?? undefined, () => {
+    log.info(`mythopus backend listening on http://${HOST_LABEL}:${PORT}`);
     log.info(`sqlite ${info.version} (${info.driver}) at ${datadir.databaseFile}`);
     log.info(`datadir ${datadir.path}`);
     log.info(`skills ${skills.length} registered in ${datadir.skillsFile}`);
@@ -301,11 +346,18 @@ async function main() {
       `artifacts ${artifacts.length} · slide projects ${slideProjects.length} · designs ${designs.length} in ${datadir.path}`,
     );
     log.info(`sub-agents ${subAgents.length} registered in ${datadir.subAgentsFile}`);
+    // Boot scan + periodic repairs. Started after listen so the reachability check is truthful.
+    void selfHealManager
+      .start({ port: PORT, host: HOST_LABEL })
+      .catch((err) => log.warn(`self-heal did not start: ${(err as Error).message}`));
   });
 
   server.on("error", (err: NodeJS.ErrnoException) => {
     if (err.code === "EADDRINUSE") {
-      log.error(`port ${PORT} is already in use. Run ./stop.sh or set PORT to a free port.`);
+      log.error(
+        `port ${PORT} is already in use on ${HOST_LABEL}. Run ./stop.sh, close the other process, ` +
+          "or start Mythopus with PORT set to a free port.",
+      );
       process.exit(1);
     }
     log.error(err.message);
@@ -349,6 +401,7 @@ async function main() {
     shuttingDown = true;
     log.info(`${reason} received, flushing sessions…`);
     try {
+      selfHealManager.stop();
       for (const client of wss.clients) client.terminate();
       for (const client of terminalWss.clients) client.terminate();
       terminals.disposeAll();

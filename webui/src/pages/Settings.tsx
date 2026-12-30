@@ -36,6 +36,7 @@ import {
   FileJson,
   Gauge,
   HardDrive,
+  HeartPulse,
   Info,
   Layers,
   Loader2,
@@ -72,6 +73,7 @@ import { FailoverSettings } from "../components/FailoverSettings.tsx";
 import { ModesSettings } from "../components/ModesSettings.tsx";
 import { InstructionsSettings } from "../components/InstructionsSettings.tsx";
 import { BackupSettings, StorageSettings } from "../components/StorageSettings.tsx";
+import { SelfHealSettings } from "../components/SelfHealSettings.tsx";
 import { VoiceSettingsPanel } from "../components/VoiceSettings.tsx";
 import { VersionBadge } from "../components/VersionBadge.tsx";
 import { WorkspacePicker } from "../components/WorkspacePicker.tsx";
@@ -746,6 +748,7 @@ type SettingsTab =
   | "storage"
   | "backup"
   | "data"
+  | "health"
   | "about";
 
 const SETTINGS_TABS: SettingsTab[] = [
@@ -757,6 +760,7 @@ const SETTINGS_TABS: SettingsTab[] = [
   "memory",
   "retries",
   "failover",
+  "health",
   "search",
   "connectors",
   "mcp",
@@ -1597,6 +1601,7 @@ export function SettingsPage({ onChanged }: Props) {
       items: [
         { id: "retries", label: "Retries", icon: <RotateCcw size={17} /> },
         { id: "failover", label: "Failover", icon: <ArrowLeftRight size={17} /> },
+        { id: "health", label: "Health", icon: <HeartPulse size={17} /> },
         { id: "storage", label: "Storage", icon: <HardDrive size={17} /> },
         { id: "backup", label: "Backup", icon: <ArchiveRestore size={17} /> },
         { id: "data", label: "Data", icon: <Database size={17} /> },
@@ -3318,6 +3323,8 @@ export function SettingsPage({ onChanged }: Props) {
               </section>
             </>
           )}
+
+          {tab === "health" && <SelfHealSettings />}
 
           {tab === "about" && (
             <>

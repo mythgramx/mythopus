@@ -1,0 +1,151 @@
+/* Settings → Health: self-heal report, environment facts and per-check rows. */
+
+.selfheal-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.selfheal-row {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: start;
+  padding: 12px 2px;
+  border-bottom: 1px solid var(--line);
+}
+
+.selfheal-row:last-child {
+  border-bottom: none;
+}
+
+.selfheal-icon {
+  margin-top: 2px;
+}
+
+.selfheal-icon.ok {
+  color: var(--ok);
+}
+
+.selfheal-icon.repaired {
+  color: var(--accent);
+}
+
+.selfheal-icon.warn {
+  color: var(--warn);
+}
+
+.selfheal-icon.error {
+  color: var(--danger);
+}
+
+.selfheal-row-main {
+  min-width: 0;
+}
+
+.selfheal-row-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--fg);
+}
+
+.selfheal-row-main p {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.selfheal-row-main .selfheal-action {
+  color: var(--faint);
+}
+
+.selfheal-row-time {
+  font-size: 11.5px;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  margin-top: 2px;
+}
+
+.selfheal-pill {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  background: var(--surface-2);
+}
+
+.selfheal-pill.ok {
+  color: var(--ok);
+  border-color: var(--ok-soft);
+  background: var(--ok-soft);
+}
+
+.selfheal-pill.repaired {
+  color: var(--info-text, var(--accent));
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+
+.selfheal-pill.warn {
+  color: var(--warn);
+  border-color: var(--warn-soft);
+  background: var(--warn-soft);
+}
+
+.selfheal-pill.error {
+  color: var(--danger);
+  border-color: var(--danger-soft);
+  background: var(--danger-soft);
+}
+
+.selfheal-count {
+  font-size: 12px;
+  color: var(--faint);
+}
+
+.selfheal-default {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.selfheal-default svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--accent);
+}
+
+@media (max-width: 640px) {
+  .selfheal-row {
+    grid-template-columns: 20px minmax(0, 1fr);
+  }
+
+  .selfheal-row-time {
+    display: none;
+  }
+}
+
+.selfheal-scan-meta {
+  margin: 8px 2px 0;
+  color: var(--faint);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
