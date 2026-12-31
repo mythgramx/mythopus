@@ -937,16 +937,29 @@ browser automation (`agent-browser`, `playwright-cli` — the two the product ad
   still applies, so no built-in can create, list or call sub-agents, present to the UI, or touch the team
   tools). A specialist is defined by its prompt, not by a restricted list. Seeding is **versioned**:
   `BUILTIN_SUB_AGENT_CATALOG_VERSION` is compared with `builtinCatalogVersion` in the registry on every boot —
-  a mismatch prunes built-ins that left the catalogue (folder included), restores the full tool set on the
+  a mismatch prunes built-ins that left the catalogue (folder included), refreshes the prompt of every
+  built-in the user has not edited (`refreshBuiltinPromptsUnlocked`), restores the full tool set on the
   stored built-ins (`alignBuiltinToolsUnlocked`) and seeds the new ones — while never touching a
-  user-created agent, not even its tool list, and not even when it shares a built-in's name. Once the
-  versions match, a deleted built-in stays deleted and a tool set the user trimmed stays trimmed.
-  `restoreBuiltinSubAgents()` (`POST /api/subagents/builtin/restore`) prunes stale built-ins, aligns tools
-  and recreates the missing ones.
-  Bump the version whenever the catalogue changes; keep prompts short (the base system prompt owns the tool
-  and path rules) and end every one with the same delivery contract — deliver the finished result as the
-  final message, no plan narration, state assumptions, never ask the user — because the parent agent only
-  reads that text.
+  user-created agent, not even its tool list or prompt, and not even when it shares a built-in's name. Once
+  the versions match, a deleted built-in stays deleted and a tool set the user trimmed stays trimmed.
+  `restoreBuiltinSubAgents()` (`POST /api/subagents/builtin/restore`) prunes stale built-ins, refreshes
+  untouched prompts, aligns tools and recreates the missing ones.
+  - **Every prompt is a working manual** (2.9k–4.4k chars, five fixed sections): the role line with the
+    standard the result is held to, `## The work` (5–8 numbered steps), `## Tools` (the tools that do each
+    job), `## Skills to read first` (real built-in skills, read with `list_skills` + `file_read`),
+    `## Gates` (what must be true before the sub-agent answers) and `## Deliver` (the exact shape of the
+    answer). The shared `DELIVERY` contract is appended to all thirteen: deliver the finished result as the
+    final message, no plan narration, never ask the user, decide and state the assumption, absolute paths,
+    say what was verified and what was not — because the parent agent only ever reads that text.
+  - **A prompt is refreshed only while the record is untouched** (`updatedAt === createdAt`; the store's own
+    catalogue writes never move `updatedAt`, every user edit does), and `builtinRevision` records the
+    catalogue version a record was written from, so the rewrite happens once per version. A built-in whose
+    prompt the user edited is theirs forever, even after a later bump.
+  - **Bump the version whenever a prompt or the catalogue changes**, or the app keeps the copy already in a
+    user's data directory. `builtins.test.ts` enforces the size floor, the five sections, at least five
+    method steps, at least three assignable tools named and at least two skill slugs that exist in
+    `src/skills/builtins.ts`, no placeholder text, a description that fits the picker, and the refresh rules
+    (untouched prompt replaced, edited prompt kept).
 * `tools` is the UI-selected allow-list; `src/subagents/tools.ts` intersects it with the global registry and
   always removes `create_sub_agent`, `call_sub_agents`, `list_sub_agents`, `show_artifact_to_user`,
   `present_design`, `present_slides`, `embed_url`, `read_todos`, `todo_write`, `submit_plan`.
@@ -3896,7 +3909,9 @@ layouts and zoom/pan in the browser.
 shell persistent across panel close/tab switches, keep PTY resize external (`stty -F`), and verify
 colors, `cd` persistence, reattach scrollback, restart and interactive programs on POSIX.
 
-**Changing sub-agents** → `src/subagents/*`, the three tools, `src/server/routes/subagents.ts`,
+**Changing sub-agents** → `src/subagents/*` (a built-in prompt stays a full manual — the five sections,
+real skill slugs, named tools — and a prompt edit needs a `BUILTIN_SUB_AGENT_CATALOG_VERSION` bump), the
+three tools, `src/server/routes/subagents.ts`,
 `webui/src/pages/SubAgents.tsx`, the Sub-agents tab in `ChatSidePanel.tsx`, `Messages.tsx` (`subagent_run`
 Open row), and `lib/subAgentBus.ts`. Keep forbidden tools blocked, keep only the final text as the tool
 result, and keep background output at `.mythopus/sub-agent/output/<name>/<run-id>.md`.

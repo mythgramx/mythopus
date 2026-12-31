@@ -7,6 +7,10 @@ export interface SubAgentRecord {
   systemPromptPath: string;
   /** Seeded from the app's built-in set; the user still owns and can edit or delete it. */
   builtin?: boolean;
+  /** Catalogue version this built-in's prompt was last written from; a mismatch triggers a refresh. */
+  builtinRevision?: number;
+  /** When the store last rewrote this built-in's prompt from the catalogue. */
+  builtinSyncedAt?: number;
   createdAt: number;
   updatedAt: number;
 }

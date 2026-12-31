@@ -108,6 +108,8 @@ async function readRegistry(): Promise<SubAgentRegistry> {
       tools: sanitizeTools((entry as SubAgentRecord).tools),
       systemPromptPath: String((entry as SubAgentRecord).systemPromptPath ?? promptFile(name)),
       builtin: Boolean((entry as SubAgentRecord).builtin),
+      builtinRevision: Number((entry as SubAgentRecord).builtinRevision) || undefined,
+      builtinSyncedAt: Number((entry as SubAgentRecord).builtinSyncedAt) || undefined,
       createdAt: Number((entry as SubAgentRecord).createdAt) || Date.now(),
       updatedAt: Number((entry as SubAgentRecord).updatedAt) || Date.now(),
     });
@@ -164,6 +166,7 @@ async function writeBuiltinsUnlocked(registry: SubAgentRegistry): Promise<string
       tools: await builtinTools(builtin.tools),
       systemPromptPath: file,
       builtin: true,
+      builtinRevision: BUILTIN_SUB_AGENT_CATALOG_VERSION,
       createdAt: now,
       updatedAt: now,
     });
@@ -171,6 +174,35 @@ async function writeBuiltinsUnlocked(registry: SubAgentRegistry): Promise<string
     created.push(builtin.name);
   }
   return created;
+}
+
+/**
+ * Bring an unedited built-in up to the catalogue's current prompt and description.
+ *
+ * A record counts as unedited while `updatedAt === createdAt`: the store's own catalogue writes never move
+ * `updatedAt`, every user edit does. So a prompt someone made their own is never overwritten, and a built-in
+ * that was edited once stays theirs even after a later catalogue bump. `builtinRevision` records which
+ * catalogue version a record has already been synced to, so the rewrite happens once per version.
+ */
+async function refreshBuiltinPromptsUnlocked(registry: SubAgentRegistry): Promise<number> {
+  const catalog = new Map(BUILTIN_SUB_AGENTS.map((entry) => [entry.name, entry]));
+  let refreshed = 0;
+  for (const entry of registry.subAgents) {
+    if (!entry.builtin) continue;
+    if (entry.builtinRevision === BUILTIN_SUB_AGENT_CATALOG_VERSION) continue;
+    if (entry.updatedAt !== entry.createdAt) continue;
+    const builtin = catalog.get(entry.name);
+    if (!builtin) continue;
+    const file = promptFile(entry.name);
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(file, builtin.prompt.endsWith("\n") ? builtin.prompt : `${builtin.prompt}\n`, "utf8");
+    entry.description = builtin.description;
+    entry.systemPromptPath = file;
+    entry.builtinRevision = BUILTIN_SUB_AGENT_CATALOG_VERSION;
+    entry.builtinSyncedAt = Date.now();
+    refreshed += 1;
+  }
+  return refreshed;
 }
 
 /** Give every stored built-in the full tool set the current catalogue ships. User agents are untouched. */
@@ -228,6 +260,7 @@ export async function ensureSubAgentStore(): Promise<SubAgentView[]> {
     // Seed once per catalogue version: afterwards a built-in the user deletes stays deleted.
     if (registry.builtinCatalogVersion !== BUILTIN_SUB_AGENT_CATALOG_VERSION) {
       const removed = await pruneStaleBuiltinsUnlocked(registry);
+      const refreshed = await refreshBuiltinPromptsUnlocked(registry);
       const aligned = await alignBuiltinToolsUnlocked(registry);
       const created = await writeBuiltinsUnlocked(registry);
       registry.builtinSeededAt = registry.builtinSeededAt ?? Date.now();
@@ -235,6 +268,7 @@ export async function ensureSubAgentStore(): Promise<SubAgentView[]> {
       changed = true;
       log.info(
         `seeded ${created.length} built-in sub-agents (catalogue v${BUILTIN_SUB_AGENT_CATALOG_VERSION})` +
+          `${refreshed ? `, refreshed ${refreshed} prompts` : ""}` +
           `${aligned ? `, refreshed the tool set of ${aligned}` : ""}` +
           `${removed.length ? `, removed ${removed.length} stale` : ""}`,
       );
@@ -254,12 +288,14 @@ export async function restoreBuiltinSubAgents(): Promise<{
     await ensureStoreUnlocked();
     const registry = await readRegistry();
     const removed = await pruneStaleBuiltinsUnlocked(registry);
+    const refreshed = await refreshBuiltinPromptsUnlocked(registry);
     const aligned = await alignBuiltinToolsUnlocked(registry);
     const restored = await writeBuiltinsUnlocked(registry);
     registry.builtinSeededAt = registry.builtinSeededAt ?? Date.now();
     registry.builtinCatalogVersion = BUILTIN_SUB_AGENT_CATALOG_VERSION;
     await writeRegistry(registry);
     if (restored.length) log.info(`restored ${restored.length} built-in sub-agents`);
+    if (refreshed) log.info(`refreshed ${refreshed} built-in sub-agent prompts`);
     if (aligned) log.info(`refreshed the tool set of ${aligned} built-in sub-agents`);
     return {
       restored,

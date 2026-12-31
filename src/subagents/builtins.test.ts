@@ -187,3 +187,111 @@ test("a catalogue version bump restores full tools on built-ins and leaves user 
   assert.deepEqual(agents.find((entry) => entry.name === "coder")?.tools, ["file_read"]);
   assert.ok(!agents.find((entry) => entry.name === "coder")?.builtin);
 });
+
+test("every prompt is a working manual: standard, method, tools, skills, gates, deliver", async () => {
+  const { BUILTIN_SKILLS } = await import("../skills/builtins.ts");
+  const skills = new Set(BUILTIN_SKILLS.map((entry) => entry.name));
+  const assignable = new Set(assignableToolNames());
+  // A section floor keeps each prompt a manual rather than a paragraph.
+  const minimum: Record<string, number> = {
+    coder: 3800,
+    writer: 3000,
+    "web-researcher": 3000,
+    "file-explorer": 2600,
+    debugger: 2800,
+    "ui-designer": 3000,
+    "slide-builder": 2800,
+    "task-planner": 2400,
+    "general-purpose": 2800,
+    "seo-auditor": 2600,
+    "lead-finder": 2600,
+    "spreadsheet-builder": 2400,
+    "data-analyst": 2600,
+  };
+
+  for (const entry of BUILTIN_SUB_AGENTS) {
+    const prompt = entry.prompt;
+    assert.ok(prompt.length >= minimum[entry.name], `${entry.name} is ${prompt.length} chars, too thin`);
+
+    for (const heading of ["## The work", "## Tools", "## Skills to read first", "## Gates", "## Deliver"]) {
+      assert.ok(prompt.includes(heading), `${entry.name} is missing ${heading}`);
+    }
+
+    const numbered = prompt.match(/^\d+\. /gm)?.length ?? 0;
+    assert.ok(numbered >= 5, `${entry.name} has only ${numbered} method steps`);
+
+    const section = prompt.split("## Skills to read first")[1]?.split("## ")[0] ?? "";
+    const referenced = [...section.matchAll(/\*\*([a-z0-9]+(?:-[a-z0-9]+)*)\*\*/g)].map((hit) => hit[1]);
+    assert.ok(referenced.length >= 2, `${entry.name} names ${referenced.length} skills`);
+    for (const skill of referenced) {
+      assert.ok(skills.has(skill), `${entry.name} references unknown skill "${skill}"`);
+    }
+
+    const named = [...assignable].filter((tool) => prompt.includes(`\`${tool}\``));
+    assert.ok(named.length >= 3, `${entry.name} names only ${named.length} tools`);
+    assert.ok(!prompt.includes("`call_sub_agents`"), `${entry.name} must not delegate further`);
+    assert.ok(!/\bTODO\b|lorem ipsum|\[insert/i.test(prompt), `${entry.name} ships placeholder text`);
+  }
+});
+
+test("descriptions say when to use the agent, and fit the picker", () => {
+  for (const entry of BUILTIN_SUB_AGENTS) {
+    assert.ok(entry.description.length >= 60, `${entry.name} description is too vague`);
+    assert.ok(entry.description.length <= 300, `${entry.name} description does not fit the picker`);
+    assert.match(entry.description, /[.:]$/, `${entry.name} description should read as a sentence`);
+  }
+});
+
+test("every seeded built-in records the catalogue revision it was written from", async () => {
+  for (const agent of await listSubAgents()) {
+    if (!agent.builtin) continue;
+    assert.equal(
+      agent.builtinRevision,
+      BUILTIN_SUB_AGENT_CATALOG_VERSION,
+      `${agent.name} was not stamped with the catalogue revision`,
+    );
+  }
+});
+
+test("a catalogue bump refreshes an untouched prompt and keeps an edited one", async () => {
+  const registry = JSON.parse(await readFile(subAgentsRegistryFile(), "utf8"));
+  registry.builtinCatalogVersion = BUILTIN_SUB_AGENT_CATALOG_VERSION - 1;
+
+  // An untouched built-in from an older catalogue: no revision stamp, an old prompt on disk.
+  const untouched = registry.subAgents.find((entry: { name: string }) => entry.name === "web-researcher");
+  assert.ok(untouched?.builtin, "the fixture needs a real built-in");
+  delete untouched.builtinRevision;
+  delete untouched.builtinSyncedAt;
+  untouched.updatedAt = untouched.createdAt;
+  untouched.description = "Stale description.";
+  const untouchedFile = join(subAgentsDir(), "web-researcher", "system-prompt.md");
+  await writeFile(untouchedFile, "Old research prompt.\n", "utf8");
+
+  // A built-in the user rewrote: `updatedAt` moved past `createdAt`, so the catalogue must not touch it.
+  const edited = registry.subAgents.find((entry: { name: string }) => entry.name === "data-analyst");
+  delete edited.builtinRevision;
+  edited.updatedAt = edited.createdAt + 60_000;
+  const editedFile = join(subAgentsDir(), "data-analyst", "system-prompt.md");
+  await writeFile(editedFile, "My own analysis prompt.\n", "utf8");
+
+  await writeFile(subAgentsRegistryFile(), JSON.stringify(registry, null, 2), "utf8");
+  await ensureSubAgentStore();
+
+  const refreshed = await readFile(untouchedFile, "utf8");
+  assert.match(refreshed, /You are a research unit/);
+  assert.match(refreshed, /## Skills to read first/);
+  assert.match(refreshed, /final message/);
+
+  assert.equal(await readFile(editedFile, "utf8"), "My own analysis prompt.\n", "an edited prompt must survive");
+
+  const after = JSON.parse(await readFile(subAgentsRegistryFile(), "utf8"));
+  const untouchedRow = after.subAgents.find((entry: { name: string }) => entry.name === "web-researcher");
+  assert.equal(untouchedRow.builtinRevision, BUILTIN_SUB_AGENT_CATALOG_VERSION);
+  assert.equal(
+    untouchedRow.description,
+    BUILTIN_SUB_AGENTS.find((entry) => entry.name === "web-researcher")?.description,
+  );
+  assert.ok(untouchedRow.builtinSyncedAt > 0);
+  const editedRow = after.subAgents.find((entry: { name: string }) => entry.name === "data-analyst");
+  assert.equal(editedRow.builtinRevision, undefined, "an edited prompt is not marked as synced");
+});
