@@ -64,7 +64,7 @@ npm run dev                     # backend, tsx watch (does not start the UI)
 npm start                       # backend, no watch
 cd webui && npm run dev         # UI dev server on :2000 with /api proxy
 
-npm test                        # activity + tool + modes + task modes + terminal + custom-agent + context + failover + retry + composio + mcp + acp + search + scrape + memory + knowledge + teams (incl. CEO + prompts) + schedules + daemon + voice + channels + profiles + storage + instructions + prompt context + kanban + permissions + datadir + session suite  (703 tests)
+npm test                        # activity + tool + modes + task modes + terminal + custom-agent + context + failover + retry + composio + mcp + acp + search + scrape + memory + knowledge + teams (incl. CEO + prompts) + schedules + daemon + voice + channels + profiles + storage + instructions + prompt context + kanban + permissions + datadir + system prompt + session suite  (725 tests)
 npm run acp                     # ACP agent over stdio (same as `npx --yes mythopus`)
 
 npm run daemon -- start         # supervisor + server detached (survives terminal close / crash / reboot)
@@ -174,8 +174,10 @@ browser ──HTTP/SSE/WS──► Vite :2000 ──proxy /api──► Express 
 │   │   ├── agent.ts           ← ReAct loop, tool execution, stream degradation, images
 │   │   ├── taskModes.ts       ← TaskMode type, TASK_MODES, normalizeTaskMode(), loads task-modes.md
 │   │   ├── taskModes.test.ts  ← the four modes, fallback, expanded Plan-first, Ask and Swarm contracts
+│   │   ├── systemPrompt.test.ts ← the 16 sections, size budget, every tool named, placeholders, persona append
 │   │   └── prompt/
-│   │       ├── system-prompt.md   ← the agent's base system prompt (loaded per turn)
+│   │       ├── system-prompt.md   ← the foundation: 16 sections, loaded once per process, templated per turn
+│   │       ├── compose.ts         ← renderSystemPrompt() placeholders + composeSystemPrompt(foundation + persona)
 │   │       └── task-modes.md      ← expanded Default / Plan first / Ask / Swarm contracts, marker-delimited
 │   ├── daemon/
 │   │   ├── index.ts           ← entry for `npm run daemon` and the installed boot service
@@ -741,10 +743,22 @@ while (true) {                 // no iteration cap — by design
 }
 ```
 
-* `react()`: sets `status=running`, loads `src/agents/prompt/system-prompt.md` (templated with the
-  workspace), appends the active task-mode section, builds tool specs, streams, and loops while the model
+* `react()`: sets `status=running`, builds the system prompt through `composeSystemPrompt()`
+  (`src/agents/prompt/compose.ts`: the foundation, then `# Active specialist role` + the persona when one is
+  set), appends the active task-mode section, builds tool specs, streams, and loops while the model
   returns `tool_calls`. Ask mode passes `tools: []` and `executeCalls()` refuses calls. A user-created
   mode injects its block once per activation (§6.25).
+* **The foundation is shared, never replaced.** `src/agents/prompt/system-prompt.md` is 16 numbered
+  sections (~95k chars, ~22k tokens; the assembled request with the generative-UI reference is ~140k
+  chars, ~35k tokens) covering foundation, workflow, planning, tools, skills, sub-agents,
+  memory, knowledge, artifacts, slides, design, coding, writing, error handling, instructions and output
+  format. `renderSystemPrompt()` substitutes `${workspaceRoot}`, `${memoryDir}`, `${knowledgeDir}`,
+  `${platform}` and `${date}`, and swaps the `<!-- memory:start -->…<!-- memory:end -->` block for one line
+  when memory is off. A custom agent, a mode's agent, a team seat and a sub-agent each ship a **persona**
+  that assumes the foundation owns the tool, path, memory and output rules, so the persona is appended
+  after it (`# Active specialist role`) rather than replacing it. `src/agents/systemPrompt.test.ts` guards
+  the section list, the size budget (< 100k chars), every `ALL_TOOLS` name being referenced, the
+  placeholders, the memory block and the persona append. Change the prompt there, not in a copy.
 * **Provider retries**: every call goes through `streamWithRetry()` (§6.23), which wraps the
   compatibility stream. A failed request is retried on the shared schedule; a `retry_notice` chunk
   replaces a partially streamed assistant message before the next attempt.
@@ -1960,8 +1974,8 @@ edit or delete any mode, and pin one.
   `normalizeTaskMode()` maps anything unknown to `default`. The expanded per-mode contracts live in
   `src/agents/prompt/task-modes.md`, split by `<!-- mode:default|plan|ask|swarm -->` markers. `taskModeSection()`
   reads and caches that file, extracts the active section, and appends it to the system prompt after the
-  base/custom-agent prompt and before the team/channel/UI sections. The base `system-prompt.md` has a
-  `# Task modes` overview, but the appended section is the controlling contract. A missing file logs a
+  base/custom-agent prompt and before the team/channel/UI sections. The foundation has a short
+  `## Task modes` overview (§3), but the appended section is the controlling contract. A missing file logs a
   warning and falls back to a minimal built-in section (`SWARM_FALLBACK` is exported so the test can
   check the swarm one).
   - `default` — normal execution.
@@ -3396,7 +3410,7 @@ MCP settings live in the `mcp_settings` table (`sub_agent_access`), not in `sett
 ### Automated
 
 ```bash
-npm test            # 694 tests across src/datadir/**, src/activity/**, src/tools/**, src/modes/**, src/agents/**, src/terminal/**, src/customagents/**, src/context/**,
+npm test            # 725 tests across src/datadir/**, src/activity/**, src/tools/**, src/modes/**, src/agents/**, src/terminal/**, src/customagents/**, src/context/**,
                     # src/failover/**, src/retry/**, src/composio/**, src/mcp/**, src/acp/**, src/acpclient/**, src/search/**,
                     # src/kanban/** (board/column/card store, WIP, checklist, activity log, archive),
                     # src/scrape/**, src/memory/**
@@ -3839,6 +3853,17 @@ outside the daemon, exit inside it), keep a logo (generated seed or upload) requ
 generated logos deterministic per seed with no bundled image and no new dependency, keep the active profile
 undeletable, and run `npm test` plus `npm run typecheck`; verify a real switch (create → switch → empty
 chats/settings → switch back).
+
+**Changing the system prompt** → `src/agents/prompt/system-prompt.md` (the foundation: 16 numbered
+sections, `SYSTEM_FOUNDATION` through `OUTPUT_FORMAT`), `src/agents/prompt/compose.ts` (placeholders,
+memory-block swap, `composeSystemPrompt()`), `src/agents/systemPrompt.test.ts` (section order, size
+budget, every `ALL_TOOLS` name, placeholders, persona append) and this file. Keep the foundation first and
+a persona appended after it — never replacing it — so a custom agent, a mode's agent, a team seat and a
+sub-agent all inherit the tool, path, memory and output rules. Keep `${workspaceRoot}`, `${memoryDir}`,
+`${knowledgeDir}`, `${platform}`, `${date}` and the `<!-- memory:start -->`/`<!-- memory:end -->` markers
+intact; the renderer and the Settings → Memory switch depend on them. Keep the prompt under the 100k-char
+budget the test enforces (it is injected on every request), reference tools by their real names, and run
+`npm test` plus a real chat on the live sandbox after any edit.
 
 **Changing the agent loop** → keep it unbounded, keep tool results as `tool` messages in the conversation,
 keep `status` transitions consistent so the Working indicator never hangs.

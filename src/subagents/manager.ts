@@ -16,6 +16,7 @@ import { resolveProvider, getModels } from "../providers/service.ts";
 import { subAgentToolkitSlugs } from "../composio/catalog.ts";
 import { mcpSubAgentServerIds } from "../mcp/manager.ts";
 import { loadMemorySettings } from "../memory/index.ts";
+import { composeSystemPrompt } from "../agents/prompt/compose.ts";
 import { isContinuableStatus, loadContinueEnabled, repairConversationForContinue } from "../continue/index.ts";
 
 const log = createLogger("subagents");
@@ -205,7 +206,13 @@ class SubAgentManager {
     const cached = this.inputs.get(run.id);
     if (cached) return cached;
     const agent = await getSubAgent(run.subAgent);
-    const systemPrompt = await readSubAgentPrompt(agent.name);
+    const memorySettings = await loadMemorySettings().catch(() => ({ enabled: true, subagents: false }));
+    // A seat manual assumes the foundation owns the tool, path and output rules, so it is appended to it.
+    const systemPrompt = await composeSystemPrompt(
+      await readSubAgentPrompt(agent.name),
+      run.workspace,
+      memorySettings.enabled && memorySettings.subagents,
+    );
     const providerId = run.providerId ?? (await repo.getSetting("default_provider"));
     const modelId = run.modelId ?? (await repo.getSetting("default_model"));
     if (!providerId || !modelId) {
@@ -235,7 +242,6 @@ class SubAgentManager {
       : null;
     const tempRaw = await repo.getSetting("temperature");
     const temperature = tempRaw !== null && tempRaw !== "" ? Number(tempRaw) : null;
-    const memorySettings = await loadMemorySettings().catch(() => ({ enabled: true, subagents: false }));
     return {
       provider,
       model,

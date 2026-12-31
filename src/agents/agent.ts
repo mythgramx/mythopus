@@ -1,5 +1,3 @@
-import { readFile } from "node:fs/promises";
-import { platform } from "node:os";
 import { executeTool, getTool, killSessionShells, toolSpecs, type ToolExecution } from "../tools/index.ts";
 import type { ToolContext } from "../tools/types.ts";
 import type { ChatMessage, ModelInfo, ProviderConfig } from "../providers/types.ts";
@@ -15,43 +13,16 @@ import { loadContextSettings, manageContext, type ContextSettings } from "../con
 import { cancelSessionUserInputs } from "../interaction/index.ts";
 import { buildMemoryContext, loadMemorySettings, type MemorySettings } from "../memory/index.ts";
 import { generativeUiSection } from "../generativeui/index.ts";
-import { datadir } from "../datadir/index.ts";
 import type { TeamToolRuntime } from "../teams/types.ts";
 import { teamSection } from "../teams/prompt.ts";
 import { CHANNEL_PROMPT_SECTION } from "../channels/prompt.ts";
 import { normalizeTaskMode, SWARM_TOOLS, taskModeSection, type TaskMode } from "./taskModes.ts";
 import { modeContextText } from "../modes/prompt.ts";
+import { composeSystemPrompt } from "./prompt/compose.ts";
 import type { ModeView } from "../modes/types.ts";
 import type { PermissionGate } from "../permissions/gate.ts";
 
 const log = createLogger("agent");
-
-let systemPromptTemplate: string | null = null;
-
-const MEMORY_PROMPT_BLOCK = /<!-- memory:start -->[\s\S]*?<!-- memory:end -->/;
-
-function renderSystemPrompt(template: string, workspace: string, memoryEnabled: boolean): string {
-  const text = memoryEnabled
-    ? template
-    : template.replace(
-        MEMORY_PROMPT_BLOCK,
-        "Memory is turned off in Settings → Memory: nothing is injected into requests and `memory_search` is unavailable.",
-      );
-  return text
-    .replaceAll("${workspaceRoot}", workspace)
-    .replaceAll("${memoryDir}", datadir.memory)
-    .replaceAll("${knowledgeDir}", datadir.knowledge)
-    .replaceAll("${platform}", `${platform()}`)
-    .replaceAll("${date}", new Date().toISOString().slice(0, 10));
-}
-
-async function loadSystemPrompt(): Promise<string> {
-  if (!systemPromptTemplate) {
-    const url = new URL("./prompt/system-prompt.md", import.meta.url);
-    systemPromptTemplate = await readFile(url, "utf8");
-  }
-  return systemPromptTemplate;
-}
 
 export interface AgentOptions {
   provider: ProviderConfig;
@@ -227,9 +198,7 @@ export class Agent {
     this.contextSettings = await loadContextSettings().catch(() => this.contextSettings);
     this.memorySettings = await loadMemorySettings().catch(() => this.memorySettings);
     const memoryEnabled = this.opts.memory !== false && (this.memorySettings?.enabled ?? true);
-    const base = this.opts.systemPrompt
-      ? renderSystemPrompt(this.opts.systemPrompt, session.workspace, memoryEnabled)
-      : renderSystemPrompt(await loadSystemPrompt(), session.workspace, memoryEnabled);
+    const base = await composeSystemPrompt(this.opts.systemPrompt, session.workspace, memoryEnabled);
     // Generative UI is a capability, not a persona: appended last so a custom agent's prompt
     // still leads, and dropped entirely when the setting is off.
     // A channel has no renderer, so the generated-UI prompt would only invite unusable answers.
