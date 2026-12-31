@@ -157,6 +157,7 @@
   max-height: 420px;
 }
 
+/* Same reasoning as `.field input`: the search shell must stay visible on a card. */
 .search {
   display: flex;
   align-items: center;
@@ -164,8 +165,8 @@
   height: 36px;
   padding: 0 11px;
   border-radius: 10px;
-  border: 1px solid var(--line);
-  background: var(--field);
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
 }
 
 .search input {
@@ -187,19 +188,24 @@
   gap: 6px;
 }
 
+/* `.field` is the label element itself in most forms, so the caption is a bare span. */
+.field > span,
 .field label {
   font-size: 11.5px;
   color: var(--muted);
 }
 
+/* `--field` can equal the tone of the card a form sits on (both are #282828 in Midnight),
+ * which erases the control. The panel tone plus the stronger hairline keeps every field
+ * visible on cards, panels and modals in all palettes. */
 .field input,
 .field .select-trigger {
   width: 100%;
   height: 36px;
   padding: 0 10px;
   border-radius: 9px;
-  border: 1px solid var(--line);
-  background: var(--field);
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
   outline: 0;
   font-size: 13px;
   color: var(--fg);
@@ -216,8 +222,8 @@
   min-height: 96px;
   padding: 9px 10px;
   border-radius: 9px;
-  border: 1px solid var(--line);
-  background: var(--field);
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
   outline: 0;
   font-size: 13px;
   line-height: 1.55;

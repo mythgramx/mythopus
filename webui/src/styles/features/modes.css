@@ -254,9 +254,9 @@
   align-items: center;
   gap: 8px;
   padding: 3px 9px 3px 4px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   border-radius: 8px;
-  background: var(--field);
+  background: var(--surface-2);
   cursor: pointer;
 }
 
@@ -345,9 +345,9 @@
   gap: 6px;
   height: 30px;
   padding: 0 8px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   border-radius: 8px;
-  background: var(--field);
+  background: var(--surface-2);
   color: var(--faint);
 }
 
@@ -413,7 +413,14 @@
 }
 
 .mode-icon-svg-input {
+  width: 100%;
   min-height: 92px;
+  padding: 9px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--surface-2);
+  color: var(--fg);
+  outline: 0;
   resize: vertical;
   font-family: var(--mono);
   font-size: 11.5px;

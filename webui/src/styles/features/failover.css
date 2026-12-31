@@ -50,9 +50,9 @@
   gap: 7px;
   height: 32px;
   padding: 0 8px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   border-radius: 8px;
-  background: var(--field);
+  background: var(--surface-2);
   color: var(--faint);
 }
 
@@ -178,9 +178,9 @@
   min-width: 0;
   height: 34px;
   padding: 0 9px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   border-radius: 8px;
-  background: var(--field);
+  background: var(--surface-2);
   color: var(--fg);
   font-size: 12px;
 }

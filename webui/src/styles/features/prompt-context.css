@@ -628,8 +628,8 @@
   min-height: 180px;
   padding: 9px 10px;
   border-radius: 9px;
-  border: 1px solid var(--line);
-  background: var(--field);
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
   outline: 0;
   color: var(--fg);
   resize: vertical;

@@ -356,9 +356,9 @@
   min-width: 160px;
   height: 32px;
   padding: 0 10px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   border-radius: 9px;
-  background: var(--field);
+  background: var(--surface-2);
   color: var(--fg);
   font-size: 12.5px;
 }
@@ -367,9 +367,9 @@
   height: 32px;
   max-width: 190px;
   padding: 0 8px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   border-radius: 9px;
-  background: var(--field);
+  background: var(--surface-2);
   color: var(--fg);
   font-size: 12.5px;
 }
