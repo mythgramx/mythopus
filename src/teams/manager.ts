@@ -24,6 +24,7 @@ import { isContinuableStatus, loadContinueEnabled, repairConversationForContinue
 import { buildFailoverState } from "../failover/plan.ts";
 import { DEFAULT_COMBO_KEY, findCombo } from "../failover/store.ts";
 import { TeamAgentChat } from "./chat.ts";
+import { BUILTIN_TEAMS_CATALOG_VERSION } from "./builtins.ts";
 import {
   createCeoChat,
   createTeamAgentChat,
@@ -98,6 +99,9 @@ class TeamChatManager {
       log.info(
         `seeded ${seeded.teams.length} built-in teams and ${seeded.ceos.length} built-in CEO agents`,
       );
+    }
+    if (seeded.prompts) {
+      log.info(`refreshed ${seeded.prompts} built-in team prompts (catalogue v${BUILTIN_TEAMS_CATALOG_VERSION})`);
     }
     const interrupted = await markRunningTeamAgentsInterrupted();
     for (const chatId of new Set(interrupted)) {

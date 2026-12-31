@@ -1398,9 +1398,27 @@ and each leader keeps running its own members exactly as in a team chat. The hie
   already exists under the same name is never touched — so a user's own team always survives, and a
   built-in the user deleted stays deleted until `POST /api/teams/builtin/restore` (or
   `POST /api/ceos/builtin/restore`). `agent_teams.builtin` / `ceo_agents.builtin` drive the badge, the
-  restore list (`missingBuiltins`) and the migration. Each agent prompt is only a persona: the roster,
-  the delegation protocol and the anti-polling rules still come from `teamSection()`. Bump the version
-  whenever the catalogue changes.
+  restore list (`missingBuiltins`) and the migration.
+  - **Every seat prompt is a seat manual** (3.3k–4.1k chars, six fixed sections): the role line with the
+    standard that seat is held to, `## What this seat owns`, `## How you work` (numbered craft steps),
+    `## Tools`, `## Skills to read first` (real built-in skills, read with `list_skills` + `file_read`),
+    `## Gates` and `## What you report` (the shape of the report its delegator will act on). The CEO
+    prompt adds the classification (build vs find out), the ordering (research before a decision that
+    depends on facts), the brief contract and the call when a team's build contradicts the research.
+  - **A seat prompt is still only a persona plus its craft.** The roster, the delegation protocol, the
+    report contract and the anti-polling rules come from `teamSection()` (§6.17), so a seat manual must
+    never restate them — `builtins.test.ts` fails on `## Your teammates`,
+    `Never wait inside a turn` or `delegate_task_or_send_message` inside a seat prompt.
+  - **A version bump refreshes the prompts it can prove are untouched**
+    (`alignBuiltinPrompts()`): a team, agent or CEO row whose `updated_at === created_at` gets the
+    catalogue prompt and description; an edited prompt is never overwritten. The avatar and pin
+    alignments write the logo and the pin without moving `updated_at`, which is what keeps that signal
+    honest; the rewrite only happens on a bump (seeding is version-gated), and
+    `SeedBuiltinTeamsResult.prompts` reports how many were rewritten.
+  - **Bump the version whenever a prompt or the catalogue changes.** `builtins.test.ts` enforces the size
+    window, the six sections, ≥4 method steps, ≥2 skill slugs that exist in `src/skills/builtins.ts`, ≥3
+    real tool names, no duplicated protocol, the CEO naming both teams, and the refresh rules (untouched
+    replaced, edited kept, a restored team seeded with its current manuals).
 * **Storage.** SQLite tables `teams`, `team_agents`, `team_chats`, `team_agent_chats`, `team_agent_events`
   (`src/db/schema.ts`). A team chat is also a normal `sessions` row (`sessions.team_id`), so the sidebar,
   archive, pin, rename, delete, export and the `/api/ws` list work unchanged.

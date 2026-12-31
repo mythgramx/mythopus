@@ -893,9 +893,18 @@ export interface SeedBuiltinTeamsResult {
   removedCeos: string[];
   /** Built-in teams, agents and CEOs that received their catalogue avatar this call. */
   avatars: number;
+  /** Built-in teams, agents and CEOs whose prompt was rewritten from the catalogue this call. */
+  prompts: number;
 }
 
-const EMPTY_SEED: SeedBuiltinTeamsResult = { teams: [], ceos: [], removedTeams: [], removedCeos: [], avatars: 0 };
+const EMPTY_SEED: SeedBuiltinTeamsResult = {
+  teams: [],
+  ceos: [],
+  removedTeams: [],
+  removedCeos: [],
+  avatars: 0,
+  prompts: 0,
+};
 
 /** Built-in team names that are not in the store right now. */
 export function missingBuiltinTeams(teams: TeamView[]): string[] {
@@ -978,10 +987,11 @@ export async function seedBuiltinTeams(force = false): Promise<SeedBuiltinTeamsR
     createdCeos.push(ceo.name);
   }
 
+  const prompts = await alignBuiltinPrompts();
   const avatars = await alignBuiltinAvatars();
   await alignBuiltinPins();
   await repo.setSetting(BUILTIN_TEAMS_VERSION_KEY, String(BUILTIN_TEAMS_CATALOG_VERSION));
-  return { teams: createdTeams, ceos: createdCeos, removedTeams, removedCeos, avatars };
+  return { teams: createdTeams, ceos: createdCeos, removedTeams, removedCeos, avatars, prompts };
 }
 
 /**
@@ -1026,6 +1036,56 @@ export async function alignBuiltinPins(): Promise<number> {
     pinned += 1;
   }
   return pinned;
+}
+
+/**
+ * Rewrite the prompt and description of a built-in team, its agents and a CEO from the catalogue.
+ *
+ * Only a record the user has never touched (`updated_at === created_at`) is rewritten — the same rule the
+ * avatar and pin alignment use — so a prompt someone edited is never overwritten. Those two alignments write
+ * the logo and the pin without moving `updated_at`, which is what keeps this signal honest. It runs only on a
+ * catalogue version bump (seeding is version-gated), so a normal boot never touches a stored prompt.
+ */
+export async function alignBuiltinPrompts(): Promise<number> {
+  const statements: { sql: string; params?: unknown[] }[] = [];
+  for (const team of await listTeams()) {
+    if (!team.builtin) continue;
+    const spec = BUILTIN_TEAMS.find((entry) => entry.name.trim().toLowerCase() === team.name.trim().toLowerCase());
+    if (!spec) continue;
+    statements.push({
+      sql: `UPDATE agent_teams SET description = ? WHERE id = ? AND updated_at = created_at AND description <> ?`,
+      params: [spec.description, team.id, spec.description],
+    });
+    for (const agent of team.agents) {
+      const agentSpec = spec.agents.find(
+        (entry) => entry.name.trim().toLowerCase() === agent.name.trim().toLowerCase(),
+      );
+      if (!agentSpec) continue;
+      statements.push({
+        sql: `UPDATE agent_team_agents SET system_prompt = ?, description = ?
+               WHERE id = ? AND updated_at = created_at AND (system_prompt <> ? OR description <> ?)`,
+        params: [
+          agentSpec.systemPrompt,
+          agentSpec.description,
+          agent.id,
+          agentSpec.systemPrompt,
+          agentSpec.description,
+        ],
+      });
+    }
+  }
+  for (const ceo of await listCeos()) {
+    if (!ceo.builtin) continue;
+    const spec = BUILTIN_CEOS.find((entry) => entry.name.trim().toLowerCase() === ceo.name.trim().toLowerCase());
+    if (!spec) continue;
+    statements.push({
+      sql: `UPDATE ceo_agents SET system_prompt = ?, description = ?
+             WHERE id = ? AND updated_at = created_at AND (system_prompt <> ? OR description <> ?)`,
+      params: [spec.systemPrompt, spec.description, ceo.id, spec.systemPrompt, spec.description],
+    });
+  }
+  if (statements.length) await db.execMany(statements);
+  return statements.length;
 }
 
 export async function alignBuiltinAvatars(): Promise<number> {

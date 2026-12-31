@@ -60,7 +60,7 @@ test("the catalogue is two teams with one leader each and one CEO", () => {
       assert.ok(agent.avatar.seed.length > 0, `${team.name}/${agent.name} needs an avatar seed`);
       assert.ok(agent.description.length > 0, `${team.name}/${agent.name} needs a description`);
       assert.ok(agent.systemPrompt.split("\n").length >= 3, `${team.name}/${agent.name} prompt is too thin`);
-      assert.ok(agent.systemPrompt.length <= 4000, `${team.name}/${agent.name} prompt is too long`);
+      assert.ok(agent.systemPrompt.length <= 4400, `${team.name}/${agent.name} prompt is too long`);
     }
   }
 });
@@ -230,7 +230,7 @@ test("alignment leaves a user team without a logo alone", async () => {
 test("seeding is idempotent once the catalogue version is stored", async () => {
   const before = { teams: (await listTeams()).length, ceos: (await listCeos()).length };
   const result = await seedBuiltinTeams();
-  assert.deepEqual(result, { teams: [], ceos: [], removedTeams: [], removedCeos: [], avatars: 0 });
+  assert.deepEqual(result, { teams: [], ceos: [], removedTeams: [], removedCeos: [], avatars: 0, prompts: 0 });
   assert.deepEqual({ teams: (await listTeams()).length, ceos: (await listCeos()).length }, before);
 });
 
@@ -357,4 +357,112 @@ test("unpinning a built-in survives a catalogue version bump", async () => {
   // Restore the catalogue default for the remaining tests in this file.
   await setTeamPinned(team.id, true);
   await setCeoPinned(ceo.id, true);
+});
+
+test("every agent prompt is a seat manual: ownership, method, tools, skills, gates, report", async () => {
+  const { BUILTIN_SKILLS } = await import("../skills/builtins.ts");
+  const { ALL_TOOLS } = await import("../tools/index.ts");
+  const skills = new Set(BUILTIN_SKILLS.map((entry) => entry.name));
+  const tools = new Set(ALL_TOOLS.map((tool) => tool.name));
+  // A floor per seat keeps a persona from shrinking back into a paragraph.
+  const minimum: Record<string, number> = {
+    "tech-lead": 3900,
+    "backend-engineer": 3400,
+    "frontend-engineer": 3400,
+    "test-engineer": 3100,
+    "code-reviewer": 3200,
+    "research-lead": 3300,
+    "web-researcher": 3200,
+    "data-analyst": 3200,
+    editor: 3100,
+  };
+  const headings = ["## What this seat owns", "## How you work", "## Tools", "## Skills to read first", "## Gates"];
+
+  for (const team of BUILTIN_TEAMS) {
+    for (const agent of team.agents) {
+      const prompt = agent.systemPrompt;
+      assert.ok(prompt.length >= minimum[agent.name], `${agent.name} is ${prompt.length} chars, too thin`);
+      assert.ok(prompt.length <= 4400, `${agent.name} is ${prompt.length} chars, too long for a seat`);
+      for (const heading of headings) {
+        assert.ok(prompt.includes(heading), `${team.name}/${agent.name} is missing ${heading}`);
+      }
+      assert.ok(prompt.includes("## What you report"), `${agent.name} does not say what its report contains`);
+
+      const steps = prompt.match(/^\d+\. /gm)?.length ?? 0;
+      assert.ok(steps >= 4, `${agent.name} has only ${steps} method steps`);
+
+      const skillsSection = prompt.split("## Skills to read first")[1]?.split("## ")[0] ?? "";
+      const referenced = [...skillsSection.matchAll(/\*\*([a-z0-9]+(?:-[a-z0-9]+)*)\*\*/g)].map((hit) => hit[1]);
+      assert.ok(referenced.length >= 2, `${agent.name} names ${referenced.length} skills`);
+      for (const skill of referenced) {
+        assert.ok(skills.has(skill), `${agent.name} references unknown skill "${skill}"`);
+      }
+
+      const named = [...tools].filter((tool) => prompt.includes(`\`${tool}\``));
+      assert.ok(named.length >= 3, `${agent.name} names only ${named.length} tools`);
+
+      // The protocol, the roster and the anti-polling rules come from teamSection(), never from a persona.
+      assert.ok(!prompt.includes("## Your teammates"), `${agent.name} duplicates the roster block`);
+      assert.ok(!prompt.includes("Never wait inside a turn"), `${agent.name} duplicates the stop rule`);
+      assert.ok(!prompt.includes("delegate_task_or_send_message"), `${agent.name} duplicates the protocol`);
+      assert.ok(!/\bTODO\b|lorem ipsum/i.test(prompt), `${agent.name} ships placeholder text`);
+    }
+  }
+});
+
+test("the CEO prompt decides the split, the order and the combined answer", () => {
+  const ceo = BUILTIN_CEOS[0];
+  const prompt = ceo.systemPrompt;
+  assert.ok(prompt.length >= 3300, `the CEO prompt is ${prompt.length} chars`);
+  assert.ok(prompt.length <= 4400, "the CEO prompt must leave room for the team section");
+  for (const heading of ["## What this seat owns", "## How you work", "## Tools", "## Skills to read first", "## Gates"]) {
+    assert.ok(prompt.includes(heading), `the CEO prompt is missing ${heading}`);
+  }
+  for (const team of builtinTeamNames()) {
+    assert.ok(prompt.includes(team), `the CEO prompt does not name ${team}`);
+  }
+  assert.match(prompt, /research runs first|research first|research has to land/);
+  assert.match(prompt, /Never invent|nothing invented/i);
+  assert.ok(!prompt.includes("Never wait inside a turn"), "the stop rule comes from teamSection()");
+});
+
+test("a catalogue bump rewrites an untouched seat prompt and keeps an edited one", async () => {
+  const team = (await listTeams()).find((entry) => entry.name === "coding-team")!;
+  const untouched = team.members[0]!;
+  const edited = team.members[1]!;
+  await db.exec("UPDATE agent_team_agents SET system_prompt = ?, updated_at = created_at WHERE id = ?", [
+    "Old seat prompt.\n",
+    untouched.id,
+  ]);
+  await db.exec("UPDATE agent_team_agents SET system_prompt = ?, updated_at = created_at + 5000 WHERE id = ?", [
+    "My own seat prompt.\n",
+    edited.id,
+  ]);
+  await db.exec("INSERT OR REPLACE INTO settings(key, value) VALUES ('builtin_teams_version', '0')");
+
+  const result = await seedBuiltinTeams();
+  assert.ok(result.prompts > 0, "the bump must rewrite the catalogue prompts");
+
+  const after = (await listTeams()).find((entry) => entry.id === team.id)!;
+  const spec = BUILTIN_TEAMS.find((entry) => entry.name === team.name)!;
+  const refreshed = after.members.find((entry) => entry.id === untouched.id)!;
+  const specOf = spec.agents.find((entry) => entry.name === untouched.name)!;
+  assert.equal(refreshed.systemPrompt, specOf.systemPrompt, "an untouched seat takes the catalogue prompt");
+  assert.equal(
+    after.members.find((entry) => entry.id === edited.id)?.systemPrompt,
+    "My own seat prompt.\n",
+    "a seat prompt the user rewrote is never overwritten",
+  );
+});
+
+test("a restored built-in team is seeded with the current seat manuals", async () => {
+  const target = (await listTeams()).find((entry) => entry.name === "research-team")!;
+  await deleteTeam(target.id);
+  await seedBuiltinTeams(true);
+  const restored = (await listTeams()).find((entry) => entry.name === "research-team")!;
+  const spec = BUILTIN_TEAMS.find((entry) => entry.name === "research-team")!;
+  for (const agent of restored.members) {
+    const prompt = spec.agents.find((entry) => entry.name === agent.name)?.systemPrompt;
+    assert.equal(agent.systemPrompt, prompt, `${agent.name} must come back with its manual`);
+  }
 });
