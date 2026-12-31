@@ -525,3 +525,26 @@
 .settings-appearance + .settings-appearance {
   margin-top: 16px;
 }
+
+@media (max-width: 640px) {
+  /* Card heads carry an action group next to a long title; without wrapping the actions were
+     clipped by the card edge ("Sav"). */
+  .settings-card-head {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 14px;
+  }
+
+  .settings-card-head > * {
+    min-width: 0;
+  }
+
+  .settings-card-head .page-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .settings-card-body {
+    padding: 14px;
+  }
+}

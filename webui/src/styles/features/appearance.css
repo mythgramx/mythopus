@@ -552,7 +552,7 @@
   margin-right: auto;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 768px) {
   .custom-theme-layout {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -562,7 +562,7 @@
   }
 }
 
-@media (max-width: 520px) {
+@media (max-width: 560px) {
   .custom-theme-color-grid {
     grid-template-columns: minmax(0, 1fr);
   }

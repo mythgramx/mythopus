@@ -60,3 +60,11 @@
   background: var(--line);
 }
 
+/* Below the tablet breakpoint the rail would cost a sixth of the width; the header's panel
+   button opens the same Workspace menu, so the chat keeps the room instead. */
+@media (max-width: 900px) {
+  .panel-rail {
+    display: none;
+  }
+}
+

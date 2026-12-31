@@ -481,7 +481,7 @@
   background: var(--fg);
 }
 
-@media (max-width: 720px) {
+@media (max-width: 768px) {
   .speech-card {
     width: 100%;
   }

@@ -369,7 +369,7 @@
   border-top: 1px solid var(--line);
 }
 
-@media (max-width: 700px) {
+@media (max-width: 768px) {
   .channels-grid { grid-template-columns: 1fr; }
   .channel-form-actions { flex-wrap: wrap; }
 }

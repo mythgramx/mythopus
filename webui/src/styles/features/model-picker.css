@@ -722,7 +722,7 @@
   gap: 8px;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 768px) {
   .model-picker.llm-picker {
     height: calc(100dvh - 32px);
     max-height: calc(100dvh - 32px);

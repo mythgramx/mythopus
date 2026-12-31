@@ -247,7 +247,7 @@
   color: var(--fg);
 }
 
-@media (max-width: 720px) {
+@media (max-width: 768px) {
   .knowledge-methods {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

@@ -336,7 +336,7 @@
   line-height: 1.4;
 }
 
-@media (max-width: 420px) {
+@media (max-width: 480px) {
   .ctx-pop {
     max-width: calc(100vw - 68px);
   }

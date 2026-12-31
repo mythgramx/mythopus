@@ -3146,6 +3146,17 @@ with no `className` inside a `.field` gets the shared control look through
 `.field textarea:not([class])`; a textarea that carries a class (`.skill-textarea`, `.mcp-config-input`,
 `.knowledge-command`, …) keeps its own rules and must style itself completely.
 
+**Responsive.** One breakpoint scale for the whole app, mobile first, widest last: `1080` (side panels,
+two-column editors), `900` (page padding, chat panel overlays, the right panel rail hides), `768`
+(settings nav becomes a horizontal strip, sidebar narrows, heroes stack), `640` (list rows stack, card
+heads wrap, the composer popovers flip up, forms go one column), `560` (tight controls), `480` (smallest
+type and padding, 30px header buttons, Home app band on its own line). A rule belongs to the widest step
+that still breaks, lives in the sheet that owns the element (`utilities/responsive.css` for app-wide
+chrome, `features/<name>.css` for a screen), and never introduces a new width. Two rules keep small
+screens usable and must not be undone: a row's action group is `flex: none` while its text column carries
+`min-width: 0` and takes the whole line below `640` (otherwise the text collapses to one word per line),
+and a composer-anchored popover opens upward below `768` (downward it ran past the bottom of the screen).
+
 **Themes.** The app ships **80 built-in palettes in seven collections** from one set of tokens, plus
 **custom palettes the user builds in the browser**. `:root` and
 `[data-theme="light"]` in `foundations/variables.css` hold the default Midnight/Paper tokens; every other
@@ -3579,7 +3590,10 @@ light palette with the sidebar both closed and open.
 **Changing styles** → add rules to the owning module under `webui/src/styles/` (`features/<name>.css` for
 a screen, `components/` for shared controls, `foundations/` for tokens). Keep `styles/index.css` import
 order unchanged unless the rule must land at a different point in the cascade, and never add a second
-stylesheet entry point.
+stylesheet entry point. A responsive rule goes to the existing breakpoint that already breaks (see
+§8 Styling rules → Responsive) and into the sheet that owns the element; then re-check the screen at 320,
+390, 640, 768, 900 and 1080 in a device-emulated browser, because a row or a popover that fits at 768 can
+still overflow at 320.
 
 **Changing the theme** → `foundations/variables.css` (default token blocks, both modes),
 `foundations/themes.css` (every palette), `lib/theme.ts` (`THEME_COLLECTIONS`, `THEME_PALETTES` + `collection`, `palettesForCollection()`,

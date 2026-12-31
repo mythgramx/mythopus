@@ -649,7 +649,7 @@
   margin-top: 8px;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 768px) {
   .profile-hero {
     flex-direction: column;
     align-items: flex-start;
@@ -892,4 +892,13 @@
   --activity-2: #a3d5b5;
   --activity-3: #4f9e70;
   --activity-4: #1a7a45;
+}
+
+/* Keep the cells readable and let the graph scroll horizontally: at phone widths the cells used
+   to shrink to 9px, which ran the month labels into each other. */
+@media (max-width: 768px) {
+  .profile-activity {
+    --activity-cell: 13px;
+    --activity-gap: 4px;
+  }
 }

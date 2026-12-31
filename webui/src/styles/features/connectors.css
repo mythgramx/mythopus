@@ -438,7 +438,7 @@
   color: var(--fg);
 }
 
-@media (max-width: 720px) {
+@media (max-width: 768px) {
   .toolbar {
     align-items: stretch;
   }

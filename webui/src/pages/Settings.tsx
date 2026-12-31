@@ -1610,6 +1610,20 @@ export function SettingsPage({ onChanged }: Props) {
     },
   ];
 
+  // Keep the active tab's category open (and its row in view) so the current section is visible
+  // without hunting for it, including in the horizontal strip the nav becomes on tablets.
+  const activeNavCategory = settingsNavCategories.find((category) =>
+    category.items.some((item) => item.id === tab),
+  )?.key;
+  useEffect(() => {
+    if (activeNavCategory) setOpenSettingsCategory(activeNavCategory);
+  }, [activeNavCategory]);
+  const navScrollRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const item = navScrollRef.current?.querySelector<HTMLElement>(".settings-nav-item.active");
+    item?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [tab, openSettingsCategory]);
+
   return (
     <div className="page">
       <header className="page-topbar">
@@ -1677,7 +1691,7 @@ export function SettingsPage({ onChanged }: Props) {
                   <ChevronLeft size={16} />
                 </button>
               </div>
-              <div className="settings-nav-scroll">
+              <div className="settings-nav-scroll" ref={navScrollRef}>
                 {settingsNavCategories.map((category) => {
                   const isOpen = openSettingsCategory === category.key;
                   const active = category.items.some((item) => item.id === tab);

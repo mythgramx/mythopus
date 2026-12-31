@@ -1,4 +1,4 @@
-@media (max-width: 980px) {
+@media (max-width: 900px) {
   .side-topbar {
     flex-wrap: wrap;
   }
@@ -7,13 +7,17 @@
     width: 100%;
   }
 
+  /* `min-width: 0` matters: a flex item defaults to min-content, and "Choose a chat…" is wider
+     than the space two pickers share on a phone, so the row ran past the viewport. */
   .side-select-label {
     flex: 1;
+    min-width: 0;
   }
 
   .side-select-label .select-trigger {
     width: 100%;
     max-width: none;
+    min-width: 0;
   }
 
   .side-grid {
@@ -36,6 +40,19 @@
 
   .search-time {
     display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  /* Two pickers, a swap and a close button do not fit 320px with their captions; the panes below
+     already read as left and right (the triggers keep their aria-labels). */
+  .side-select-label > span:first-child {
+    display: none;
+  }
+
+  .side-topbar {
+    padding: 10px 12px;
+    gap: 10px;
   }
 }
 

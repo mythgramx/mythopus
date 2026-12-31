@@ -1033,7 +1033,7 @@ img.mcp-logo {
   color: var(--ok-text);
 }
 
-@media (max-width: 760px) {
+@media (max-width: 768px) {
   .mcp-field-row {
     grid-template-columns: 1fr;
   }
