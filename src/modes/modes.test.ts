@@ -21,6 +21,7 @@ const {
   updateMode,
 } = await import("./store.ts");
 const { BUILTIN_MODES, BUILTIN_MODES_CATALOG_VERSION } = await import("./builtins.ts");
+const { BUILTIN_SKILLS } = await import("../skills/builtins.ts");
 const { modeContextText } = await import("./prompt.ts");
 const { applyModeModelSettings } = await import("./types.ts");
 const { createPermissionMode, deletePermissionMode } = await import("../permissions/store.ts");
@@ -565,6 +566,96 @@ test("seeds the built-in modes with their agent, icon and instructions", async (
     assert.equal(mode.promptAvailable, true);
     assert.deepEqual(mode.missingMaterials, []);
   }
+});
+
+/** The bullets of a contract's "Skills to read first" section, in order. */
+function skillReferences(instructions: string): string[] {
+  const section = instructions.split("### Skills to read first")[1];
+  assert.ok(section, "contract is missing its skills section");
+  const body = section.split(/\n### /)[0];
+  return [...body.matchAll(/^- \*\*([a-z0-9]+(?:-[a-z0-9]+)*)\*\*/gm)].map((match) => match[1]);
+}
+
+test("every built-in contract follows the same shape and names real built-in skills", async () => {
+  const skills = new Set(BUILTIN_SKILLS.map((skill) => skill.name));
+  assert.ok(BUILTIN_MODES_CATALOG_VERSION >= 3);
+
+  for (const builtin of BUILTIN_MODES) {
+    const text = builtin.instructions;
+    const where = builtin.name;
+
+    // A contract, not a blurb: a heading, a brief, the work, the skills, the gates, the deliverable and
+    // the disqualifiers, in that order.
+    assert.match(text, /^## \S+/m, `${where}: starts with a level-2 heading`);
+    assert.ok(text.length > 2500, `${where}: instructions are ${text.length} chars, expected a real contract`);
+    for (const section of ["Skills to read first", "Gates", "Deliver", "Disqualifying"]) {
+      assert.ok(text.includes(`### ${section}`), `${where}: missing the ${section} section`);
+    }
+    assert.ok(
+      text.indexOf("### Skills to read first") < text.indexOf("### Gates"),
+      `${where}: skills must be listed before the gates`,
+    );
+
+    // Every skill a contract tells the agent to read has to exist, and there must be enough of them to
+    // be useful: a stale name is worse than no name, because the agent cannot find it.
+    const referenced = skillReferences(text);
+    assert.ok(referenced.length >= 3, `${where}: only ${referenced.length} skills referenced`);
+    for (const name of referenced) {
+      assert.ok(skills.has(name), `${where}: references unknown skill "${name}"`);
+    }
+
+    // The instruction to discover them has to be there, otherwise the names are useless on their own.
+    assert.match(text, /list_skills/, `${where}: never tells the agent to call list_skills`);
+  }
+});
+
+test("a catalogue bump rewrites the text of untouched built-ins and keeps a user's edit", async () => {
+  const modes = await listModes();
+  const untouched = modes.filter((mode) => mode.builtin)[0];
+  const edited = modes.filter((mode) => mode.builtin).at(-1)!;
+  const catalogueText = (name: string) => BUILTIN_MODES.find((entry) => entry.name === name)!.instructions;
+
+  const file = modesRegistryFile();
+  const registry = JSON.parse(await readFile(file, "utf8")) as {
+    builtinCatalogVersion?: number;
+    modes: {
+      id: string;
+      instructions: string;
+      description: string;
+      builtinSyncedAt?: number;
+      builtinInstructionsRevision?: number;
+      createdAt: number;
+      updatedAt: number;
+    }[];
+  };
+
+  // An older release shipped shorter text and no revision marker at all.
+  const legacy = registry.modes.find((entry) => entry.id === untouched.id)!;
+  legacy.instructions = "Old, thin instructions.";
+  legacy.builtinInstructionsRevision = 1;
+  legacy.builtinSyncedAt = legacy.createdAt;
+
+  // The user rewrote the other one, which is what `updateMode` records: `updatedAt` moves forward.
+  const mine = registry.modes.find((entry) => entry.id === edited.id)!;
+  mine.instructions = "Hand edited by the user.";
+  mine.builtinInstructionsRevision = 1;
+  mine.builtinSyncedAt = mine.createdAt;
+  mine.updatedAt = mine.createdAt + 1_000;
+
+  registry.builtinCatalogVersion = 0;
+  await writeFile(file, `${JSON.stringify(registry, null, 2)}\n`, "utf8");
+
+  const reseeded = await ensureModeStore();
+  const refreshed = reseeded.find((mode) => mode.id === untouched.id)!;
+  assert.equal(refreshed.instructions, catalogueText(untouched.name), "untouched built-in got the new contract");
+  assert.equal(refreshed.builtinInstructionsRevision, BUILTIN_MODES_CATALOG_VERSION);
+  assert.equal(refreshed.updatedAt, untouched.createdAt, "refreshing text must not look like a user edit");
+
+  const kept = reseeded.find((mode) => mode.id === edited.id)!;
+  assert.equal(kept.instructions, "Hand edited by the user.", "a user edit survives a catalogue bump");
+
+  // Leave the store as the suite found it.
+  await updateMode(edited.id, { instructions: catalogueText(edited.name) });
 });
 
 test("hides a mode whose custom agent was deleted and cannot activate it", async () => {

@@ -201,6 +201,10 @@ function normalizeRecord(value: unknown): ModeRecord | null {
     permissionModeId: storedPermissionModeId(raw.permissionModeId),
     pinned: raw.pinned === true,
     ...(raw.builtin === true ? { builtin: true } : {}),
+    ...(typeof raw.builtinInstructionsRevision === "number"
+      ? { builtinInstructionsRevision: raw.builtinInstructionsRevision }
+      : {}),
+    ...(typeof raw.builtinSyncedAt === "number" ? { builtinSyncedAt: raw.builtinSyncedAt } : {}),
     createdAt: typeof raw.createdAt === "number" ? raw.createdAt : now,
     updatedAt: typeof raw.updatedAt === "number" ? raw.updatedAt : now,
   };
@@ -269,6 +273,8 @@ function builtinRecord(builtin: BuiltinMode, now: number): ModeRecord {
     permissionModeId: null,
     pinned: false,
     builtin: true,
+    builtinInstructionsRevision: BUILTIN_MODES_CATALOG_VERSION,
+    builtinSyncedAt: now,
     createdAt: now,
     updatedAt: now,
   };
@@ -282,6 +288,43 @@ function pruneStaleBuiltinModesUnlocked(registry: ModeRegistry): number {
   const ids = new Set(stale.map((mode) => mode.id));
   registry.modes = registry.modes.filter((mode) => !ids.has(mode.id));
   return ids.size;
+}
+
+/**
+ * Refresh the catalogue text (instructions + description) of built-in modes the user never edited, so an
+ * improved contract reaches an existing install without overwriting an edit. `updatedAt` is the user-edit
+ * signal everywhere else in the store, so the seeder records its own writes in `builtinSyncedAt` and only
+ * rewrites a record whose `updatedAt` has not moved past it — a record the user touched, even by one
+ * character, keeps its text for good.
+ */
+function alignBuiltinInstructionsUnlocked(registry: ModeRegistry): number {
+  const catalogue = new Map(BUILTIN_MODES.map((mode) => [mode.name.toLowerCase(), mode]));
+  const now = Date.now();
+  let changed = 0;
+  for (const mode of registry.modes) {
+    if (!mode.builtin) continue;
+    const builtin = catalogue.get(mode.name.toLowerCase());
+    if (!builtin) continue;
+    if (mode.builtinInstructionsRevision === BUILTIN_MODES_CATALOG_VERSION) continue;
+    // Legacy records predate `builtinSyncedAt`, so fall back to the untouched check the colour pass uses:
+    // an untouched record has `updatedAt === createdAt`, and any later timestamp means a user edit.
+    const syncedAt =
+      mode.builtinSyncedAt ?? (mode.updatedAt === mode.createdAt ? mode.updatedAt : Number.POSITIVE_INFINITY);
+    if (mode.updatedAt > syncedAt) continue;
+    if (mode.instructions === builtin.instructions && mode.description === builtin.description) {
+      mode.builtinInstructionsRevision = BUILTIN_MODES_CATALOG_VERSION;
+      mode.builtinSyncedAt = now;
+      continue;
+    }
+    mode.description = builtin.description;
+    mode.instructions = builtin.instructions;
+    mode.builtinInstructionsRevision = BUILTIN_MODES_CATALOG_VERSION;
+    // Deliberately not `updatedAt`: the record is still "never touched by the user", which is what the
+    // colour pass and the settings badge rely on.
+    mode.builtinSyncedAt = now;
+    changed++;
+  }
+  return changed;
 }
 
 /**
@@ -419,13 +462,18 @@ export async function ensureModeStore(): Promise<ModeView[]> {
     if (registry.builtinCatalogVersion !== BUILTIN_MODES_CATALOG_VERSION) {
       const removed = pruneStaleBuiltinModesUnlocked(registry);
       const created = seedBuiltinModesUnlocked(registry);
+      // Text before colour: the colour pass bumps `updatedAt` on a record it paints, which would look
+      // like a user edit to the instruction pass.
+      const rewritten = alignBuiltinInstructionsUnlocked(registry);
       const recolored = alignBuiltinColorsUnlocked(registry);
       registry.builtinSeededAt ??= Date.now();
       registry.builtinCatalogVersion = BUILTIN_MODES_CATALOG_VERSION;
       await writeRegistry(registry);
       log.info(
         `seeded ${created.length} built-in modes (catalogue v${BUILTIN_MODES_CATALOG_VERSION})` +
-          `${removed ? `, removed ${removed} stale` : ""}${recolored ? `, coloured ${recolored}` : ""}`,
+          `${removed ? `, removed ${removed} stale` : ""}` +
+          `${rewritten ? `, refreshed ${rewritten} instructions` : ""}` +
+          `${recolored ? `, coloured ${recolored}` : ""}`,
       );
     }
     return toViews(registry.modes);

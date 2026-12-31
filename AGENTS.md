@@ -1975,10 +1975,28 @@ edit or delete any mode, and pin one.
   Seeding is **versioned** (`BUILTIN_MODES_CATALOG_VERSION` compared with `builtinCatalogVersion` in
   `ensureModeStore()`): a mismatch prunes built-in modes that left the catalogue and seeds the missing
   ones, while a name that already exists — built-in or user-created — is never replaced, and an edited
-  built-in keeps its instructions. Once the versions match, a deleted built-in stays deleted. Seeding
-  never validates the agent: a built-in must survive its agent being deleted so the UI can explain it.
-  The mode's agent name must exist in `src/customagents/builtins.ts`, and the icon must be a real
-  `lucide-react/dynamic` name; bump the version whenever the catalogue changes.
+  built-in keeps its instructions. A bump also **refreshes the text** of built-ins the user never touched
+  (`alignBuiltinInstructionsUnlocked`): the seeder stamps `builtinInstructionsRevision` and
+  `builtinSyncedAt` on every record it writes and leaves `updatedAt` alone, so a record whose `updatedAt`
+  is still at that marker is "ours" and gets the new contract, while one the user edited (any `updateMode`
+  bumps `updatedAt`) keeps its text for good — the same non-destructive rule the colour, pin and avatar
+  alignments follow. It runs **before** the colour pass, because colouring a record bumps `updatedAt`.
+  Once the versions match, a deleted built-in stays deleted. Seeding never validates the agent: a built-in
+  must survive its agent being deleted so the UI can explain it. The mode's agent name must exist in
+  `src/customagents/builtins.ts`, and the icon must be a real `lucide-react/dynamic` name; bump the
+  version whenever the catalogue changes.
+* **The contract shape.** Every built-in instruction set is a working manual, not a blurb, and all eleven
+  share one shape so the model recognises it and a user can compare modes: the standard the discipline is
+  judged by, `### Before you start`, `### The work` (ordered), `### Skills to read first`,
+  `### Gates`, `### Deliver`, `### Disqualifying shortcuts`. Each runs 3.6k–6.7k characters.
+  `### Skills to read first` names **real built-in skills by exact slug** with the instruction to call
+  `list_skills` and `file_read` their `SKILL.md` — that is how a mode reaches the 47-skill catalogue, and
+  why the contract names skills instead of restating them. `modes.test.ts` enforces the shape, the section
+  order, a minimum length, at least three skill references per mode, and that every referenced slug exists
+  in `src/skills/builtins.ts` (a stale name is worse than no name: the agent cannot find it). Contracts
+  never restate the base system prompt (paths, tool mechanics, memory, artifacts, slides) and never
+  override a task mode — a contract adds professional judgement, it cannot re-enable tools in Ask mode or
+  waive Plan-first.
 * **Icon colours.** Every built-in mode ships an `iconColor`, applied as `currentColor` by `ModeIcon`
   (so it tints the Lucide glyph, a single-colour SVG or the placeholder mark). The eleven colours are
   distinct mid tones chosen to say what the mode is about (code indigo, mobile sky, games violet, design
@@ -3713,10 +3731,19 @@ a custom agent narrows the toolset; mode injection), `src/server/routes/modes.ts
 `types.ts`/`api.ts`/`stream.ts`, and `features/modes.css`. Keep Ask genuinely tool-free at both the spec
 and execution layers, keep Plan before mutation, keep Swarm's three delegation tools in the spec list,
 keep one pinned mode, keep a user-created mode tied to a real custom agent, keep seeding non-destructive
-(never overwrite an existing name, never validate the agent at seed time), keep the materials rule global
+(never overwrite an existing name, never validate the agent at seed time), keep the instruction refresh
+limited to records the user never edited (`builtinSyncedAt`), keep the materials rule global
 for built-in and user modes, keep unavailable modes hidden from the prompt box but listed in Settings,
 keep the mode row on Home only, keep icon markup validated on the server and sanitized again before
 rendering, and run `npm test` plus `npm run build`.
+
+**Changing a built-in mode contract** → edit the text in `src/modes/builtins.ts`, keep the seven-part shape
+(the standard, `### Before you start`, `### The work`, `### Skills to read first`, `### Gates`,
+`### Deliver`, `### Disqualifying shortcuts`), and name only real skills from `src/skills/builtins.ts`
+(check with `list_skills` or the catalogue) so `modes.test.ts` keeps passing — it enforces the order, a
+minimum length, at least three skill references and that every slug resolves. Bump
+`BUILTIN_MODES_CATALOG_VERSION` or existing installs keep the text they already have, then verify a real
+chat streams the block once (`mode_context`) and that Settings → Modes shows the new instructions.
 
 **Changing prompt context or custom instructions** → `src/promptcontext/index.ts` (catalogue, rendering,
 selection validation, the `file` kind and its workspace guard), `src/promptcontext/files.ts` (workspace

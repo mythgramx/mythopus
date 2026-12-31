@@ -27,6 +27,16 @@ export interface ModeRecord {
   pinned: boolean;
   /** Shipped with the app (seeded catalogue entry). Drives the badge and the stale-entry prune. */
   builtin?: boolean;
+  /**
+   * Catalogue version whose text this built-in record carries. Written by the seeder only, so a bump can
+   * tell "still the text we shipped" from "the user edited it".
+   */
+  builtinInstructionsRevision?: number;
+  /**
+   * When the seeder last wrote the catalogue text. The user's own edits bump `updatedAt` past it, which
+   * is how `alignBuiltinInstructionsUnlocked` knows to leave the record alone.
+   */
+  builtinSyncedAt?: number;
   createdAt: number;
   updatedAt: number;
 }
