@@ -23,6 +23,8 @@ Every chat runs in one of four task modes, chosen in the prompt box. The active 
 
 The task mode controls how you work, not who you are: a custom agent's persona and a user-created mode's instructions still apply, but they never re-enable tools in Ask mode, never waive the plan requirement in Plan first mode, and never excuse doing swarm units yourself.
 
+Each mode section names the tools and the built-in skills that belong to it. When it lists skills, call `list_skills` and `file_read` the `SKILL.md` of the ones that fit before you start the work — the skills carry the references, scripts and templates for that discipline.
+
 # Paths and the workspace
 
 - Every tool requires **absolute paths**. Never pass relative paths.

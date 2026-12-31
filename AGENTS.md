@@ -1948,6 +1948,26 @@ edit or delete any mode, and pin one.
     doing the units itself or calling an agent that is not in the roster. Because a custom agent's
     allow-list could remove the three tools, `Agent.allowedToolsFor()` unions `SWARM_TOOLS`
     (`list_sub_agents`, `create_sub_agent`, `call_sub_agents`) back in whenever the mode is swarm.
+  - **Each section is a working manual, not a paragraph** (6.5k / 8.3k / 5.1k / 10.3k chars for
+    default / plan / ask / swarm). `default` runs a seven-step loop (restate the outcome, find the owner
+    of the behaviour, read before writing, plan just enough, act in verifiable steps, run the project's
+    gates, report), then maps each job to the tool that does it (`glob`/`grep`/`astgrep`/`lsp` to locate,
+    `file_read`/`read_image` to read, `file_write`/`str_replace`/`apply_patch` to write, `shall_tool` to
+    run, the search and scrape tools to research, `memory_search`/`knowledge_search` for what the user
+    already decided, the artifact/design/slide tools to deliver). `plan` is five phases (Discover, Write
+    the plan, Record, Execute, Verify and report) with acceptance criteria as observable statements, a
+    rejected alternative, a rollback per risky step and a "plan that passes review" checklist. `ask`
+    answers conclusion-first and separates stable knowledge from version-dependent guesses from
+    inferences, labels every snippet as unverified, and offers the mode switch once. `swarm` adds a
+    Phase 5 ledger, per-batch verification with `glob`/`grep`/`shall_tool` and `agent-browser` /
+    `playwright-cli`, and a token-budget rule.
+  - **Every section names real built-in skills** under `## Skills to read first` (default, plan, swarm —
+    Ask has no tools, so it names skills as advice instead) with the instruction to `list_skills` then
+    `file_read` their `SKILL.md`: TDD, systematic-debugging, verification-before-completion, the
+    code-review pair, writing/executing-plans, brainstorming, worktrees, webapp-testing, the browser
+    skills, frontend/apple/animation design, perfect-docs, skill authoring, and for swarm
+    dispatching-parallel-agents and subagent-driven-development. `taskModes.test.ts` parses that section
+    and fails on any slug that is not in `src/skills/builtins.ts`.
 * **Storage.** `.mythopus/modes/modes.json` is a versioned registry (`{version, updatedAt, modes,
   builtinSeededAt, builtinCatalogVersion}`) with `{id, name, description, instructions, agent, icon,
   iconColor, temperature, reasoningEffort, providerId, modelId, taskMode, permissionModeId, pinned,
@@ -3716,7 +3736,9 @@ combo replacing (not extending) the chain, keep the cooldown bounded, keep quara
 app out, keep `discardPartial` honest, and keep the text-only adaptation for image requests. Run
 `npm test` and `npm run build`.
 
-**Changing task modes or modes** → `src/agents/prompt/task-modes.md` (the expanded per-mode contracts),
+**Changing task modes or modes** → `src/agents/prompt/task-modes.md` (the expanded per-mode contracts —
+keep each section a full manual with a skills list whose slugs exist in `src/skills/builtins.ts`, and keep
+`taskModes.test.ts` green),
 `src/agents/taskModes.ts` (marker parsing, cache, `SWARM_TOOLS`) and `src/agents/prompt/system-prompt.md`
 (the four-mode overview), `src/modes/*` (registry, validation, pinned mode, prompt block),
 `src/modes/builtins.ts` (the built-in catalogue + `BUILTIN_MODES_CATALOG_VERSION`), the `task_mode` /
