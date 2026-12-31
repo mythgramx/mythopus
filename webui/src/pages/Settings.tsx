@@ -1621,7 +1621,7 @@ export function SettingsPage({ onChanged }: Props) {
   const navScrollRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const item = navScrollRef.current?.querySelector<HTMLElement>(".settings-nav-item.active");
-    item?.scrollIntoView({ block: "nearest", inline: "center" });
+    item?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [tab, openSettingsCategory]);
 
   return (

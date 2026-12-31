@@ -653,6 +653,13 @@
     white-space: nowrap;
   }
 
+  /* A zero flex-basis keeps the path on the date's line (shrunk with an ellipsis) instead of
+     wrapping under it and leaving the separator dot dangling at the end of the first line. */
+  .list-row-meta code,
+  .list-row-meta .mono {
+    flex: 1 1 0;
+  }
+
   .stat > strong {
     white-space: normal;
     overflow-wrap: anywhere;
