@@ -749,16 +749,21 @@ while (true) {                 // no iteration cap — by design
   returns `tool_calls`. Ask mode passes `tools: []` and `executeCalls()` refuses calls. A user-created
   mode injects its block once per activation (§6.25).
 * **The foundation is shared, never replaced.** `src/agents/prompt/system-prompt.md` is 16 numbered
-  sections (~95k chars, ~22k tokens; the assembled request with the generative-UI reference is ~140k
-  chars, ~35k tokens) covering foundation, workflow, planning, tools, skills, sub-agents,
+  sections (98.3k chars of the 100k the test enforces, ~25k tokens; the assembled request with the
+  generative-UI reference is ~145k chars, ~36k tokens) covering foundation, workflow, planning, tools,
+  skills, sub-agents,
   memory, knowledge, artifacts, slides, design, coding, writing, error handling, instructions and output
   format. `renderSystemPrompt()` substitutes `${workspaceRoot}`, `${memoryDir}`, `${knowledgeDir}`,
   `${platform}` and `${date}`, and swaps the `<!-- memory:start -->…<!-- memory:end -->` block for one line
   when memory is off. A custom agent, a mode's agent, a team seat and a sub-agent each ship a **persona**
   that assumes the foundation owns the tool, path, memory and output rules, so the persona is appended
   after it (`# Active specialist role`) rather than replacing it. `src/agents/systemPrompt.test.ts` guards
-  the section list, the size budget (< 100k chars), every `ALL_TOOLS` name being referenced, the
-  placeholders, the memory block and the persona append. Change the prompt there, not in a copy.
+  the section list, the size budget (< 100k chars — it is nearly full, so a further addition needs a
+  trim elsewhere or an explicit, measured budget raise), every `ALL_TOOLS` name being referenced, the
+  placeholders, the memory block and the persona append. Its `## Editing files with apply_patch`
+  subsection is the upstream Codex-style patch grammar (envelope, add/delete/update, `*** Move to:`,
+  `@@` hunks, `HunkLine`, `*** End of File`) — the tool implements all of it; keep the two in step.
+  Change the prompt there, not in a copy.
 * **Provider retries**: every call goes through `streamWithRetry()` (§6.23), which wraps the
   compatibility stream. A failed request is retried on the shared schedule; a `retry_notice` chunk
   replaces a partially streamed assistant message before the next attempt.
