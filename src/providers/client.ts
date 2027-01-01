@@ -52,6 +52,19 @@ function extractErrorMessage(status: number, text: string): string {
   return `Provider returned ${status}: ${detail}${hint}`;
 }
 
+/**
+ * OpenAI's reasoning models reject `max_tokens` and require `max_completion_tokens`. It applies to
+ * the built-in OpenAI provider and to any custom row that points at the same host.
+ */
+export function usesMaxCompletionTokens(cfg: ProviderConfig): boolean {
+  if (cfg.maxCompletionTokens) return true;
+  try {
+    return new URL(normalizeBaseUrl(cfg.baseUrl)).hostname === "api.openai.com";
+  } catch {
+    return false;
+  }
+}
+
 /** Build the wire body for /chat/completions. Kept lean: only fields models actually accept. */
 export function buildRequestBody(req: ChatRequest, stream: boolean): Record<string, unknown> {
   const body: Record<string, unknown> = {
@@ -65,7 +78,10 @@ export function buildRequestBody(req: ChatRequest, stream: boolean): Record<stri
     body.tool_choice = "auto";
   }
   if (typeof req.temperature === "number") body.temperature = req.temperature;
-  if (typeof req.maxTokens === "number" && req.maxTokens > 0) body.max_tokens = req.maxTokens;
+  if (typeof req.maxTokens === "number" && req.maxTokens > 0) {
+    if (usesMaxCompletionTokens(req.provider)) body.max_completion_tokens = req.maxTokens;
+    else body.max_tokens = req.maxTokens;
+  }
   if (req.reasoningEffort && req.reasoningEffort !== "default") {
     body.reasoning_effort = req.reasoningEffort;
   }
@@ -248,19 +264,30 @@ export function normalizeModelList(json: any): ModelInfo[] {
     const pricing = item?.pricing ?? {};
     const inputPrice = Number(pricing.prompt ?? item?.input_price ?? NaN);
     const outputPrice = Number(pricing.completion ?? item?.output_price ?? NaN);
-    const ctx = item?.context_length ?? item?.context_window ?? item?.max_context_length ?? item?.limit?.context;
+    // Anthropic's Models API reports its limits as max_input_tokens / max_tokens.
+    const anthropicShape = item?.max_input_tokens != null;
+    const ctx =
+      item?.context_length ??
+      item?.context_window ??
+      item?.max_context_length ??
+      item?.limit?.context ??
+      (anthropicShape ? item.max_input_tokens : undefined);
+    const maxOutput = item?.max_output_tokens ?? item?.limit?.output ?? (anthropicShape ? item?.max_tokens : undefined);
     const modalities: string[] = item?.architecture?.input_modalities ?? item?.modalities?.input ?? [];
+    const imageCapability = item?.capabilities?.image_input?.supported;
     out.push({
       id: key,
       name: item?.name ?? item?.display_name ?? key,
       contextWindow: Number.isFinite(Number(ctx)) && Number(ctx) > 0 ? Number(ctx) : null,
-      maxOutput: Number.isFinite(Number(item?.max_output_tokens ?? item?.limit?.output))
-        ? Number(item?.max_output_tokens ?? item?.limit?.output)
-        : null,
+      maxOutput: Number.isFinite(Number(maxOutput)) ? Number(maxOutput) : null,
       // OpenRouter-style providers report price per token; Mythopus stores USD per 1M tokens.
       inputPrice: Number.isFinite(inputPrice) ? (inputPrice > 0 && inputPrice < 0.01 ? inputPrice * 1e6 : inputPrice) : null,
       outputPrice: Number.isFinite(outputPrice) ? (outputPrice > 0 && outputPrice < 0.01 ? outputPrice * 1e6 : outputPrice) : null,
-      vision: modalities.length ? modalities.includes("image") : null,
+      vision: modalities.length
+        ? modalities.includes("image")
+        : typeof imageCapability === "boolean"
+          ? imageCapability
+          : null,
       tools: typeof item?.tool_call === "boolean" ? item.tool_call : null,
       reasoning: typeof item?.reasoning === "boolean" ? item.reasoning : null,
       source: "auto",

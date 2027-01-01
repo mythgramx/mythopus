@@ -41,6 +41,9 @@ export async function resolveProvider(id: string): Promise<ProviderConfig> {
     enabled: row ? row.enabled === 1 : true,
     reasoningEnabled: row ? row.reasoning_enabled === 1 : false,
     reasoningEffort: row?.reasoning_effort ?? null,
+    // The flag comes from the definition; the request builder also recognises api.openai.com by
+    // host, so a custom row pointing at OpenAI gets the right field too.
+    maxCompletionTokens: def?.maxCompletionTokens ?? false,
   };
 }
 

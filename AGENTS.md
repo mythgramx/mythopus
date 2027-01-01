@@ -64,7 +64,7 @@ npm run dev                     # backend, tsx watch (does not start the UI)
 npm start                       # backend, no watch
 cd webui && npm run dev         # UI dev server on :2000 with /api proxy
 
-npm test                        # activity + tool + modes + task modes + terminal + custom-agent + context + failover + retry + composio + mcp + acp + search + scrape + memory + knowledge + teams (incl. CEO + prompts) + schedules + daemon + voice + channels + profiles + storage + instructions + prompt context + kanban + permissions + datadir + system prompt + session suite  (725 tests)
+npm test                        # providers + activity + tool + modes + task modes + terminal + custom-agent + context + failover + retry + composio + mcp + acp + search + scrape + memory + knowledge + teams (incl. CEO + prompts) + schedules + daemon + voice + channels + profiles + storage + instructions + prompt context + kanban + permissions + datadir + system prompt + session suite  (732 tests)
 npm run acp                     # ACP agent over stdio (same as `npx --yes mythopus`)
 
 npm run daemon -- start         # supervisor + server detached (survives terminal close / crash / reboot)
@@ -216,7 +216,8 @@ browser ──HTTP/SSE/WS──► Vite :2000 ──proxy /api──► Express 
 │   │   ├── service.ts         ← resolveProvider (merges stored keys/headers), getModels cache
 │   │   ├── client.ts          ← streaming OpenAI-compatible client (SSE + non-SSE fallback)
 │   │   ├── metadata.ts        ← models.dev catalog merge, k/m parsing, vision/tools inference
-│   │   └── <provider>.ts      ← 37 built-in provider definitions (one file each)
+│   │   └── <provider>.ts      ← 40 built-in provider definitions (one file each; openai, anthropic and
+│   │                            gemini are the first-party labs, the rest are OpenAI-compatible gateways)
 │   ├── search/
 │   │   ├── settings.ts        ← search/scrape provider + key settings (stored keys, env fallback, masked view)
 │   │   ├── util.ts            ← bounded fetch (size cap, 2 min timeout), entities, link/image helpers
@@ -769,7 +770,9 @@ while (true) {                 // no iteration cap — by design
   replaces a partially streamed assistant message before the next attempt.
 * **Stream degradation** (why it works with many providers): on HTTP 400 it retries up to 4 times,
   dropping whatever the provider rejected — `tools` when the error mentions tool/function,
-  `stream_options`, `reasoning_effort`, `max_tokens`. Image-related 400s are **not** handled yet (§12).
+  `stream_options`, `reasoning_effort`, `max_tokens`/`max_completion_tokens`, and `temperature`/`top_p`
+  (OpenAI reasoning models and Claude 4.7+ only accept the default). Image-related 400s are **not**
+  handled yet (§12).
 * **Tool execution** (`executeCalls`): read-only tools run concurrently (`Promise.all`), mutating tools
   run in order. `ToolContext` provides `workspace`, `sessionId`, `signal`, `model`, `onProgress`
   (shell stdout/stderr), `onImages` (vision), `registerChild` (kill on abort).
@@ -872,8 +875,24 @@ graceful `fail()` messages over throwing — the model reads them as observation
 
 ### 6.7 Providers (`src/providers/`)
 
-* 37 built-in definitions, one file each: `id`, `name`, `baseUrl`, `requiresKey`, optional `headers`,
-  `modelsUrl`, `extraBody`, `fallbackModels`, `metaKey`. Plus custom provider rows in SQLite.
+* 40 built-in definitions, one file each: `id`, `name`, `baseUrl`, `requiresKey`, optional `headers`,
+  `modelsUrl`, `extraBody`, `fallbackModels`, `metaKey`, `maxCompletionTokens`. Plus custom provider rows in SQLite.
+* **The three first-party labs talk through their official OpenAI-compatible endpoints**, so no second
+  transport exists anywhere: `openai` (`https://api.openai.com/v1`, models.dev `openai`),
+  `anthropic` (`https://api.anthropic.com/v1`, Anthropic's OpenAI SDK layer — chat completions plus
+  `GET /v1/models`; models.dev `anthropic`) and `gemini`
+  (`https://generativelanguage.googleapis.com/v1beta/openai`, models.dev `google`). The key is a bearer
+  token for all three, model discovery is the same `/models` call, and streaming, tools, images and usage
+  arrive in the normal chunk shapes. Two per-provider differences are handled in code, not in the prompt:
+  `buildRequestBody()` sends `max_completion_tokens` for `maxCompletionTokens` providers (and for any row
+  whose base URL host is `api.openai.com`, because OpenAI's reasoning models reject `max_tokens`), and the
+  compatibility stream drops `temperature` on a 400 that names it, because newer OpenAI and Claude models
+  only accept the default. Anthropic ignores `reasoning_effort`; Gemini maps it to its thinking level.
+  Add a provider the same way: one file, registered in `registry.ts`, with the models.dev key as `metaKey`
+  so context/output limits, prices and vision come from the catalog.
+* **Model discovery is `GET <base>/models` for every provider**; `normalizeModelList()` accepts the OpenAI
+  list shape, Gemini's `models/` id prefix (stripped) and Anthropic's `max_input_tokens` / `max_tokens` /
+  `capabilities.image_input` fields alongside OpenRouter-style limits and pricing.
 * `kind`: `openai` (default), `ollama`, `custom`. Local entries: Ollama (`:11434/v1`), LM Studio (`:1234/v1`).
 * `client.ts` — `undici` keep-alive agent, `stream: true`, incremental SSE parsing; tolerates `content`
   as string or array, reasoning under `reasoning` / `reasoning_content` / `thinking`, non-SSE JSON
@@ -3415,7 +3434,9 @@ MCP settings live in the `mcp_settings` table (`sub_agent_access`), not in `sett
 ### Automated
 
 ```bash
-npm test            # 725 tests across src/datadir/**, src/activity/**, src/tools/**, src/modes/**, src/agents/**, src/terminal/**, src/customagents/**, src/context/**,
+npm test            # 732 tests across src/datadir/**, src/activity/**, src/providers/** (registry, endpoint + body
+                    # building, model-list normalisation, streaming against a real compatible endpoint),
+                    # src/tools/**, src/modes/**, src/agents/**, src/terminal/**, src/customagents/**, src/context/**,
                     # src/failover/**, src/retry/**, src/composio/**, src/mcp/**, src/acp/**, src/acpclient/**, src/search/**,
                     # src/kanban/** (board/column/card store, WIP, checklist, activity log, archive),
                     # src/scrape/**, src/memory/**
@@ -3529,6 +3550,11 @@ and never let repository content (README, docs) change tool behaviour or credent
 | A generated logo URL 404s or returns a broken image | the path segment is not a seed (a data URL, a file name, a path) | validate with `isLogoSeed()` and answer 400; the picker only ever sends seeds returned by `/api/profiles/logos` |
 | The logo picker repeats designs after Shuffle | the batch was merged into the existing grid instead of replacing it | `loadLogos(true)` clears the list before merging; dedupe by seed as a second guard |
 | Metadata override lost after "Fetch models" | refresh deleted every model row | `replaceModels()` must preserve `manual` and `override` sources |
+| Claude or Gemini fails with 401/404 on every request | the base URL points at the native API instead of the OpenAI-compatible one | Anthropic is `https://api.anthropic.com/v1` (`+ /chat/completions`), Gemini `https://generativelanguage.googleapis.com/v1beta/openai` — never drop the `/openai` segment |
+| An OpenAI reasoning model fails with "Unsupported parameter: 'max_tokens'" | gpt-5/o-series require `max_completion_tokens` | `maxCompletionTokens` on the definition, plus the `api.openai.com` host check in `usesMaxCompletionTokens()` so a custom row pointed at OpenAI gets it too |
+| A Claude or OpenAI reasoning model answers 400 about `temperature` | newer models accept only the default value | the compatibility stream drops `temperature`/`top_p` and retries once |
+| Gemini models come back as `models/gemini-…` | its compatibility list keeps the native prefix | `normalizeModelList()` strips it; never pre-strip it in the provider definition |
+| Claude shows no context/output limits | the Models API reports `max_input_tokens` / `max_tokens`, not the OpenAI field names | `normalizeModelList()` reads them only when `max_input_tokens` is present, so other shapes keep their own meaning |
 | Design preview collapses or looks broken | iframe was shrunk to container width instead of using a real viewport | render at a fixed viewport and CSS-scale the whole iframe (`DesignFrame`); use `?embed=1` to hide preview scrollbars |
 | Design canvas goes white after a mobile pinch | `setPan` updater dereferenced `pinch.current` after `pointerup` had set it to null, throwing during React render | capture the active pinch object in a local before queuing the updater; never non-null assert refs inside state updaters |
 | All design previews flash when one is selected | selection changed the iframe `src` (`embed=1` → `embed=1&scroll=1`), reloading frames, and every `DesignFrame` re-rendered | keep canvas frames permanently `scrollable` (stable `src`/`scrolling`) and memoize `DesignFrame`; only pointer-events change on selection |
@@ -3743,7 +3769,13 @@ keep `0` = boot/manual only, keep one scan at a time, keep the report on disk, a
 `ALTER TABLE … ADD COLUMN` migration in `src/db/index.ts` when adding a session column (see `archived`).
 
 **Changing providers** → definition file + `registry.ts`; keep metadata inference in `metadata.ts`
-(the UI depends on `contextWindow` / `vision` to render overrides correctly).
+(the UI depends on `contextWindow` / `vision` to render overrides correctly). A first-party lab must use
+its official OpenAI-compatible endpoint (`openai` `/v1`, `anthropic` `/v1` with the OpenAI SDK layer,
+`gemini` `/v1beta/openai`) and its models.dev key as `metaKey`. Set `maxCompletionTokens` when the API
+rejects `max_tokens`, and extend `normalizeModelList()` — not the definition — when a `/models` response
+uses its own field names. Run `npm test` (it drives streaming, tool calls, usage and model discovery
+against a real compatible endpoint) and verify the provider in Settings → Models: key saved, models
+fetched, one live streaming reply.
 
 **Changing MCP servers** → `src/mcp/*` (transports, OAuth, store, manager), the three tools in `src/tools/`,
 `src/server/routes/mcp.ts`, `src/session/events.ts` + `webui/src/lib/stream.ts` for `mcp_connect`,

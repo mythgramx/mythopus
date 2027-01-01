@@ -33,9 +33,11 @@ when the tab closes, and the UI attaches to a live event stream with gap-free re
   priority, labels, checklists, assignees, due dates, estimates, blockers, comments and an activity log.
   The agent reads and writes the same board through eight native tools, so delegated work has a place to
   live after the chat ends.
-- **OpenAI-compatible providers.** 37 built-in providers, custom providers, and local Ollama /
-  LM Studio. Models are discovered from `/v1/models` and cached with context window, pricing and
-  vision metadata; anything missing can be entered manually (`128k`, `1m`, `200000`).
+- **First-party providers, one API.** OpenAI, Anthropic (Claude) and Google Gemini ship as built-in
+  providers next to 37 gateways — 40 in total, all through their official OpenAI-compatible endpoints,
+  plus custom providers and local Ollama / LM Studio. Models are discovered from `/models` and cached
+  with context window, pricing and vision metadata; anything missing can be entered manually
+  (`128k`, `1m`, `200000`).
 - **Live streaming.** Provider deltas go straight to the browser over SSE (`requestAnimationFrame`
   batching), plus a WebSocket for sidebar/session state. Reasoning, text, tool calls, tool output and
   status all stream.

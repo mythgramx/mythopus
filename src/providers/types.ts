@@ -35,6 +35,8 @@ export interface ProviderDef {
   fallbackModels?: ModelInfo[];
   /** Key used to look up metadata in the models.dev catalog. */
   metaKey?: string | null;
+  /** Send `max_completion_tokens` instead of `max_tokens` (OpenAI reasoning models). */
+  maxCompletionTokens?: boolean;
   /** Strip a trailing `/v1` from the base URL when building the models URL. */
   authHeader?: (apiKey: string) => Record<string, string>;
 }
@@ -53,6 +55,8 @@ export interface ProviderConfig {
   reasoningEnabled?: boolean;
   /** Provider-specific effort; falls back to the global setting when empty. */
   reasoningEffort?: string | null;
+  /** Send `max_completion_tokens` instead of `max_tokens` for this provider. */
+  maxCompletionTokens?: boolean;
 }
 
 export type ContentPart =

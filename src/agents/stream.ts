@@ -24,6 +24,9 @@ export async function* streamWithDegradation(opts: DegradingStreamOptions): Asyn
   let useTools = Boolean(opts.tools?.length);
   let reasoningEffort = opts.reasoningEffort ?? null;
   let maxTokens = opts.maxTokens ?? null;
+  // Some models (OpenAI reasoning models, newer Claude models) reject any temperature but the
+  // default, so a 400 naming it drops the field instead of failing the turn.
+  let temperature = opts.temperature ?? null;
   let extra: Record<string, unknown> = {};
 
   for (let attempt = 0; attempt < 4; attempt++) {
@@ -34,7 +37,7 @@ export async function* streamWithDegradation(opts: DegradingStreamOptions): Asyn
         messages: opts.messages,
         tools: useTools ? opts.tools : undefined,
         reasoningEffort,
-        temperature: opts.temperature ?? undefined,
+        temperature: temperature ?? undefined,
         maxTokens: maxTokens ?? undefined,
         signal: opts.signal,
         extraBody: extra,
@@ -61,6 +64,11 @@ export async function* streamWithDegradation(opts: DegradingStreamOptions): Asyn
       }
       if (/max_tokens|max_completion_tokens/i.test(text) && maxTokens) {
         maxTokens = null;
+        changed = true;
+      }
+      if (/temperature|top_p/i.test(text) && temperature !== null) {
+        log.warn(`${opts.label ?? opts.model}: temperature unsupported for this model, retrying without it`);
+        temperature = null;
         changed = true;
       }
       if (!changed) throw err;

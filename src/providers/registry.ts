@@ -1,4 +1,7 @@
 import type { ProviderDef } from "./types.ts";
+import openai from "./openai.ts";
+import anthropic from "./anthropic.ts";
+import gemini from "./gemini.ts";
 import openrouter from "./openrouter.ts";
 import groq from "./groq.ts";
 import nvidia from "./nvidia.ts";
@@ -39,6 +42,9 @@ import codecraftapi from "./codecraftapi.ts";
 
 /** All built-in OpenAI-compatible providers, one file each. */
 export const BUILTIN_PROVIDERS: ProviderDef[] = [
+  openai,
+  anthropic,
+  gemini,
   openrouter,
   groq,
   nvidia,
